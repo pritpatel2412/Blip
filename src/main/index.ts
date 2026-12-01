@@ -219,7 +219,7 @@ function createDashboardWindow(targetRoute: string = 'dashboard') {
     show: false,
     autoHideMenuBar: true,
     title: 'PET - Privacy Companion',
-    backgroundColor: '#0f172a',
+    backgroundColor: '#050507',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,

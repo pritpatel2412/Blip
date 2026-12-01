@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw } from 'lucide-react';
 import { AppSettings, DailyUsageStat, LastPayloadInspection, LLMProviderName } from '../shared/types';
 import { PET_CATALOG } from '../shared/pets';
 
@@ -47,7 +48,7 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     const updated = await window.electronAPI.saveSettings(partial);
     setSettings(updated);
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2000);
+    setTimeout(() => setSavedNotice(false), 1800);
   };
 
   const handleTestKey = async (provider: 'groq' | 'gemini', keyVal: string) => {
@@ -84,13 +85,13 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
   };
 
   const handleOpenRules = async () => {
-    const path = await window.electronAPI.openRulesFile();
-    if (path) setRulesNotice(`Opened ${path}`);
+    const p = await window.electronAPI.openRulesFile();
+    if (p) setRulesNotice(`Opened ${p}`);
   };
 
   const handleReloadRules = async () => {
     const count = await window.electronAPI.reloadRulesFile();
-    setRulesNotice(`Reloaded ${count} classification rule groups.`);
+    setRulesNotice(`Reloaded ${count} rule groups.`);
     setTimeout(() => setRulesNotice(''), 3000);
   };
 
@@ -117,465 +118,531 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
         flexDirection: 'column',
         width: '100vw',
         height: '100vh',
-        background: '#0f172a',
-        color: '#f8fafc',
-        overflowY: 'auto',
-        padding: 32
+        background: 'var(--canvas)',
+        color: 'var(--ink)',
+        overflow: 'hidden'
       }}
     >
-      <div style={{ maxWidth: 740, margin: '0 auto', width: '100%' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-          <div>
-            <h2 style={{ fontSize: 22, fontWeight: 800 }}>PET Settings & Privacy Controls</h2>
-            <p style={{ fontSize: 12, color: '#94a3b8' }}>Configure capture rules, Groq AI, privacy, and pet companion</p>
-          </div>
-          <button
-            onClick={onClose}
-            style={{
-              background: '#334155',
-              color: 'white',
-              border: 'none',
-              padding: '8px 16px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              fontWeight: 600,
-              fontSize: 12
-            }}
-          >
-            ✕ Back to Dashboard
+      {/* Top Sticky Nav */}
+      <header
+        style={{
+          height: 60,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 28px',
+          borderBottom: '1px solid var(--hairline-soft)',
+          flexShrink: 0
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button onClick={onClose} className="btn-secondary" style={{ padding: '7px 14px' }}>
+            <ArrowLeft size={14} /> Dashboard
           </button>
+          <span style={{ fontWeight: 600, fontSize: 14, letterSpacing: '-0.02em' }}>Settings & Privacy</span>
         </div>
 
         {savedNotice && (
-          <div
+          <span
             style={{
-              background: 'rgba(16, 185, 129, 0.2)',
-              border: '1px solid #10b981',
-              color: '#34d399',
-              padding: '8px 14px',
-              borderRadius: 8,
               fontSize: 12,
-              marginBottom: 16
+              fontWeight: 500,
+              color: 'var(--semantic-success)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5
             }}
           >
-            ✓ Settings saved
-          </div>
+            <Check size={14} /> Saved
+          </span>
         )}
+      </header>
 
-        {/* SECTION 1: PRIVACY CONTROLS */}
-        <div style={cardStyle}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, color: '#38bdf8', marginBottom: 12 }}>
-            🛡️ Privacy & Capture Shield
-          </h3>
+      <main style={{ flex: 1, overflowY: 'auto', padding: '28px 30px' }}>
+        <div style={{ maxWidth: 780, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <div>
+            <h1 className="display-md" style={{ fontSize: 34 }}>
+              Configure PET
+            </h1>
+            <p className="caption-text" style={{ marginTop: 4 }}>
+              Manage local privacy controls, Groq credentials, timing thresholds, and your desktop companion.
+            </p>
+          </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}>
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 13 }}>Titles Only Mode</div>
-                <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  Sends only app name and window title to AI. OCR text is completely disabled and never sent.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.titlesOnlyMode}
-                onChange={(e) => handleSave({ titlesOnlyMode: e.target.checked })}
-                style={{ width: 20, height: 20, accentColor: '#38bdf8' }}
-              />
-            </label>
+          {/* SECTION 1: PRIVACY */}
+          <div className="framer-card" style={{ padding: 24 }}>
+            <h3 className="headline-sm" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Shield size={16} /> Privacy & Capture Shield
+            </h3>
 
-            <div>
-              <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>Blocklist Keywords</div>
-              <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 8 }}>
-                Matching windows are ignored completely (no screenshot, no OCR, no DB log).
-              </div>
-              <textarea
-                rows={3}
-                value={settings.blocklist.join(', ')}
-                onChange={(e) =>
-                  handleSave({
-                    blocklist: e.target.value
-                      .split(',')
-                      .map((s) => s.trim().toLowerCase())
-                      .filter(Boolean)
-                  })
-                }
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <label
                 style={{
-                  width: '100%',
-                  background: '#0f172a',
-                  border: '1px solid #334155',
-                  borderRadius: 8,
-                  padding: 10,
-                  color: 'white',
-                  fontSize: 12,
-                  fontFamily: 'monospace'
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                  paddingBottom: 14,
+                  borderBottom: '1px solid var(--hairline-soft)'
                 }}
-              />
-            </div>
+              >
+                <div>
+                  <div style={{ fontWeight: 500, fontSize: 14 }}>Titles Only Mode</div>
+                  <div className="caption-text" style={{ marginTop: 2 }}>
+                    Sends only app name and window title. OCR screen text is disabled and never sent.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.titlesOnlyMode}
+                  onChange={(e) => handleSave({ titlesOnlyMode: e.target.checked })}
+                  style={{ width: 18, height: 18, accentColor: 'var(--accent-blue)' }}
+                />
+              </label>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button onClick={handleOpenRules} style={smallBtnStyle}>
-                📝 Edit Classification rules.json
-              </button>
-              <button onClick={handleReloadRules} style={smallBtnStyle}>
-                ↻ Reload Rules
-              </button>
-              {rulesNotice && <span style={{ fontSize: 11, color: '#34d399' }}>{rulesNotice}</span>}
+              <div>
+                <div style={{ fontWeight: 500, fontSize: 14, marginBottom: 4 }}>Blocklist Keywords</div>
+                <div className="caption-text" style={{ marginBottom: 8 }}>
+                  Matching windows are ignored completely (no screenshot, no OCR, no DB log).
+                </div>
+                <textarea
+                  rows={3}
+                  className="framer-input"
+                  value={settings.blocklist.join(', ')}
+                  onChange={(e) =>
+                    handleSave({
+                      blocklist: e.target.value
+                        .split(',')
+                        .map((s) => s.trim().toLowerCase())
+                        .filter(Boolean)
+                    })
+                  }
+                  style={{ fontFamily: 'monospace', fontSize: 12 }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <button onClick={handleOpenRules} className="btn-secondary">
+                  <FileText size={13} /> Edit rules.json
+                </button>
+                <button onClick={handleReloadRules} className="btn-secondary">
+                  <RefreshCw size={13} /> Reload Rules
+                </button>
+                {rulesNotice && <span style={{ fontSize: 12, color: 'var(--semantic-success)' }}>{rulesNotice}</span>}
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* SECTION 2: AI PROVIDER, KEYS & USAGE */}
-        <div style={{ ...cardStyle, marginTop: 18 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, color: '#10b981', marginBottom: 12 }}>
-            🤖 AI Provider Chain & Credentials
-          </h3>
+          {/* SECTION 2: AI & CREDENTIALS */}
+          <div className="framer-card" style={{ padding: 24 }}>
+            <h3 className="headline-sm" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Cpu size={16} /> AI Provider & Credentials
+            </h3>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {/* Provider Priority Order */}
-            <div>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 4 }}>
-                Provider Fallback Order:
-              </label>
-              <select
-                value={
-                  PROVIDER_PRESETS.some((p) => JSON.stringify(p.order) === currentOrderKey)
-                    ? currentOrderKey
-                    : JSON.stringify(PROVIDER_PRESETS[0].order)
-                }
-                onChange={(e) => handleSave({ providerOrder: JSON.parse(e.target.value) })}
-                style={selectStyle}
-              >
-                {PROVIDER_PRESETS.map((p) => (
-                  <option key={p.label} value={JSON.stringify(p.order)}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Provider Fallback Order
+                </label>
+                <select
+                  className="framer-input"
+                  value={
+                    PROVIDER_PRESETS.some((p) => JSON.stringify(p.order) === currentOrderKey)
+                      ? currentOrderKey
+                      : JSON.stringify(PROVIDER_PRESETS[0].order)
+                  }
+                  onChange={(e) => handleSave({ providerOrder: JSON.parse(e.target.value) })}
+                >
+                  {PROVIDER_PRESETS.map((p) => (
+                    <option key={p.label} value={JSON.stringify(p.order)}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            {/* 3-Step Groq Link */}
-            <div style={{ background: '#0f172a', padding: 10, borderRadius: 8, fontSize: 11, color: '#94a3b8' }}>
-              Get a free Groq key in 3 steps: 1) Visit{' '}
-              <a
-                href="https://console.groq.com/keys"
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.electronAPI.openExternal('https://console.groq.com/keys');
+              <div
+                style={{
+                  background: 'var(--canvas)',
+                  border: '1px solid var(--hairline-soft)',
+                  padding: '12px 14px',
+                  borderRadius: 'var(--rounded-md)',
+                  fontSize: 12,
+                  color: 'var(--ink-muted)',
+                  lineHeight: 1.5
                 }}
-                style={{ color: '#38bdf8', textDecoration: 'underline', cursor: 'pointer' }}
               >
-                console.groq.com/keys
-              </a>{' '}
-              → 2) Click <strong>Create API Key</strong> → 3) Paste & Test below (encrypted via Electron safeStorage).
-            </div>
-
-            {/* Groq Key */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <span style={{ fontWeight: 600, fontSize: 13 }}>Groq API Key:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 11, color: hasGroqKey ? '#34d399' : '#f87171' }}>
-                    {hasGroqKey ? '● Encrypted with safeStorage' : '○ Not configured'}
-                  </span>
-                  {hasGroqKey && (
-                    <button onClick={() => handleClearKey('groq')} style={clearLinkStyle}>
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <input
-                  type="password"
-                  placeholder={hasGroqKey ? '••••••••••••••••••••••••' : 'gsk_...'}
-                  value={groqKeyInput}
-                  onChange={(e) => setGroqKeyInput(e.target.value)}
-                  style={inputStyle}
-                />
-                <button
-                  type="button"
-                  onClick={() => handleTestKey('groq', groqKeyInput)}
-                  disabled={keyTestResult.loading || !groqKeyInput.trim()}
-                  style={testBtnStyle(keyTestResult.loading)}
+                Free Groq key in 3 steps: 1) Open{' '}
+                <a
+                  href="https://console.groq.com/keys"
+                  className="framer-link"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.electronAPI.openExternal('https://console.groq.com/keys');
+                  }}
                 >
-                  {keyTestResult.loading ? 'Testing...' : 'Test key'}
-                </button>
+                  console.groq.com/keys
+                </a>{' '}
+                → 2) Create API Key → 3) Paste & Test below (encrypted via Electron safeStorage).
               </div>
-              {keyTestResult.message && (
-                <div style={{ marginTop: 6, fontSize: 12, color: keyTestResult.success ? '#34d399' : '#f87171' }}>
-                  {keyTestResult.message}
-                </div>
-              )}
-            </div>
 
-            {/* Optional Gemini Key */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <span style={{ fontWeight: 600, fontSize: 13 }}>Optional Gemini API Key (Fallback):</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 11, color: hasGeminiKey ? '#34d399' : '#64748b' }}>
-                    {hasGeminiKey ? '● Encrypted with safeStorage' : '○ Optional'}
+              {/* Groq Key */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontWeight: 500, fontSize: 13 }}>Groq API Key</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: hasGroqKey ? 'var(--semantic-success)' : 'var(--ink-muted)'
+                      }}
+                    >
+                      {hasGroqKey ? '● Encrypted with safeStorage' : '○ Not configured'}
+                    </span>
+                    {hasGroqKey && (
+                      <button
+                        onClick={() => handleClearKey('groq')}
+                        className="framer-link"
+                        style={{ background: 'none', border: 'none', fontSize: 11, color: '#fb7185' }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <input
+                    type="password"
+                    className="framer-input"
+                    placeholder={hasGroqKey ? '••••••••••••••••••••••••' : 'gsk_...'}
+                    value={groqKeyInput}
+                    onChange={(e) => setGroqKeyInput(e.target.value)}
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleTestKey('groq', groqKeyInput)}
+                    disabled={keyTestResult.loading || !groqKeyInput.trim()}
+                    className="btn-primary"
+                    style={{ flexShrink: 0 }}
+                  >
+                    {keyTestResult.loading ? 'Testing...' : 'Test key'}
+                  </button>
+                </div>
+                {keyTestResult.message && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      fontSize: 12,
+                      color: keyTestResult.success ? 'var(--semantic-success)' : '#fb7185'
+                    }}
+                  >
+                    {keyTestResult.message}
+                  </div>
+                )}
+              </div>
+
+              {/* Gemini Optional Key */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontWeight: 500, fontSize: 13 }}>Optional Gemini API Key</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        color: hasGeminiKey ? 'var(--semantic-success)' : 'var(--ink-muted)'
+                      }}
+                    >
+                      {hasGeminiKey ? '● Encrypted with safeStorage' : '○ Optional fallback'}
+                    </span>
+                    {hasGeminiKey && (
+                      <button
+                        onClick={() => handleClearKey('gemini')}
+                        className="framer-link"
+                        style={{ background: 'none', border: 'none', fontSize: 11, color: '#fb7185' }}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <input
+                    type="password"
+                    className="framer-input"
+                    placeholder={hasGeminiKey ? '••••••••••••••••••••••••' : 'AIza...'}
+                    value={geminiKeyInput}
+                    onChange={(e) => setGeminiKeyInput(e.target.value)}
+                    style={{ flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleTestKey('gemini', geminiKeyInput)}
+                    disabled={geminiTestResult.loading || !geminiKeyInput.trim()}
+                    className="btn-secondary"
+                    style={{ flexShrink: 0 }}
+                  >
+                    {geminiTestResult.loading ? 'Testing...' : 'Test key'}
+                  </button>
+                </div>
+                {geminiTestResult.message && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      fontSize: 12,
+                      color: geminiTestResult.success ? 'var(--semantic-success)' : '#fb7185'
+                    }}
+                  >
+                    {geminiTestResult.message}
+                  </div>
+                )}
+              </div>
+
+              {/* Models */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                <div>
+                  <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                    Classification Model ID
+                  </label>
+                  <input
+                    type="text"
+                    className="framer-input"
+                    value={settings.classifyModel}
+                    onChange={(e) => handleSave({ classifyModel: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                    Summary Model ID
+                  </label>
+                  <input
+                    type="text"
+                    className="framer-input"
+                    value={settings.summaryModel}
+                    onChange={(e) => handleSave({ summaryModel: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              {/* Daily Usage */}
+              <div
+                style={{
+                  background: 'var(--canvas)',
+                  border: '1px solid var(--hairline-soft)',
+                  padding: '10px 14px',
+                  borderRadius: 'var(--rounded-md)',
+                  fontSize: 12
+                }}
+              >
+                <span className="caption-text">Today’s API Usage: </span>
+                {dailyUsage.length === 0 ? (
+                  <span className="tnum" style={{ color: 'var(--ink-muted)' }}>
+                    0 requests
                   </span>
-                  {hasGeminiKey && (
-                    <button onClick={() => handleClearKey('gemini')} style={clearLinkStyle}>
-                      Remove
-                    </button>
-                  )}
-                </div>
+                ) : (
+                  <span className="tnum" style={{ color: 'var(--ink)' }}>
+                    {dailyUsage.map((u) => `${u.provider}: ${u.request_count} reqs (${u.token_count} tokens)`).join(' · ')}
+                  </span>
+                )}
               </div>
-              <div style={{ display: 'flex', gap: 10 }}>
-                <input
-                  type="password"
-                  placeholder={hasGeminiKey ? '••••••••••••••••••••••••' : 'AIza...'}
-                  value={geminiKeyInput}
-                  onChange={(e) => setGeminiKeyInput(e.target.value)}
-                  style={inputStyle}
-                />
-                <button
-                  type="button"
-                  onClick={() => handleTestKey('gemini', geminiKeyInput)}
-                  disabled={geminiTestResult.loading || !geminiKeyInput.trim()}
-                  style={testBtnStyle(geminiTestResult.loading)}
-                >
-                  {geminiTestResult.loading ? 'Testing...' : 'Test key'}
-                </button>
-              </div>
-              {geminiTestResult.message && (
-                <div style={{ marginTop: 6, fontSize: 12, color: geminiTestResult.success ? '#34d399' : '#f87171' }}>
-                  {geminiTestResult.message}
-                </div>
-              )}
             </div>
+          </div>
 
-            {/* Model IDs */}
+          {/* SECTION 3: PET, INTERVALS & SYSTEM */}
+          <div className="framer-card" style={{ padding: 24 }}>
+            <h3 className="headline-sm" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Clock size={16} /> Companion, Timing & System
+            </h3>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 4 }}>
-                  Classification Model ID:
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Pet Character
+                </label>
+                <select
+                  className="framer-input"
+                  value={settings.petId}
+                  onChange={(e) => handleSave({ petId: e.target.value })}
+                >
+                  {PET_CATALOG.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Pet Name
                 </label>
                 <input
                   type="text"
-                  value={settings.classifyModel}
-                  onChange={(e) => handleSave({ classifyModel: e.target.value })}
-                  style={selectStyle}
+                  className="framer-input"
+                  value={settings.petName}
+                  onChange={(e) => handleSave({ petName: e.target.value })}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 4 }}>
-                  Summary Model ID:
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Capture Tick Interval
+                </label>
+                <select
+                  className="framer-input"
+                  value={settings.captureIntervalSec}
+                  onChange={(e) => handleSave({ captureIntervalSec: Number(e.target.value) })}
+                >
+                  <option value={5}>5 seconds (Standard)</option>
+                  <option value={10}>10 seconds</option>
+                  <option value={15}>15 seconds (Ultra low CPU)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  System Idle Threshold
+                </label>
+                <select
+                  className="framer-input"
+                  value={settings.idleThresholdSec}
+                  onChange={(e) => handleSave({ idleThresholdSec: Number(e.target.value) })}
+                >
+                  <option value={60}>60 seconds</option>
+                  <option value={120}>2 minutes</option>
+                  <option value={300}>5 minutes</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Drift Threshold
+                </label>
+                <select
+                  className="framer-input"
+                  value={settings.driftThresholdMin}
+                  onChange={(e) => handleSave({ driftThresholdMin: Number(e.target.value) })}
+                >
+                  <option value={5}>5 minutes</option>
+                  <option value={10}>10 minutes (Default)</option>
+                  <option value={15}>15 minutes</option>
+                  <option value={20}>20 minutes</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Nudge Cooldown
+                </label>
+                <select
+                  className="framer-input"
+                  value={settings.nudgeMinIntervalMin}
+                  onChange={(e) => handleSave({ nudgeMinIntervalMin: Number(e.target.value) })}
+                >
+                  <option value={20}>Max 1 per 20 minutes</option>
+                  <option value={30}>Max 1 per 30 minutes</option>
+                  <option value={60}>Max 1 per hour</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Max Nudges Per Day
+                </label>
+                <select
+                  className="framer-input"
+                  value={settings.maxNudgesPerDay}
+                  onChange={(e) => handleSave({ maxNudgesPerDay: Number(e.target.value) })}
+                >
+                  <option value={3}>3 per day</option>
+                  <option value={6}>6 per day (Default)</option>
+                  <option value={10}>10 per day</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Nightly Summary Time
+                </label>
+                <input
+                  type="time"
+                  className="framer-input"
+                  value={settings.summaryTime}
+                  onChange={(e) => handleSave({ summaryTime: e.target.value })}
+                />
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Pause Hotkey
                 </label>
                 <input
                   type="text"
-                  value={settings.summaryModel}
-                  onChange={(e) => handleSave({ summaryModel: e.target.value })}
-                  style={selectStyle}
+                  className="framer-input"
+                  value={settings.pauseHotkey}
+                  onChange={(e) => handleSave({ pauseHotkey: e.target.value })}
                 />
+              </div>
+
+              <div>
+                <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                  Language
+                </label>
+                <select
+                  className="framer-input"
+                  value={settings.language}
+                  onChange={(e) => handleSave({ language: e.target.value })}
+                >
+                  <option value="en">English</option>
+                  <option value="hi">Hindi</option>
+                  <option value="es">Spanish</option>
+                  <option value="fr">French</option>
+                  <option value="de">German</option>
+                  <option value="ja">Japanese</option>
+                </select>
               </div>
             </div>
 
-            {/* Daily Local Usage Counter */}
-            <div style={{ background: '#0f172a', padding: '10px 14px', borderRadius: 8, fontSize: 12 }}>
-              <div style={{ fontWeight: 700, color: '#cbd5e1', marginBottom: 4 }}>Today's Local API Usage</div>
-              {dailyUsage.length === 0 ? (
-                <span style={{ color: '#64748b' }}>0 requests today</span>
-              ) : (
-                <div style={{ display: 'flex', gap: 16 }}>
-                  {dailyUsage.map((u) => (
-                    <span key={u.provider} style={{ color: '#38bdf8' }}>
-                      {u.provider}: <strong>{u.request_count}</strong> reqs / <strong>{u.token_count}</strong> tokens
-                    </span>
-                  ))}
-                </div>
-              )}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.launchAtLogin}
+                onChange={(e) => handleSave({ launchAtLogin: e.target.checked })}
+                style={{ width: 16, height: 16, accentColor: 'var(--accent-blue)' }}
+              />
+              <span style={{ fontSize: 13, fontWeight: 500 }}>Launch PET automatically at Windows login</span>
+            </label>
+          </div>
+
+          {/* SECTION 4: AUDIT & WIPE */}
+          <div className="framer-card" style={{ padding: 24 }}>
+            <h3 className="headline-sm" style={{ marginBottom: 14 }}>
+              Audit & Data Maintenance
+            </h3>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <button onClick={handleViewLastPayload} className="btn-secondary">
+                <Eye size={14} /> View last payload sent to LLM
+              </button>
+              <button
+                onClick={handleWipeData}
+                className="btn-secondary"
+                style={{ color: '#fb7185', borderColor: 'rgba(244, 63, 94, 0.35)' }}
+              >
+                <Trash2 size={14} /> Delete all my data
+              </button>
             </div>
           </div>
         </div>
+      </main>
 
-        {/* SECTION 3: PET, TIMING, HOTKEYS & SYSTEM */}
-        <div style={{ ...cardStyle, marginTop: 18 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, color: '#f59e0b', marginBottom: 12 }}>
-            ⏱️ Pet, Intervals, Nudges & System
-          </h3>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            <div>
-              <label style={labelStyle}>Pet Character:</label>
-              <select
-                value={settings.petId}
-                onChange={(e) => handleSave({ petId: e.target.value })}
-                style={selectStyle}
-              >
-                {PET_CATALOG.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle}>Pet Name:</label>
-              <input
-                type="text"
-                value={settings.petName}
-                onChange={(e) => handleSave({ petName: e.target.value })}
-                style={selectStyle}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>Active Tick Interval:</label>
-              <select
-                value={settings.captureIntervalSec}
-                onChange={(e) => handleSave({ captureIntervalSec: Number(e.target.value) })}
-                style={selectStyle}
-              >
-                <option value={5}>5 seconds (Standard)</option>
-                <option value={10}>10 seconds</option>
-                <option value={15}>15 seconds (Low CPU)</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle}>System Idle Threshold:</label>
-              <select
-                value={settings.idleThresholdSec}
-                onChange={(e) => handleSave({ idleThresholdSec: Number(e.target.value) })}
-                style={selectStyle}
-              >
-                <option value={60}>60 seconds</option>
-                <option value={120}>2 minutes</option>
-                <option value={300}>5 minutes</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle}>Drift Threshold (Off-goal):</label>
-              <select
-                value={settings.driftThresholdMin}
-                onChange={(e) => handleSave({ driftThresholdMin: Number(e.target.value) })}
-                style={selectStyle}
-              >
-                <option value={5}>5 minutes</option>
-                <option value={10}>10 minutes (Default)</option>
-                <option value={15}>15 minutes</option>
-                <option value={20}>20 minutes</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle}>Nudge Cooldown:</label>
-              <select
-                value={settings.nudgeMinIntervalMin}
-                onChange={(e) => handleSave({ nudgeMinIntervalMin: Number(e.target.value) })}
-                style={selectStyle}
-              >
-                <option value={20}>Max 1 per 20 minutes</option>
-                <option value={30}>Max 1 per 30 minutes</option>
-                <option value={60}>Max 1 per hour</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle}>Max Nudges Per Day:</label>
-              <select
-                value={settings.maxNudgesPerDay}
-                onChange={(e) => handleSave({ maxNudgesPerDay: Number(e.target.value) })}
-                style={selectStyle}
-              >
-                <option value={3}>3 per day</option>
-                <option value={6}>6 per day (Default)</option>
-                <option value={10}>10 per day</option>
-              </select>
-            </div>
-
-            <div>
-              <label style={labelStyle}>Nightly Summary Time:</label>
-              <input
-                type="time"
-                value={settings.summaryTime}
-                onChange={(e) => handleSave({ summaryTime: e.target.value })}
-                style={{ ...selectStyle, padding: '7px 10px' }}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>Pause Hotkey:</label>
-              <input
-                type="text"
-                value={settings.pauseHotkey}
-                onChange={(e) => handleSave({ pauseHotkey: e.target.value })}
-                style={selectStyle}
-              />
-            </div>
-
-            <div>
-              <label style={labelStyle}>Language:</label>
-              <select
-                value={settings.language}
-                onChange={(e) => handleSave({ language: e.target.value })}
-                style={selectStyle}
-              >
-                <option value="en">English</option>
-                <option value="hi">Hindi</option>
-                <option value="es">Spanish</option>
-                <option value="fr">French</option>
-                <option value="de">German</option>
-                <option value="ja">Japanese</option>
-              </select>
-            </div>
-          </div>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={settings.launchAtLogin}
-              onChange={(e) => handleSave({ launchAtLogin: e.target.checked })}
-              style={{ width: 18, height: 18, accentColor: '#38bdf8' }}
-            />
-            <span style={{ fontSize: 13, fontWeight: 600 }}>Launch PET automatically at Windows login</span>
-          </label>
-        </div>
-
-        {/* SECTION 4: AUDIT & WIPE */}
-        <div style={{ ...cardStyle, marginTop: 18 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, color: '#a78bfa', marginBottom: 12 }}>
-            🔍 Audit & Data Maintenance
-          </h3>
-
-          <div style={{ display: 'flex', gap: 12 }}>
-            <button onClick={handleViewLastPayload} style={smallBtnStyle}>
-              👁 View last payload sent to LLM
-            </button>
-
-            <button
-              onClick={handleWipeData}
-              style={{
-                background: '#dc2626',
-                color: 'white',
-                border: 'none',
-                padding: '10px 16px',
-                borderRadius: 8,
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              🗑 Delete all my data
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* View Last Payload Modal */}
+      {/* Payload Modal */}
       {showPayloadModal && (
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0,0,0,0.7)',
+            background: 'rgba(5, 5, 7, 0.85)',
+            backdropFilter: 'blur(8px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -584,57 +651,56 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
           }}
         >
           <div
+            className="framer-card-featured"
             style={{
               width: '100%',
               maxWidth: 700,
               maxHeight: '85vh',
-              background: '#1e293b',
-              borderRadius: 14,
-              border: '1px solid #334155',
               display: 'flex',
               flexDirection: 'column',
+              padding: 0,
               overflow: 'hidden'
             }}
           >
             <div
               style={{
-                padding: '14px 20px',
-                background: '#0f172a',
-                borderBottom: '1px solid #334155',
+                padding: '16px 22px',
+                borderBottom: '1px solid var(--hairline-soft)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center'
               }}
             >
-              <h4 style={{ fontWeight: 700, fontSize: 14 }}>Last LLM Outbound Payload Audit</h4>
-              <button
-                onClick={() => setShowPayloadModal(false)}
-                style={{ background: 'transparent', border: 'none', color: '#94a3b8', fontSize: 16, cursor: 'pointer' }}
-              >
+              <h4 className="headline-sm">Last Outbound Payload Audit</h4>
+              <button onClick={() => setShowPayloadModal(false)} className="btn-icon-circle">
                 ✕
               </button>
             </div>
 
-            <div style={{ padding: 20, overflowY: 'auto', flex: 1 }}>
+            <div style={{ padding: 22, overflowY: 'auto', flex: 1 }}>
               {lastPayload ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                    Type: <strong>{lastPayload.type}</strong> | Provider: <strong>{lastPayload.provider}</strong> |
-                    Model: <strong>{lastPayload.model}</strong> | Time:{' '}
-                    <strong>{new Date(lastPayload.timestamp).toLocaleTimeString()}</strong>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div className="caption-text tnum">
+                    Type: <strong style={{ color: 'var(--ink)' }}>{lastPayload.type}</strong> · Provider:{' '}
+                    <strong style={{ color: 'var(--ink)' }}>{lastPayload.provider}</strong> · Model:{' '}
+                    <strong style={{ color: 'var(--ink)' }}>{lastPayload.model}</strong> ·{' '}
+                    {new Date(lastPayload.timestamp).toLocaleTimeString()}
                   </div>
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Messages Sent (Redacted):</div>
+                    <div className="caption-text" style={{ marginBottom: 6 }}>
+                      Messages Sent (Redacted)
+                    </div>
                     <pre
                       style={{
-                        background: '#0f172a',
-                        padding: 12,
-                        borderRadius: 8,
+                        background: 'var(--canvas)',
+                        border: '1px solid var(--hairline-soft)',
+                        padding: 14,
+                        borderRadius: 'var(--rounded-md)',
                         fontSize: 11,
-                        lineHeight: 1.4,
+                        lineHeight: 1.45,
                         overflowX: 'auto',
                         whiteSpace: 'pre-wrap',
-                        color: '#38bdf8'
+                        color: 'var(--ink)'
                       }}
                     >
                       {JSON.stringify(lastPayload.messages, null, 2)}
@@ -642,17 +708,20 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                   </div>
                   {lastPayload.responseSnippet && (
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Response Snippet:</div>
+                      <div className="caption-text" style={{ marginBottom: 6 }}>
+                        Response Snippet
+                      </div>
                       <pre
                         style={{
-                          background: '#0f172a',
-                          padding: 12,
-                          borderRadius: 8,
+                          background: 'var(--canvas)',
+                          border: '1px solid var(--hairline-soft)',
+                          padding: 14,
+                          borderRadius: 'var(--rounded-md)',
                           fontSize: 11,
-                          lineHeight: 1.4,
+                          lineHeight: 1.45,
                           overflowX: 'auto',
                           whiteSpace: 'pre-wrap',
-                          color: '#34d399'
+                          color: 'var(--semantic-success)'
                         }}
                       >
                         {lastPayload.responseSnippet}
@@ -661,7 +730,7 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                   )}
                 </div>
               ) : (
-                <div style={{ textAlign: 'center', color: '#64748b', padding: '40px 0', fontSize: 13 }}>
+                <div className="caption-text" style={{ textAlign: 'center', padding: '44px 0' }}>
                   No outbound LLM calls have been made yet in this session.
                 </div>
               )}
@@ -672,69 +741,3 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     </div>
   );
 };
-
-const cardStyle: React.CSSProperties = {
-  background: '#1e293b',
-  borderRadius: 12,
-  padding: 20,
-  border: '1px solid #334155'
-};
-
-const selectStyle: React.CSSProperties = {
-  width: '100%',
-  background: '#0f172a',
-  border: '1px solid #334155',
-  borderRadius: 8,
-  padding: '8px 12px',
-  color: 'white',
-  fontSize: 12
-};
-
-const labelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#94a3b8',
-  marginBottom: 4
-};
-
-const inputStyle: React.CSSProperties = {
-  flex: 1,
-  background: '#0f172a',
-  border: '1px solid #334155',
-  borderRadius: 8,
-  padding: '8px 12px',
-  color: 'white',
-  fontSize: 13
-};
-
-const smallBtnStyle: React.CSSProperties = {
-  background: '#334155',
-  color: '#f8fafc',
-  border: 'none',
-  padding: '10px 14px',
-  borderRadius: 8,
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: 'pointer'
-};
-
-const clearLinkStyle: React.CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  color: '#f87171',
-  fontSize: 11,
-  cursor: 'pointer',
-  textDecoration: 'underline'
-};
-
-const testBtnStyle = (loading: boolean): React.CSSProperties => ({
-  background: loading ? '#64748b' : '#10b981',
-  color: 'white',
-  border: 'none',
-  borderRadius: 8,
-  padding: '0 16px',
-  fontWeight: 700,
-  fontSize: 12,
-  cursor: loading ? 'not-allowed' : 'pointer'
-});

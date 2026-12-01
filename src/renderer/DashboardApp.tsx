@@ -1,5 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Pause,
+  Play,
+  Settings,
+  Check,
+  Plus,
+  X,
+  Zap,
+  Sparkles,
+  Clock,
+  Target,
+  TrendingUp
+} from 'lucide-react';
+import {
   ActivitySegment,
   DailySummaryData,
   WeeklyReviewData,
@@ -184,9 +197,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const formatDuration = (startMs: number, endMs: number) => {
     const mins = Math.max(1, Math.round((endMs - startMs) / 60000));
     if (mins >= 60) {
-      const h = Math.floor(mins / 60);
-      const m = mins % 60;
-      return `${h}h ${m}m`;
+      return `${Math.floor(mins / 60)}h ${mins % 60}m`;
     }
     return `${mins}m`;
   };
@@ -200,25 +211,28 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const getCategoryColor = (cat: string) => {
     switch (cat) {
       case 'coding':
-        return '#3b82f6';
+        return '#a855f7';
       case 'learning':
-        return '#10b981';
+        return '#0099ff';
       case 'writing':
-        return '#8b5cf6';
+        return '#22c55e';
       case 'communication':
-        return '#06b6d4';
+        return '#e2e8f0';
       case 'entertainment':
-        return '#f59e0b';
+        return '#fb923c';
       case 'social':
-        return '#ec4899';
+        return '#f43f5e';
       case 'admin':
-        return '#64748b';
+        return '#737373';
       case 'idle':
-        return '#475569';
+        return '#404040';
       default:
-        return '#94a3b8';
+        return '#666666';
     }
   };
+
+  const activeHours = Math.floor(timeline.activeMinutes / 60);
+  const activeRemMins = timeline.activeMinutes % 60;
 
   return (
     <div
@@ -227,742 +241,861 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         flexDirection: 'column',
         width: '100vw',
         height: '100vh',
-        background: '#0f172a',
-        color: '#f8fafc',
-        fontFamily: 'inherit',
+        background: 'var(--canvas)',
+        color: 'var(--ink)',
         overflow: 'hidden'
       }}
     >
-      {/* Top Header Bar */}
+      {/* Top Sticky Nav (56px Framer bar) */}
       <header
         style={{
+          height: 60,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '12px 24px',
-          background: '#1e293b',
-          borderBottom: '1px solid #334155'
+          padding: '0 24px',
+          background: 'var(--canvas)',
+          borderBottom: '1px solid var(--hairline-soft)',
+          flexShrink: 0
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        {/* Left: Companion Identity */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div
             style={{
-              width: 40,
-              height: 40,
-              borderRadius: 10,
-              background: '#334155',
+              width: 36,
+              height: 36,
+              borderRadius: 'var(--rounded-md)',
+              background: 'var(--surface-1)',
+              border: '1px solid var(--hairline)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              overflow: 'hidden',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.3)'
+              overflow: 'hidden'
             }}
           >
             <img
               src={`./assets/pets/${petProfile.petId || 'cat'}/${petState}.png`}
               alt={petState}
-              style={{ width: 34, height: 34, imageRendering: 'auto' }}
+              style={{ width: 30, height: 30, imageRendering: 'auto' }}
             />
           </div>
 
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontWeight: 700, fontSize: 16 }}>{petProfile.name}</span>
+              <span style={{ fontWeight: 600, fontSize: 14, letterSpacing: '-0.02em' }}>{petProfile.name}</span>
               <span
+                className="tnum"
                 style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  background: '#3b82f6',
-                  color: 'white',
-                  padding: '2px 7px',
-                  borderRadius: 12
+                  fontSize: 11,
+                  fontWeight: 500,
+                  background: 'var(--surface-2)',
+                  color: 'var(--ink)',
+                  padding: '2px 8px',
+                  borderRadius: 'var(--rounded-pill)',
+                  border: '1px solid var(--hairline-soft)'
                 }}
               >
-                LVL {petProfile.level} • {petProfile.xp} XP
+                Lv.{petProfile.level} · {petProfile.xp} XP
               </span>
-              <span style={{ fontSize: 11, color: '#94a3b8', textTransform: 'capitalize' }}>({petState})</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-              <span style={{ fontSize: 11, color: '#94a3b8' }}>Mood:</span>
-              <div style={{ width: 88, height: 6, background: '#334155', borderRadius: 3, overflow: 'hidden' }}>
-                <div
-                  style={{
-                    width: `${petProfile.mood}%`,
-                    height: '100%',
-                    background: petProfile.mood > 50 ? '#10b981' : '#f59e0b',
-                    transition: 'width 0.4s ease'
-                  }}
-                />
-              </div>
-              <span style={{ fontSize: 11, fontWeight: 600, color: '#e2e8f0' }}>{petProfile.mood}%</span>
+              <span className="caption-text" style={{ textTransform: 'capitalize' }}>
+                {petState}
+              </span>
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {goals.length === 0 && (
-            <button
-              onClick={() => setActiveTab('goals')}
-              style={{
-                background: 'rgba(16, 185, 129, 0.15)',
-                border: '1px solid #10b981',
-                color: '#34d399',
-                padding: '6px 12px',
-                borderRadius: 8,
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              ☀️ Set Morning Goals
-            </button>
-          )}
+        {/* Center: Framer Pill Tab Switcher (Surface lift = selected) */}
+        <nav
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: 'var(--canvas)',
+            padding: 4,
+            borderRadius: 'var(--rounded-pill)',
+            border: '1px solid var(--hairline-soft)'
+          }}
+        >
+          {(
+            [
+              { id: 'timeline', label: 'Today' },
+              { id: 'goals', label: 'Goals & Focus' },
+              { id: 'summary', label: 'Nightly' },
+              { id: 'weekly', label: 'Weekly' }
+            ] as const
+          ).map((tab) => {
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  background: selected ? 'var(--surface-2)' : 'transparent',
+                  color: selected ? 'var(--ink)' : 'var(--ink-muted)',
+                  border: 'none',
+                  borderRadius: 'var(--rounded-pill)',
+                  padding: '7px 14px',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  letterSpacing: '-0.01em',
+                  cursor: 'pointer',
+                  transition: 'background 0.15s ease, color 0.15s ease'
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
 
+        {/* Right: Pill CTAs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             onClick={togglePause}
+            className="btn-secondary"
             style={{
-              background: isPaused ? '#ef4444' : '#334155',
-              color: 'white',
-              border: 'none',
-              padding: '6px 12px',
-              borderRadius: 8,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer'
+              padding: '8px 14px',
+              borderColor: isPaused ? 'rgba(244, 63, 94, 0.5)' : 'var(--hairline-soft)',
+              color: isPaused ? '#fb7185' : 'var(--ink)'
             }}
           >
-            {isPaused ? '▶ Resume' : '⏸ Pause'}
+            {isPaused ? <Play size={13} /> : <Pause size={13} />}
+            {isPaused ? 'Resume' : 'Pause'}
           </button>
 
-          <button
-            onClick={onOpenSettings}
-            style={{
-              background: '#334155',
-              color: '#f8fafc',
-              border: 'none',
-              padding: '6px 12px',
-              borderRadius: 8,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer'
-            }}
-          >
-            ⚙ Settings
+          <button onClick={onOpenSettings} className="btn-icon-circle" title="Settings">
+            <Settings size={15} />
           </button>
         </div>
       </header>
 
-      {/* Navigation Tabs */}
-      <nav
-        style={{
-          display: 'flex',
-          gap: 4,
-          padding: '8px 24px',
-          background: '#0f172a',
-          borderBottom: '1px solid #1e293b'
-        }}
-      >
-        <button onClick={() => setActiveTab('timeline')} style={navTabStyle(activeTab === 'timeline')}>
-          📅 Today Timeline
-        </button>
-        <button onClick={() => setActiveTab('goals')} style={navTabStyle(activeTab === 'goals')}>
-          🎯 Goals & Focus
-        </button>
-        <button onClick={() => setActiveTab('summary')} style={navTabStyle(activeTab === 'summary')}>
-          🌙 Nightly Summary
-        </button>
-        <button onClick={() => setActiveTab('weekly')} style={navTabStyle(activeTab === 'weekly')}>
-          📈 Weekly Review
-        </button>
-      </nav>
+      {/* Main Scrollable Artboard */}
+      <main style={{ flex: 1, overflowY: 'auto', padding: '28px 30px' }}>
+        <div style={{ maxWidth: 1080, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {/* TAB 1: TODAY */}
+          {activeTab === 'timeline' && (
+            <>
+              {/* Hero Band: Spotlight Focus Card + 2 Stacked Surface-1 Cards */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 15 }}>
+                {/* Signature Violet Spotlight Card */}
+                <div
+                  className="framer-spotlight-violet"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    minHeight: 190
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        letterSpacing: '-0.01em',
+                        color: 'rgba(255,255,255,0.78)',
+                        marginBottom: 10
+                      }}
+                    >
+                      Today’s Focus Score
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                      <span className="display-xl tnum" style={{ fontSize: 68 }}>
+                        {timeline.focusScore}
+                      </span>
+                      <span className="display-md tnum" style={{ color: 'rgba(255,255,255,0.55)' }}>
+                        /100
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        color: 'rgba(255,255,255,0.85)',
+                        marginTop: 12,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10
+                      }}
+                    >
+                      <span>Mood {petProfile.mood}%</span>
+                      <span style={{ opacity: 0.45 }}>•</span>
+                      <span>
+                        {goals.length === 0 ? (
+                          <span
+                            onClick={() => setActiveTab('goals')}
+                            style={{ textDecoration: 'underline', cursor: 'pointer' }}
+                          >
+                            Set today’s goals →
+                          </span>
+                        ) : (
+                          `${goals.filter((g) => g.done).length}/${goals.length} goals completed`
+                        )}
+                      </span>
+                    </div>
+                  </div>
 
-      {/* Main Content */}
-      <main style={{ flex: 1, overflowY: 'auto', padding: 24 }}>
-        {/* TAB 1: TODAY TIMELINE */}
-        {activeTab === 'timeline' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
-              <div style={cardStyle}>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>Today's Focus Score</div>
-                <div style={{ fontSize: 30, fontWeight: 800, color: '#38bdf8', marginTop: 4 }}>
-                  {timeline.focusScore}/100
+                  {/* Live Pet Showcase in Spotlight */}
+                  <div
+                    style={{
+                      width: 112,
+                      height: 112,
+                      borderRadius: 'var(--rounded-xl)',
+                      background: 'rgba(5, 5, 7, 0.25)',
+                      border: '1px solid rgba(255, 255, 255, 0.16)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}
+                  >
+                    <img
+                      src={`./assets/pets/${petProfile.petId || 'cat'}/${petState}.png`}
+                      alt={petState}
+                      style={{ width: 92, height: 92, imageRendering: 'auto' }}
+                    />
+                  </div>
                 </div>
-                <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
-                  Goal-aligned share minus switch penalties
+
+                {/* Right Stacked Metrics */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
+                  <div className="framer-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <div className="caption-text">Total Active Time</div>
+                    <div className="display-lg tnum" style={{ marginTop: 6 }}>
+                      {activeHours}h {activeRemMins}m
+                    </div>
+                    <div className="caption-text" style={{ marginTop: 6 }}>
+                      Excludes idle and blocklisted windows
+                    </div>
+                  </div>
+
+                  <div className="framer-card" style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                    <div className="caption-text">Context Switches</div>
+                    <div className="display-lg tnum" style={{ marginTop: 6 }}>
+                      {timeline.switchCount}
+                    </div>
+                    <div className="caption-text" style={{ marginTop: 6 }}>
+                      Window transitions recorded today
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div style={cardStyle}>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>Total Active Time</div>
-                <div style={{ fontSize: 30, fontWeight: 800, color: '#10b981', marginTop: 4 }}>
-                  {Math.floor(timeline.activeMinutes / 60)}h {timeline.activeMinutes % 60}m
-                </div>
-                <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>Excluding system idle time</div>
-              </div>
+              {/* Analytical Band: Category Breakdown + Hourly Focus */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
+                <div className="framer-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                    <h3 className="headline-sm">Category Breakdown</h3>
+                    <span className="caption-text">Time share</span>
+                  </div>
 
-              <div style={cardStyle}>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>Context Switches</div>
-                <div style={{ fontSize: 30, fontWeight: 800, color: '#f59e0b', marginTop: 4 }}>
-                  {timeline.switchCount}
-                </div>
-                <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>Window & app transitions</div>
-              </div>
-            </div>
+                  {timeline.categoryBreakdown.length === 0 ? (
+                    <div className="caption-text" style={{ padding: '20px 0' }}>
+                      No active categories captured yet today.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          height: 8,
+                          borderRadius: 'var(--rounded-pill)',
+                          overflow: 'hidden',
+                          background: 'var(--canvas)',
+                          gap: 2
+                        }}
+                      >
+                        {timeline.categoryBreakdown.map((item) => (
+                          <div
+                            key={item.category}
+                            title={`${item.category}: ${item.percentage}%`}
+                            style={{
+                              width: `${Math.max(item.percentage, 3)}%`,
+                              background: getCategoryColor(item.category),
+                              borderRadius: 'var(--rounded-pill)'
+                            }}
+                          />
+                        ))}
+                      </div>
 
-            {/* Category Breakdown + Hourly Focus Chart */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <div style={cardStyle}>
-                <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Category Breakdown</h3>
-                {timeline.categoryBreakdown.length === 0 ? (
-                  <div style={{ color: '#64748b', fontSize: 12 }}>No active categories recorded yet today.</div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {/* Stacked Bar */}
-                    <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: '#0f172a' }}>
-                      {timeline.categoryBreakdown.map((item) => (
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        {timeline.categoryBreakdown.slice(0, 6).map((item) => (
+                          <div
+                            key={item.category}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '8px 0',
+                              borderBottom: '1px solid var(--hairline-soft)',
+                              fontSize: 13
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <span
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: '50%',
+                                  background: getCategoryColor(item.category)
+                                }}
+                              />
+                              <span style={{ textTransform: 'capitalize', fontWeight: 500 }}>{item.category}</span>
+                            </div>
+                            <span className="tnum caption-text">
+                              {formatMs(item.durationMs)} · {item.percentage}%
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="framer-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+                    <h3 className="headline-sm">Hourly Focus Cadence</h3>
+                    <span className="caption-text">Score per hour</span>
+                  </div>
+
+                  {timeline.hourlyFocus.length === 0 ? (
+                    <div className="caption-text" style={{ padding: '20px 0' }}>
+                      Hourly bars appear as segments accumulate.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 150, paddingTop: 18 }}>
+                      {timeline.hourlyFocus.map((pt) => (
                         <div
-                          key={item.category}
-                          title={`${item.category}: ${item.percentage}%`}
+                          key={pt.hour}
+                          title={`${pt.hour}:00 — Focus ${pt.focusScore}/100 (${pt.activeMinutes}m, ${pt.switchCount} switches)`}
                           style={{
-                            width: `${Math.max(item.percentage, 2)}%`,
-                            background: getCategoryColor(item.category)
+                            flex: 1,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 6
                           }}
-                        />
+                        >
+                          <span className="tnum" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                            {pt.focusScore}
+                          </span>
+                          <div
+                            style={{
+                              width: '100%',
+                              maxWidth: 28,
+                              height: `${Math.max(10, Math.round((pt.focusScore / 100) * 95))}px`,
+                              background:
+                                pt.focusScore >= 70
+                                  ? 'var(--ink)'
+                                  : pt.focusScore >= 40
+                                  ? 'rgba(255,255,255,0.45)'
+                                  : 'rgba(255,255,255,0.2)',
+                              borderRadius: '6px 6px 2px 2px',
+                              transition: 'height 0.3s ease'
+                            }}
+                          />
+                          <span className="tnum caption-text">{pt.hour}h</span>
+                        </div>
                       ))}
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
-                      {timeline.categoryBreakdown.map((item) => (
-                        <div key={item.category} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+                  )}
+                </div>
+              </div>
+
+              {/* Activity Stream (Comparison-row hairline aesthetic) */}
+              <div className="framer-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <h3 className="headline-sm">Live Activity Stream</h3>
+                  <span className="caption-text tnum">{timeline.segments.length} segments</span>
+                </div>
+
+                {timeline.segments.length === 0 ? (
+                  <div className="caption-text" style={{ textAlign: 'center', padding: '32px 0' }}>
+                    Observing quietly — activity segments will appear here within seconds.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    {timeline.segments.map((seg, i) => (
+                      <div
+                        key={seg.id || i}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '12px 4px',
+                          borderBottom: '1px solid var(--hairline-soft)',
+                          gap: 16
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, overflow: 'hidden', flex: 1 }}>
                           <span
                             style={{
                               width: 8,
                               height: 8,
                               borderRadius: '50%',
-                              background: getCategoryColor(item.category)
+                              background: getCategoryColor(seg.category),
+                              flexShrink: 0
                             }}
                           />
-                          <span style={{ color: '#e2e8f0', textTransform: 'capitalize' }}>{item.category}</span>
-                          <span style={{ color: '#94a3b8' }}>
-                            ({formatMs(item.durationMs)} • {item.percentage}%)
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 500,
+                              padding: '3px 9px',
+                              borderRadius: 'var(--rounded-pill)',
+                              background: 'var(--surface-2)',
+                              color: 'var(--ink)',
+                              textTransform: 'capitalize',
+                              flexShrink: 0
+                            }}
+                          >
+                            {seg.category}
+                          </span>
+                          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)', flexShrink: 0 }}>
+                            {seg.app}
+                          </span>
+                          <span
+                            className="caption-text"
+                            style={{
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
+                            {seg.title || seg.label}
                           </span>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
 
-              <div style={cardStyle}>
-                <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Hourly Focus Score</h3>
-                {timeline.hourlyFocus.length === 0 ? (
-                  <div style={{ color: '#64748b', fontSize: 12 }}>Hourly focus bars appear as you work.</div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 84, paddingTop: 10 }}>
-                    {timeline.hourlyFocus.map((pt) => (
-                      <div
-                        key={pt.hour}
-                        title={`${pt.hour}:00 — Focus ${pt.focusScore}/100 (${pt.activeMinutes}m, ${pt.switchCount} switches)`}
-                        style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}
-                      >
-                        <span style={{ fontSize: 10, color: '#94a3b8' }}>{pt.focusScore}</span>
-                        <div
-                          style={{
-                            width: '100%',
-                            maxWidth: 26,
-                            height: `${Math.max(8, Math.round((pt.focusScore / 100) * 48))}px`,
-                            background: pt.focusScore >= 70 ? '#10b981' : pt.focusScore >= 40 ? '#38bdf8' : '#f59e0b',
-                            borderRadius: '4px 4px 0 0'
-                          }}
-                        />
-                        <span style={{ fontSize: 10, color: '#64748b' }}>{pt.hour}h</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
+                          <span className="tnum" style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
+                            {formatDuration(seg.start_ts, seg.end_ts)}
+                          </span>
+                          <span className="tnum caption-text">
+                            {new Date(seg.start_ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-            </div>
+            </>
+          )}
 
-            {/* Timeline Segment List */}
-            <div style={cardStyle}>
-              <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 14 }}>Live Activity Stream</h3>
-              {timeline.segments.length === 0 ? (
-                <div style={{ color: '#64748b', fontSize: 13, textAlign: 'center', padding: '30px 0' }}>
-                  No activity recorded yet today. Keep working — PET is observing quietly!
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {timeline.segments.map((seg, i) => (
-                    <div
-                      key={seg.id || i}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '10px 14px',
-                        background: '#0f172a',
-                        borderRadius: 8,
-                        borderLeft: `4px solid ${getCategoryColor(seg.category)}`
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, overflow: 'hidden' }}>
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 700,
-                            padding: '3px 8px',
-                            borderRadius: 6,
-                            background: `${getCategoryColor(seg.category)}22`,
-                            color: getCategoryColor(seg.category),
-                            textTransform: 'uppercase'
-                          }}
-                        >
-                          {seg.category}
-                        </span>
-                        <div style={{ overflow: 'hidden' }}>
-                          <div style={{ fontWeight: 600, fontSize: 13, color: '#f1f5f9' }}>{seg.app}</div>
-                          <div
-                            style={{
-                              fontSize: 11,
-                              color: '#94a3b8',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              maxWidth: 550
-                            }}
-                          >
-                            {seg.title || seg.label}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div style={{ textAlign: 'right', minWidth: 90 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }}>
-                          {formatDuration(seg.start_ts, seg.end_ts)}
-                        </div>
-                        <div style={{ fontSize: 10, color: '#64748b' }}>
-                          {new Date(seg.start_ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: GOALS & FOCUS */}
-        {activeTab === 'goals' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ ...cardStyle, background: 'linear-gradient(135deg, #1e293b, #0f172a)', border: '1px solid #3b82f6' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          {/* TAB 2: GOALS & FOCUS */}
+          {activeTab === 'goals' && (
+            <>
+              {/* Signature Orange Spotlight Card for Focus Sprint */}
+              <div
+                className="framer-spotlight-orange"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 20
+                }}
+              >
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 700, color: '#38bdf8' }}>Focus Sprint</h3>
-                  <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 2 }}>
-                    The pet stays quiet unless drift occurs. Celebrate when your sprint finishes!
+                  <div
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: 'rgba(255,255,255,0.8)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      marginBottom: 8
+                    }}
+                  >
+                    <Clock size={13} /> Focus Sprint Mode
+                  </div>
+                  <h2 className="display-md" style={{ fontSize: 30 }}>
+                    {focusSession?.isActive ? 'Deep Focus Active' : 'Lock in for 25 or 50 minutes'}
+                  </h2>
+                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 6 }}>
+                    Your pet stays quiet unless drift occurs, then celebrates when your sprint finishes.
                   </p>
                 </div>
+
                 {focusSession?.isActive ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                    <span style={{ fontSize: 18, fontWeight: 800, color: '#10b981', fontFamily: 'monospace' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                    <span className="display-xl tnum" style={{ fontSize: 48 }}>
                       {remainingText}
                     </span>
-                    <button
-                      onClick={handleStopFocus}
-                      style={{
-                        background: '#ef4444',
-                        color: 'white',
-                        border: 'none',
-                        padding: '6px 14px',
-                        borderRadius: 6,
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Stop Sprint
+                    <button onClick={handleStopFocus} className="btn-primary">
+                      End Sprint
                     </button>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', gap: 10 }}>
-                    <button
-                      onClick={() => handleStartFocus(25)}
-                      style={{
-                        background: '#2563eb',
-                        color: 'white',
-                        border: 'none',
-                        padding: '8px 16px',
-                        borderRadius: 8,
-                        fontWeight: 700,
-                        fontSize: 12,
-                        cursor: 'pointer'
-                      }}
-                    >
+                  <div style={{ display: 'flex', gap: 10, flexShrink: 0 }}>
+                    <button onClick={() => handleStartFocus(25)} className="btn-primary">
                       Start 25m Sprint
                     </button>
-                    <button
-                      onClick={() => handleStartFocus(50)}
-                      style={{
-                        background: '#4f46e5',
-                        color: 'white',
-                        border: 'none',
-                        padding: '8px 16px',
-                        borderRadius: 8,
-                        fontWeight: 700,
-                        fontSize: 12,
-                        cursor: 'pointer'
-                      }}
-                    >
+                    <button onClick={() => handleStartFocus(50)} className="btn-translucent">
                       Start 50m Sprint
                     </button>
                   </div>
                 )}
               </div>
-            </div>
 
-            <div style={cardStyle}>
-              <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 6 }}>Today's Top 1-3 Goals (Morning Ritual)</h3>
-              <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 14 }}>
-                Pick which categories and optional app names count as on-goal.
-              </p>
-
-              <form onSubmit={handleAddGoal} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <input
-                    type="text"
-                    placeholder="e.g., Finish quarterly report or ship auth refactor"
-                    value={newGoalText}
-                    onChange={(e) => setNewGoalText(e.target.value)}
-                    style={{
-                      flex: 1,
-                      background: '#0f172a',
-                      border: '1px solid #334155',
-                      borderRadius: 8,
-                      padding: '8px 14px',
-                      color: 'white',
-                      fontSize: 13,
-                      outline: 'none'
-                    }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Optional apps (e.g., code, figma)"
-                    value={newGoalApps}
-                    onChange={(e) => setNewGoalApps(e.target.value)}
-                    style={{
-                      width: 210,
-                      background: '#0f172a',
-                      border: '1px solid #334155',
-                      borderRadius: 8,
-                      padding: '8px 12px',
-                      color: 'white',
-                      fontSize: 12,
-                      outline: 'none'
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    style={{
-                      background: '#10b981',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: 8,
-                      padding: '8px 16px',
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    + Add Goal
-                  </button>
+              {/* Morning Ritual Goals Card */}
+              <div className="framer-card" style={{ padding: 24 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <h3 className="headline-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Target size={16} /> Today’s Top 1–3 Goals
+                  </h3>
+                  <span className="caption-text">Morning ritual</span>
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11, color: '#94a3b8' }}>On-goal categories:</span>
-                  {GOAL_CATEGORY_OPTIONS.map((cat) => {
-                    const selected = newGoalCategories.includes(cat);
-                    return (
-                      <button
-                        type="button"
-                        key={cat}
-                        onClick={() => toggleGoalCategory(cat)}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: 14,
-                          border: selected ? '1px solid #38bdf8' : '1px solid #334155',
-                          background: selected ? 'rgba(56, 189, 248, 0.2)' : '#0f172a',
-                          color: selected ? '#38bdf8' : '#94a3b8',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          textTransform: 'capitalize'
-                        }}
-                      >
-                        {selected ? '✓ ' : ''}
-                        {cat}
-                      </button>
-                    );
-                  })}
-                </div>
-              </form>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {goals.length === 0 ? (
-                  <div style={{ color: '#64748b', fontSize: 12, padding: '12px 0' }}>
-                    No goals set yet today. Add your top 1-3 goals above to activate drift guidance!
-                  </div>
-                ) : (
-                  goals.map((g) => (
-                    <div
-                      key={g.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '10px 14px',
-                        background: '#0f172a',
-                        borderRadius: 8,
-                        border: '1px solid #334155'
-                      }}
-                    >
-                      <div
-                        style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', flexWrap: 'wrap' }}
-                        onClick={() => g.id && handleToggleGoal(g.id)}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={g.done}
-                          onChange={() => g.id && handleToggleGoal(g.id)}
-                          style={{ width: 18, height: 18, accentColor: '#10b981', cursor: 'pointer' }}
-                        />
-                        <span
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            textDecoration: g.done ? 'line-through' : 'none',
-                            color: g.done ? '#64748b' : '#f1f5f9'
-                          }}
-                        >
-                          {g.text}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: 10,
-                            background: '#1e293b',
-                            color: '#94a3b8',
-                            padding: '2px 6px',
-                            borderRadius: 4
-                          }}
-                        >
-                          {g.categories.join(', ')}
-                          {g.apps && g.apps.length > 0 ? ` • apps: ${g.apps.join(', ')}` : ''}
-                        </span>
-                      </div>
-
-                      <button
-                        onClick={() => g.id && handleDeleteGoal(g.id)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#64748b',
-                          cursor: 'pointer',
-                          fontSize: 13
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: NIGHTLY SUMMARY */}
-        {activeTab === 'summary' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Nightly Review</h3>
-                <p style={{ fontSize: 12, color: '#94a3b8' }}>
-                  Aggregates are compiled locally. Prompt sends only high-level stats & 10 activity labels — never raw OCR.
+                <p className="caption-text" style={{ marginBottom: 18 }}>
+                  Define what counts as on-goal work. Drift nudges trigger gently if off-goal work exceeds your threshold.
                 </p>
+
+                <form onSubmit={handleAddGoal} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 22 }}>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <input
+                      type="text"
+                      className="framer-input"
+                      placeholder="e.g., Ship authentication flow or write thesis chapter"
+                      value={newGoalText}
+                      onChange={(e) => setNewGoalText(e.target.value)}
+                      style={{ flex: 1 }}
+                    />
+                    <input
+                      type="text"
+                      className="framer-input"
+                      placeholder="Optional apps (code, figma)"
+                      value={newGoalApps}
+                      onChange={(e) => setNewGoalApps(e.target.value)}
+                      style={{ width: 210 }}
+                    />
+                    <button type="submit" className="btn-primary" style={{ flexShrink: 0 }}>
+                      <Plus size={14} /> Add Goal
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="caption-text">On-goal categories:</span>
+                    {GOAL_CATEGORY_OPTIONS.map((cat) => {
+                      const selected = newGoalCategories.includes(cat);
+                      return (
+                        <button
+                          type="button"
+                          key={cat}
+                          onClick={() => toggleGoalCategory(cat)}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 'var(--rounded-pill)',
+                            border: '1px solid var(--hairline-soft)',
+                            background: selected ? 'var(--surface-2)' : 'var(--canvas)',
+                            color: selected ? 'var(--ink)' : 'var(--ink-muted)',
+                            fontSize: 12,
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            textTransform: 'capitalize',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5
+                          }}
+                        >
+                          {selected && <Check size={12} color="var(--semantic-success)" />}
+                          {cat}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </form>
+
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  {goals.length === 0 ? (
+                    <div className="caption-text" style={{ padding: '16px 0' }}>
+                      No goals set yet today. Add 1–3 goals above to activate drift guidance.
+                    </div>
+                  ) : (
+                    goals.map((g) => (
+                      <div
+                        key={g.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '12px 4px',
+                          borderBottom: '1px solid var(--hairline-soft)'
+                        }}
+                      >
+                        <div
+                          style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', flexWrap: 'wrap' }}
+                          onClick={() => g.id && handleToggleGoal(g.id)}
+                        >
+                          <div
+                            style={{
+                              width: 20,
+                              height: 20,
+                              borderRadius: 6,
+                              border: g.done ? 'none' : '1px solid var(--hairline)',
+                              background: g.done ? 'var(--surface-2)' : 'var(--canvas)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                          >
+                            {g.done && <Check size={13} color="var(--semantic-success)" />}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: 14,
+                              fontWeight: 500,
+                              textDecoration: g.done ? 'line-through' : 'none',
+                              color: g.done ? 'var(--ink-muted)' : 'var(--ink)'
+                            }}
+                          >
+                            {g.text}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              background: 'var(--surface-2)',
+                              color: 'var(--ink-muted)',
+                              padding: '3px 9px',
+                              borderRadius: 'var(--rounded-pill)'
+                            }}
+                          >
+                            {g.categories.join(', ')}
+                            {g.apps && g.apps.length > 0 ? ` · ${g.apps.join(', ')}` : ''}
+                          </span>
+                        </div>
+
+                        <button
+                          onClick={() => g.id && handleDeleteGoal(g.id)}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: 'var(--ink-muted)',
+                            cursor: 'pointer',
+                            padding: 4
+                          }}
+                          title="Delete goal"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
-              <button
-                onClick={handleGenerateSummary}
-                disabled={isGeneratingSummary}
+            </>
+          )}
+
+          {/* TAB 3: NIGHTLY SUMMARY */}
+          {activeTab === 'summary' && (
+            <>
+              <div
+                className="framer-spotlight-magenta"
                 style={{
-                  background: isGeneratingSummary ? '#64748b' : '#3b82f6',
-                  color: 'white',
-                  border: 'none',
-                  padding: '8px 16px',
-                  borderRadius: 8,
-                  fontWeight: 700,
-                  fontSize: 12,
-                  cursor: isGeneratingSummary ? 'not-allowed' : 'pointer'
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 20
                 }}
               >
-                {isGeneratingSummary ? 'Generating...' : '⚡ Generate Summary Now'}
-              </button>
-            </div>
-
-            {dailySummary ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {dailySummary.is_catchup && (
+                <div>
                   <div
                     style={{
-                      background: 'rgba(59, 130, 246, 0.15)',
-                      border: '1px solid #3b82f6',
-                      padding: '10px 14px',
-                      borderRadius: 8,
                       fontSize: 12,
-                      color: '#93c5fd'
+                      fontWeight: 500,
+                      color: 'rgba(255,255,255,0.8)',
+                      marginBottom: 8
                     }}
                   >
-                    ⏰ Catch-up Summary: Laptop was off/asleep during scheduled summary time.
+                    {dailySummary ? `${dailySummary.date}${dailySummary.is_catchup ? ' · Catch-up' : ''}` : 'Nightly Review'}
                   </div>
-                )}
-
-                <div style={{ ...cardStyle, background: 'linear-gradient(135deg, #1e293b, #0f172a)' }}>
-                  <div style={{ fontSize: 11, color: '#38bdf8', fontWeight: 700, textTransform: 'uppercase' }}>
-                    {dailySummary.date}
-                  </div>
-                  <h2 style={{ fontSize: 20, fontWeight: 800, marginTop: 4, color: '#f8fafc' }}>
-                    {dailySummary.headline}
+                  <h2 className="display-md" style={{ fontSize: 30 }}>
+                    {dailySummary ? dailySummary.headline : 'End-of-Day Reflection'}
                   </h2>
-                  <div
-                    style={{
-                      marginTop: 12,
-                      padding: 12,
-                      background: '#1e293b',
-                      borderRadius: 8,
-                      borderLeft: '4px solid #10b981',
-                      fontSize: 13,
-                      fontStyle: 'italic',
-                      color: '#e2e8f0'
-                    }}
-                  >
-                    "{dailySummary.pet_message}" — {petProfile.name}
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  <div style={cardStyle}>
-                    <h4 style={{ fontSize: 14, fontWeight: 700, color: '#34d399', marginBottom: 10 }}>✨ Daily Wins</h4>
-                    <ul style={{ paddingLeft: 18, fontSize: 13, color: '#e2e8f0', lineHeight: 1.6 }}>
-                      {dailySummary.wins.map((w, i) => (
-                        <li key={i}>{w}</li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div style={cardStyle}>
-                    <h4 style={{ fontSize: 14, fontWeight: 700, color: '#f87171', marginBottom: 10 }}>
-                      ⚠️ Attention Traps
-                    </h4>
-                    <ul style={{ paddingLeft: 18, fontSize: 13, color: '#e2e8f0', lineHeight: 1.6 }}>
-                      {dailySummary.time_sinks.map((s, i) => (
-                        <li key={i}>{s}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                <div style={{ ...cardStyle, borderLeft: '4px solid #8b5cf6' }}>
-                  <h4 style={{ fontSize: 13, fontWeight: 700, color: '#a78bfa', textTransform: 'uppercase' }}>
-                    🔬 One Experiment for Tomorrow
-                  </h4>
-                  <p style={{ fontSize: 14, fontWeight: 600, color: '#f1f5f9', marginTop: 4 }}>
-                    {dailySummary.one_experiment_for_tomorrow}
+                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 6 }}>
+                    Compiled locally from aggregates + 10 activity labels. Raw OCR never leaves your device.
                   </p>
                 </div>
+
+                <button
+                  onClick={handleGenerateSummary}
+                  disabled={isGeneratingSummary}
+                  className="btn-primary"
+                  style={{ flexShrink: 0 }}
+                >
+                  <Zap size={14} />
+                  {isGeneratingSummary ? 'Generating...' : 'Generate Summary'}
+                </button>
               </div>
-            ) : (
-              <div style={{ ...cardStyle, textAlign: 'center', padding: '50px 0' }}>
-                <p style={{ color: '#94a3b8', fontSize: 13 }}>
-                  No nightly summary generated yet for today. Summaries run automatically at your configured time, or
-                  click "Generate Summary Now".
+
+              {dailySummary ? (
+                <>
+                  {/* Pet Reflection Card */}
+                  <div
+                    className="framer-card-featured"
+                    style={{ display: 'flex', alignItems: 'center', gap: 16 }}
+                  >
+                    <img
+                      src={`./assets/pets/${petProfile.petId || 'cat'}/celebrate.png`}
+                      alt="Pet"
+                      style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
+                    />
+                    <div>
+                      <div className="caption-text" style={{ marginBottom: 4 }}>
+                        Note from {petProfile.name}
+                      </div>
+                      <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.015em', color: 'var(--ink)' }}>
+                        “{dailySummary.pet_message}”
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Wins & Attention Traps */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
+                    <div className="framer-card">
+                      <h4 className="headline-sm" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Sparkles size={15} color="var(--semantic-success)" /> Daily Wins
+                      </h4>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {dailySummary.wins.map((w, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 10,
+                              paddingBottom: 10,
+                              borderBottom: i < dailySummary.wins.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
+                              fontSize: 14,
+                              lineHeight: 1.4
+                            }}
+                          >
+                            <Check size={15} color="var(--semantic-success)" style={{ marginTop: 2, flexShrink: 0 }} />
+                            <span>{w}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="framer-card">
+                      <h4 className="headline-sm" style={{ marginBottom: 14 }}>
+                        Attention Traps
+                      </h4>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {dailySummary.time_sinks.map((s, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 10,
+                              paddingBottom: 10,
+                              borderBottom: i < dailySummary.time_sinks.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
+                              fontSize: 14,
+                              color: 'var(--ink-muted)',
+                              lineHeight: 1.4
+                            }}
+                          >
+                            <span style={{ color: 'var(--ink-muted)' }}>—</span>
+                            <span>{s}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* One Experiment */}
+                  <div className="framer-card" style={{ padding: 24 }}>
+                    <div className="caption-text" style={{ marginBottom: 6 }}>
+                      One Experiment for Tomorrow
+                    </div>
+                    <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', lineHeight: 1.35 }}>
+                      {dailySummary.one_experiment_for_tomorrow}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <div className="framer-card" style={{ textAlign: 'center', padding: '56px 24px' }}>
+                  <p className="body-text" style={{ color: 'var(--ink-muted)' }}>
+                    No nightly summary generated yet today. Scheduled reviews run automatically, or click{' '}
+                    <strong style={{ color: 'var(--ink)' }}>Generate Summary</strong> above.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* TAB 4: WEEKLY REVIEW */}
+          {activeTab === 'weekly' && (
+            <>
+              <div>
+                <h2 className="display-md" style={{ fontSize: 32 }}>
+                  Weekly Trajectory
+                </h2>
+                <p className="caption-text" style={{ marginTop: 4 }}>
+                  7-day momentum compared against the previous week.
                 </p>
               </div>
-            )}
-          </div>
-        )}
 
-        {/* TAB 4: WEEKLY REVIEW */}
-        {activeTab === 'weekly' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <div>
-              <h3 style={{ fontSize: 16, fontWeight: 700 }}>Weekly Review & Habit Trends</h3>
-              <p style={{ fontSize: 12, color: '#94a3b8' }}>
-                Compares the last 7 days against the previous 7 days to surface productivity patterns.
-              </p>
-            </div>
+              {weeklyReview && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
+                    <div className="framer-card-featured">
+                      <div className="caption-text" style={{ color: 'var(--ink)' }}>
+                        This Week
+                      </div>
+                      <div className="display-xl tnum" style={{ fontSize: 48, marginTop: 10 }}>
+                        {weeklyReview.this_week.total_active_hours}h
+                      </div>
+                      <div style={{ display: 'flex', gap: 18, marginTop: 14, fontSize: 13 }}>
+                        <span className="tnum">
+                          Focus Depth: <strong>{weeklyReview.this_week.avg_focus_score}%</strong>
+                        </span>
+                        <span className="caption-text" style={{ textTransform: 'capitalize' }}>
+                          Top: {weeklyReview.this_week.top_category}
+                        </span>
+                      </div>
+                    </div>
 
-            {weeklyReview && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  <div style={cardStyle}>
-                    <div style={{ fontSize: 12, color: '#38bdf8', fontWeight: 700 }}>THIS WEEK</div>
-                    <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>
-                      {weeklyReview.this_week.total_active_hours}h active
-                    </div>
-                    <div style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
-                      Avg Focus Depth: <strong>{weeklyReview.this_week.avg_focus_score}%</strong>
-                    </div>
-                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                      Dominant Category: {weeklyReview.this_week.top_category}
+                    <div className="framer-card" style={{ padding: 24 }}>
+                      <div className="caption-text">Last Week</div>
+                      <div className="display-xl tnum" style={{ fontSize: 48, marginTop: 10, color: 'var(--ink-muted)' }}>
+                        {weeklyReview.last_week.total_active_hours}h
+                      </div>
+                      <div style={{ display: 'flex', gap: 18, marginTop: 14, fontSize: 13, color: 'var(--ink-muted)' }}>
+                        <span className="tnum">
+                          Focus Depth: <strong>{weeklyReview.last_week.avg_focus_score}%</strong>
+                        </span>
+                        <span style={{ textTransform: 'capitalize' }}>Top: {weeklyReview.last_week.top_category}</span>
+                      </div>
                     </div>
                   </div>
 
-                  <div style={cardStyle}>
-                    <div style={{ fontSize: 12, color: '#94a3b8', fontWeight: 700 }}>LAST WEEK</div>
-                    <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4 }}>
-                      {weeklyReview.last_week.total_active_hours}h active
-                    </div>
-                    <div style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
-                      Avg Focus Depth: <strong>{weeklyReview.last_week.avg_focus_score}%</strong>
-                    </div>
-                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
-                      Dominant Category: {weeklyReview.last_week.top_category}
+                  <div className="framer-card" style={{ padding: 24 }}>
+                    <h4 className="headline-sm" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <TrendingUp size={15} /> Observed Patterns
+                    </h4>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {weeklyReview.insights.map((ins, i) => (
+                        <div
+                          key={i}
+                          style={{
+                            padding: '12px 0',
+                            borderBottom: i < weeklyReview.insights.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
+                            fontSize: 14,
+                            color: 'var(--ink)'
+                          }}
+                        >
+                          {ins}
+                        </div>
+                      ))}
                     </div>
                   </div>
-                </div>
-
-                <div style={cardStyle}>
-                  <h4 style={{ fontSize: 14, fontWeight: 700, color: '#f59e0b', marginBottom: 10 }}>
-                    💡 Behavioral Insights & Patterns
-                  </h4>
-                  <ul style={{ paddingLeft: 18, fontSize: 13, color: '#e2e8f0', lineHeight: 1.7 }}>
-                    {weeklyReview.insights.map((ins, i) => (
-                      <li key={i}>{ins}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+                </>
+              )}
+            </>
+          )}
+        </div>
       </main>
     </div>
   );
-};
-
-const navTabStyle = (active: boolean): React.CSSProperties => ({
-  background: active ? '#1e293b' : 'transparent',
-  color: active ? '#38bdf8' : '#94a3b8',
-  border: 'none',
-  borderBottom: active ? '2px solid #38bdf8' : '2px solid transparent',
-  padding: '8px 14px',
-  fontWeight: active ? 700 : 500,
-  fontSize: 13,
-  cursor: 'pointer',
-  borderRadius: '6px 6px 0 0'
-});
-
-const cardStyle: React.CSSProperties = {
-  background: '#1e293b',
-  borderRadius: 10,
-  padding: 16,
-  border: '1px solid #334155'
 };

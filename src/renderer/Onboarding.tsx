@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Shield, Sparkles, Check, ArrowRight, ArrowLeft } from 'lucide-react';
 import { PET_CATALOG } from '../shared/pets';
 
 interface OnboardingProps {
@@ -27,7 +28,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
       setTestStatus({
         loading: false,
         success: false,
-        message: 'Desktop bridge unavailable. Please run PET via npm start (Electron), not a plain browser tab.'
+        message: 'Desktop bridge unavailable. Please run PET via npm start (Electron).'
       });
       return;
     }
@@ -95,8 +96,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
       style={{
         width: '100vw',
         height: '100vh',
-        background: '#0f172a',
-        color: '#f8fafc',
+        background: 'var(--canvas)',
+        color: 'var(--ink)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -105,73 +106,73 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
       }}
     >
       <div
+        className="framer-card-featured"
         style={{
           width: '100%',
-          maxWidth: 650,
-          background: '#1e293b',
-          borderRadius: 14,
+          maxWidth: 680,
           padding: 32,
-          border: '1px solid #334155',
-          boxShadow: '0 20px 40px rgba(0,0,0,0.5)'
+          borderRadius: 'var(--rounded-xxl)'
         }}
       >
-        {/* Step Indicator */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 24 }}>
-          {['1. Privacy & Consent', '2. Pick Pet', '3. Groq AI Key', '4. Blocklist'].map((label, idx) => (
-            <div
-              key={idx}
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: step === idx + 1 ? '#38bdf8' : step > idx + 1 ? '#10b981' : '#64748b'
-              }}
-            >
-              {label}
-            </div>
-          ))}
+        {/* Step Indicator Pills */}
+        <div style={{ display: 'flex', gap: 6, marginBottom: 26 }}>
+          {['1. Privacy', '2. Companion', '3. Groq AI', '4. Blocklist'].map((label, idx) => {
+            const isCurrent = step === idx + 1;
+            const isDone = step > idx + 1;
+            return (
+              <div
+                key={idx}
+                style={{
+                  flex: 1,
+                  textAlign: 'center',
+                  padding: '6px 10px',
+                  borderRadius: 'var(--rounded-pill)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  background: isCurrent ? 'var(--ink)' : isDone ? 'var(--surface-1)' : 'var(--canvas)',
+                  color: isCurrent ? 'var(--canvas)' : isDone ? 'var(--semantic-success)' : 'var(--ink-muted)',
+                  border: '1px solid var(--hairline-soft)'
+                }}
+              >
+                {isDone ? '✓ ' : ''}
+                {label}
+              </div>
+            );
+          })}
         </div>
 
         {/* STEP 1: PRIVACY CONSENT */}
         {step === 1 && (
           <div>
-            <h2 style={{ fontSize: 22, fontWeight: 800, color: '#f8fafc' }}>Privacy-First Consent & Disclosure</h2>
-            <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 6, lineHeight: 1.5 }}>
-              PET watches your active window locally to keep you focused. Before starting, here is <strong>exactly</strong>{' '}
-              what stays on your PC and what is sent if you connect Groq AI:
-            </p>
+            <div className="framer-spotlight-violet" style={{ marginBottom: 20, padding: 24 }}>
+              <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.8)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Shield size={13} /> Privacy-First Architecture
+              </div>
+              <h1 className="display-md" style={{ fontSize: 30 }}>
+                Zero screenshots on disk. Full control.
+              </h1>
+            </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, margin: '18px 0' }}>
-              <div style={privacyItemStyle}>
-                <span style={{ fontSize: 18 }}>🚫</span>
-                <div>
-                  <strong>Images NEVER leave your PC or touch disk:</strong> Screenshots are captured in RAM only for
-                  local OCR, then wiped immediately. No image is ever saved or uploaded.
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+              <div className="framer-card" style={{ padding: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 3 }}>Images NEVER leave your PC</div>
+                <div className="caption-text">
+                  Thumbnails are processed strictly in RAM for local OCR and wiped immediately. Zero image files touch disk.
                 </div>
               </div>
 
-              <div style={privacyItemStyle}>
-                <span style={{ fontSize: 18 }}>📤</span>
-                <div>
-                  <strong>Exactly what is sent to Groq (when key is added):</strong>
-                  <ul style={{ paddingLeft: 18, marginTop: 4 }}>
-                    <li>
-                      <strong>5-min Classification:</strong> App name, window title, and redacted 300-char OCR snippet
-                      (omitted completely if <em>Titles Only Mode</em> is on) for unknown windows only.
-                    </li>
-                    <li>
-                      <strong>Nightly Summary:</strong> Daily numeric totals (hours, focus score, switches) + up to 10
-                      short activity labels — never raw OCR.
-                    </li>
-                  </ul>
+              <div className="framer-card" style={{ padding: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>What is sent when Groq AI is enabled</div>
+                <div className="caption-text" style={{ lineHeight: 1.5 }}>
+                  • <strong>5-min Classification:</strong> App name, window title, and redacted 300-char OCR snippet (omitted in Titles Only Mode) for unknown windows.<br />
+                  • <strong>Nightly Summary:</strong> Daily numeric aggregates + up to 10 short labels — never raw OCR.
                 </div>
               </div>
 
-              <div style={privacyItemStyle}>
-                <span style={{ fontSize: 18 }}>🛡️</span>
-                <div>
-                  <strong>Automatic Redaction & Blocklist:</strong> Emails, phone numbers, URLs with query strings,
-                  6+ digit numbers, and API tokens are masked before any outbound call. Password managers, banks, and
-                  private/incognito windows are completely skipped.
+              <div className="framer-card" style={{ padding: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 3 }}>Local Redactor & Blocklist</div>
+                <div className="caption-text">
+                  Emails, phone numbers, URLs with query params, 6+ digit numbers, and tokens are masked automatically. Password managers, banks, and incognito windows are skipped completely.
                 </div>
               </div>
             </div>
@@ -182,34 +183,26 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                 alignItems: 'center',
                 gap: 10,
                 padding: '12px 14px',
-                background: '#0f172a',
-                borderRadius: 8,
-                border: '1px solid #334155',
+                background: 'var(--canvas)',
+                borderRadius: 'var(--rounded-md)',
+                border: '1px solid var(--hairline-soft)',
                 cursor: 'pointer',
-                marginBottom: 20
+                marginBottom: 22
               }}
             >
               <input
                 type="checkbox"
                 checked={consented}
                 onChange={(e) => setConsented(e.target.checked)}
-                style={{ width: 18, height: 18, accentColor: '#10b981' }}
+                style={{ width: 17, height: 17, accentColor: 'var(--accent-blue)' }}
               />
-              <span style={{ fontSize: 13, fontWeight: 600 }}>
-                I understand exactly what data is processed locally and consent to run PET.
+              <span style={{ fontSize: 13, fontWeight: 500 }}>
+                I understand what is processed locally and consent to run PET.
               </span>
             </label>
 
-            <button
-              onClick={() => setStep(2)}
-              disabled={!consented}
-              style={{
-                ...primaryBtnStyle,
-                background: consented ? '#2563eb' : '#475569',
-                cursor: consented ? 'pointer' : 'not-allowed'
-              }}
-            >
-              Next: Pick Your Pet →
+            <button onClick={() => setStep(2)} disabled={!consented} className="btn-primary">
+              Pick Your Pet <ArrowRight size={14} />
             </button>
           </div>
         )}
@@ -217,9 +210,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
         {/* STEP 2: PICK PET */}
         {step === 2 && (
           <div>
-            <h2 style={{ fontSize: 22, fontWeight: 800 }}>Choose Your Desktop Companion</h2>
-            <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
-              Your companion floats on your screen, reacts to your focus, and grows through 3 levels.
+            <h2 className="display-md" style={{ fontSize: 28 }}>
+              Choose Your Companion
+            </h2>
+            <p className="caption-text" style={{ marginTop: 4 }}>
+              Sits flush on your Windows taskbar, reacts to your focus, and grows through 3 levels.
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, margin: '20px 0' }}>
@@ -236,9 +231,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                       }
                     }}
                     style={{
-                      ...petCardStyle,
-                      border: isSelected ? '2px solid #38bdf8' : '1px solid #334155',
-                      background: isSelected ? '#1e293b' : '#0f172a'
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      padding: 14,
+                      borderRadius: 'var(--rounded-lg)',
+                      cursor: 'pointer',
+                      background: isSelected ? 'var(--surface-2)' : 'var(--canvas)',
+                      border: isSelected ? '1px solid var(--accent-blue)' : '1px solid var(--hairline-soft)',
+                      boxShadow: isSelected ? '0 0 0 1px rgba(0,153,255,0.35)' : 'none',
+                      transition: 'all 0.15s ease'
                     }}
                   >
                     <img
@@ -246,41 +248,33 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                       alt={pet.title}
                       style={{ width: 68, height: 68, imageRendering: 'auto' }}
                     />
-                    <h4 style={{ fontSize: 13, fontWeight: 700, marginTop: 6, textAlign: 'center' }}>{pet.title}</h4>
-                    <p style={{ fontSize: 10, color: '#94a3b8', textAlign: 'center', marginTop: 2 }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, marginTop: 8, textAlign: 'center' }}>{pet.title}</div>
+                    <div className="caption-text" style={{ fontSize: 11, textAlign: 'center', marginTop: 2 }}>
                       {pet.description}
-                    </p>
+                    </div>
                   </div>
                 );
               })}
             </div>
 
-            <div style={{ marginBottom: 24 }}>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                Give your pet a name:
+            <div style={{ marginBottom: 22 }}>
+              <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                Companion Name
               </label>
               <input
                 type="text"
+                className="framer-input"
                 value={petName}
                 onChange={(e) => setPetName(e.target.value)}
-                style={{
-                  width: '100%',
-                  background: '#0f172a',
-                  border: '1px solid #334155',
-                  borderRadius: 8,
-                  padding: '10px 14px',
-                  color: 'white',
-                  fontSize: 14
-                }}
               />
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <button onClick={() => setStep(1)} style={secondaryBtnStyle}>
-                ← Back
+              <button onClick={() => setStep(1)} className="btn-secondary">
+                <ArrowLeft size={14} /> Back
               </button>
-              <button onClick={() => setStep(3)} style={primaryBtnStyle}>
-                Next: Connect Groq AI →
+              <button onClick={() => setStep(3)} className="btn-primary">
+                Connect Groq AI <ArrowRight size={14} />
               </button>
             </div>
           </div>
@@ -289,83 +283,65 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
         {/* STEP 3: GROQ AI SETUP */}
         {step === 3 && (
           <div>
-            <h2 style={{ fontSize: 22, fontWeight: 800 }}>Connect Groq AI (Free Tier)</h2>
-            <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
-              Groq powers fast Llama 3 classification and nightly summaries at ₹0 cost.
+            <h2 className="display-md" style={{ fontSize: 28 }}>
+              Connect Groq AI (Free Tier)
+            </h2>
+            <p className="caption-text" style={{ marginTop: 4 }}>
+              Fast Llama 3 classification and nightly summaries at ₹0 cost.
             </p>
 
             <div
-              style={{
-                background: '#0f172a',
-                borderRadius: 10,
-                padding: 16,
-                margin: '18px 0',
-                border: '1px solid #334155',
-                fontSize: 12,
-                lineHeight: 1.7
-              }}
+              className="framer-card"
+              style={{ margin: '18px 0', background: 'var(--canvas)', padding: 16, fontSize: 13, lineHeight: 1.6 }}
             >
-              <div style={{ fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>3-Step Setup Guide:</div>
-              <ol style={{ paddingLeft: 18 }}>
+              <div style={{ fontWeight: 600, marginBottom: 6 }}>3-Step Setup Guide:</div>
+              <ol style={{ paddingLeft: 18, color: 'var(--ink-muted)' }}>
                 <li>
                   Open{' '}
                   <a
                     href="https://console.groq.com/keys"
+                    className="framer-link"
                     onClick={(e) => {
                       e.preventDefault();
-                      window.electronAPI.openExternal('https://console.groq.com/keys');
+                      window.electronAPI?.openExternal('https://console.groq.com/keys');
                     }}
-                    style={{ color: '#38bdf8', textDecoration: 'underline', fontWeight: 700, cursor: 'pointer' }}
                   >
                     console.groq.com/keys
                   </a>{' '}
-                  and sign in (free account).
+                  and sign in.
                 </li>
                 <li>
-                  Click <strong>Create API Key</strong> and copy your{' '}
-                  <code style={{ background: '#1e293b', padding: '1px 5px', borderRadius: 4 }}>gsk_...</code> key.
+                  Click <strong style={{ color: 'var(--ink)' }}>Create API Key</strong> and copy your{' '}
+                  <code style={{ background: 'var(--surface-2)', padding: '1px 6px', borderRadius: 4, color: 'var(--ink)' }}>
+                    gsk_...
+                  </code>{' '}
+                  key.
                 </li>
                 <li>
-                  Paste it below — it is encrypted via <strong>Electron safeStorage (Windows DPAPI)</strong> and never
-                  stored in plain text or logs.
+                  Paste it below — encrypted via <strong style={{ color: 'var(--ink)' }}>Electron safeStorage (Windows DPAPI)</strong>.
                 </li>
               </ol>
             </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                Groq API Key (gsk_...):
+            <div style={{ marginBottom: 14 }}>
+              <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                Groq API Key (Optional)
               </label>
               <div style={{ display: 'flex', gap: 10 }}>
                 <input
                   type="password"
+                  className="framer-input"
                   placeholder="gsk_..."
                   value={groqKey}
                   onChange={(e) => setGroqKey(e.target.value)}
-                  style={{
-                    flex: 1,
-                    background: '#0f172a',
-                    border: '1px solid #334155',
-                    borderRadius: 8,
-                    padding: '10px 14px',
-                    color: 'white',
-                    fontSize: 14
-                  }}
+                  style={{ flex: 1 }}
                 />
                 <button
                   type="button"
                   onClick={handleTestKey}
                   disabled={testStatus.loading || !groqKey.trim()}
-                  style={{
-                    background: testStatus.loading ? '#64748b' : '#10b981',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: 8,
-                    padding: '0 16px',
-                    fontWeight: 700,
-                    fontSize: 12,
-                    cursor: testStatus.loading ? 'not-allowed' : 'pointer'
-                  }}
+                  className="btn-primary"
+                  style={{ flexShrink: 0 }}
                 >
                   {testStatus.loading ? 'Testing...' : 'Test key'}
                 </button>
@@ -376,7 +352,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                   style={{
                     marginTop: 8,
                     fontSize: 12,
-                    color: testStatus.success ? '#34d399' : '#f87171'
+                    color: testStatus.success ? 'var(--semantic-success)' : '#fb7185'
                   }}
                 >
                   {testStatus.message}
@@ -384,16 +360,16 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               )}
             </div>
 
-            <p style={{ fontSize: 11, color: '#64748b', marginBottom: 20 }}>
-              * Optional: Skip for now to run 100% offline using local rules and code-generated templates.
+            <p className="caption-text" style={{ marginBottom: 22 }}>
+              Skip this step anytime to run 100% offline with local rules and templates.
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <button onClick={() => setStep(2)} style={secondaryBtnStyle}>
-                ← Back
+              <button onClick={() => setStep(2)} className="btn-secondary">
+                <ArrowLeft size={14} /> Back
               </button>
-              <button onClick={() => setStep(4)} style={primaryBtnStyle}>
-                Next: Review Blocklist →
+              <button onClick={() => setStep(4)} className="btn-primary">
+                Review Blocklist <ArrowRight size={14} />
               </button>
             </div>
           </div>
@@ -402,46 +378,34 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
         {/* STEP 4: BLOCKLIST REVIEW */}
         {step === 4 && (
           <div>
-            <h2 style={{ fontSize: 22, fontWeight: 800 }}>Confirm Privacy Blocklist</h2>
-            <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
-              Any window matching these keywords is completely ignored (no screenshot, no OCR, no logs).
+            <h2 className="display-md" style={{ fontSize: 28 }}>
+              Confirm Privacy Blocklist
+            </h2>
+            <p className="caption-text" style={{ marginTop: 4 }}>
+              Windows matching these keywords are completely ignored (no screenshot, no OCR, no DB log).
             </p>
 
             <div style={{ margin: '20px 0' }}>
-              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
-                Blocklisted Keywords (comma-separated):
+              <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                Blocklisted Keywords (comma-separated)
               </label>
               <textarea
                 rows={4}
+                className="framer-input"
                 value={blocklistInput}
                 onChange={(e) => setBlocklistInput(e.target.value)}
-                style={{
-                  width: '100%',
-                  background: '#0f172a',
-                  border: '1px solid #334155',
-                  borderRadius: 8,
-                  padding: 12,
-                  color: 'white',
-                  fontSize: 13,
-                  lineHeight: 1.5
-                }}
+                style={{ fontFamily: 'monospace', fontSize: 12 }}
               />
             </div>
 
-            {launchError && (
-              <div style={{ marginTop: 10, fontSize: 12, color: '#f87171' }}>{launchError}</div>
-            )}
+            {launchError && <div style={{ marginTop: 10, fontSize: 12, color: '#fb7185' }}>{launchError}</div>}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24 }}>
-              <button onClick={() => setStep(3)} style={secondaryBtnStyle}>
-                ← Back
+              <button onClick={() => setStep(3)} className="btn-secondary">
+                <ArrowLeft size={14} /> Back
               </button>
-              <button
-                onClick={handleFinish}
-                disabled={launching}
-                style={{ ...primaryBtnStyle, background: launching ? '#64748b' : '#10b981' }}
-              >
-                {launching ? 'Launching...' : '🚀 Launch PET Companion!'}
+              <button onClick={handleFinish} disabled={launching} className="btn-primary">
+                <Sparkles size={14} /> {launching ? 'Launching...' : 'Launch PET Companion'}
               </button>
             </div>
           </div>
@@ -449,48 +413,4 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
       </div>
     </div>
   );
-};
-
-const privacyItemStyle: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 12,
-  padding: '10px 14px',
-  background: '#0f172a',
-  borderRadius: 8,
-  fontSize: 12,
-  lineHeight: 1.5,
-  color: '#e2e8f0'
-};
-
-const petCardStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  padding: 16,
-  borderRadius: 12,
-  cursor: 'pointer',
-  transition: 'all 0.2s ease'
-};
-
-const primaryBtnStyle: React.CSSProperties = {
-  background: '#2563eb',
-  color: 'white',
-  border: 'none',
-  borderRadius: 8,
-  padding: '10px 20px',
-  fontWeight: 700,
-  fontSize: 13,
-  cursor: 'pointer'
-};
-
-const secondaryBtnStyle: React.CSSProperties = {
-  background: '#334155',
-  color: '#f8fafc',
-  border: 'none',
-  borderRadius: 8,
-  padding: '10px 18px',
-  fontWeight: 600,
-  fontSize: 13,
-  cursor: 'pointer'
 };
