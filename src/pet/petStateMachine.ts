@@ -4,6 +4,12 @@ import { getSettings } from '../db/settings';
 import { getRandomNudgeTemplate } from './nudgeTemplates';
 import { llmManager } from '../main/llm';
 
+export interface ActivitySummarySnapshot {
+  app: string;
+  category: ActivityCategory;
+  label: string;
+}
+
 export interface PetChangePayload {
   state: PetState;
   profile: PetProfile;
@@ -11,6 +17,7 @@ export interface PetChangePayload {
     text: string;
     durationMs: number;
   };
+  currentActivity?: ActivitySummarySnapshot;
 }
 
 export type PetChangeListener = (payload: PetChangePayload) => void;
@@ -19,14 +26,17 @@ export class PetStateMachine {
   private currentState: PetState = 'idle';
   private speechBubble?: { text: string; durationMs: number };
   private bubbleTimeout?: NodeJS.Timeout;
+  private thinkingPulseTimeout?: NodeJS.Timeout;
   private listeners: PetChangeListener[] = [];
 
   private focusedSince: number | null = null;
+  private offGoalSince: number | null = null;
   private lastMoodUpdateTime: number = 0;
   private lastNudgeTime: number = 0;
   private dailyNudgesDate: string = '';
   private dailyNudgesCount: number = 0;
   private isThinking: boolean = false;
+  private currentActivity?: ActivitySummarySnapshot;
 
   constructor() {
     this.refreshProfile();
@@ -43,6 +53,10 @@ export class PetStateMachine {
 
   public getSpeechBubble() {
     return this.speechBubble;
+  }
+
+  public getCurrentActivity() {
+    return this.currentActivity;
   }
 
   public getProfile(): PetProfile {
@@ -83,7 +97,6 @@ export class PetStateMachine {
   }
 
   public refreshProfile() {
-    // Recompute level (1..3) based on 7-day average focus
     try {
       const db = getDb();
       const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
@@ -130,6 +143,26 @@ export class PetStateMachine {
     }
   }
 
+  // Brief thinking glance when analyzing a newly switched window or running OCR
+  public pulseThinking(durationMs: number = 1400) {
+    if (this.currentState === 'sleeping' || this.currentState === 'alert' || this.currentState === 'celebrate') {
+      return;
+    }
+    if (this.thinkingPulseTimeout) {
+      clearTimeout(this.thinkingPulseTimeout);
+    }
+    this.isThinking = true;
+    this.transitionTo('thinking');
+    this.thinkingPulseTimeout = setTimeout(() => {
+      this.isThinking = false;
+      this.thinkingPulseTimeout = undefined;
+      if (this.currentState === 'thinking') {
+        this.transitionTo('idle');
+      }
+    }, durationMs);
+    if (this.thinkingPulseTimeout.unref) this.thinkingPulseTimeout.unref();
+  }
+
   public isMeetingOrFullscreen(appName: string, title: string, isFullscreen: boolean = false): boolean {
     if (isFullscreen) return true;
     const lower = `${appName} ${title}`.toLowerCase();
@@ -145,20 +178,36 @@ export class PetStateMachine {
     onGoalApps: string[] = [],
     now: number = Date.now()
   ) {
-    if (this.isThinking) return;
+    this.currentActivity = {
+      app: segment.app,
+      category: segment.category,
+      label: segment.label
+    };
+
+    if (this.isThinking) {
+      this.emitChange();
+      return;
+    }
 
     const currentHour = new Date(now).getHours();
 
     // 1. Sleeping: system idle > 10 min
     if (systemIdleSeconds >= 600 || (segment.category === 'idle' && segment.end_ts - segment.start_ts >= 600000)) {
       this.focusedSince = null;
+      this.offGoalSince = null;
       this.transitionTo('sleeping');
       return;
     }
 
     // 2. Sleepy: late night (>= 23:00 or < 05:00) or idle >= 5 min
-    if (currentHour >= 23 || currentHour < 5 || systemIdleSeconds >= 300 || (segment.category === 'idle' && segment.end_ts - segment.start_ts >= 300000)) {
+    if (
+      currentHour >= 23 ||
+      currentHour < 5 ||
+      systemIdleSeconds >= 300 ||
+      (segment.category === 'idle' && segment.end_ts - segment.start_ts >= 300000)
+    ) {
       this.focusedSince = null;
+      this.offGoalSince = null;
       this.transitionTo('sleepy');
       return;
     }
@@ -169,15 +218,21 @@ export class PetStateMachine {
       onGoalApps.some((a) => lowerApp.includes(a.toLowerCase()));
 
     if (isOnGoal) {
+      this.offGoalSince = null;
       if (!this.focusedSince) {
         this.focusedSince = segment.start_ts || now;
       }
-      const focusedMinutes = (now - this.focusedSince) / 60000;
+      const focusedSeconds = (now - this.focusedSince) / 1000;
 
-      // 3. Focused: on-goal for 5+ min
-      if (focusedMinutes >= 5) {
-        this.transitionTo('focused');
-        if (now - this.lastMoodUpdateTime >= 60000) {
+      // Visually switch into 'focused' quickly (10s) so pose visibly reacts to real work;
+      // award mood/XP milestones once 5+ min deep focus is sustained.
+      if (focusedSeconds >= 10) {
+        if (this.currentState !== 'focused' && this.currentState !== 'celebrate' && this.currentState !== 'alert') {
+          this.transitionTo('focused');
+        } else {
+          this.emitChange();
+        }
+        if (focusedSeconds >= 300 && now - this.lastMoodUpdateTime >= 60000) {
           this.lastMoodUpdateTime = now;
           const prof = this.getProfile();
           this.updateProfile({
@@ -191,30 +246,79 @@ export class PetStateMachine {
       this.focusedSince = null;
     }
 
-    // 4. Distracted: off-goal exceeds threshold (default 10+ min)
-    let driftLimit = 10;
-    try {
-      driftLimit = getSettings().driftThresholdMin || 10;
-    } catch {
-      driftLimit = 10;
-    }
-
-    if (continuousOffGoalMinutes >= driftLimit && segment.category !== 'idle') {
-      this.transitionTo('distracted');
-      if (now - this.lastMoodUpdateTime >= 60000) {
-        this.lastMoodUpdateTime = now;
-        const prof = this.getProfile();
-        if (prof.mood > 10) {
-          this.updateProfile({ mood: Math.max(10, prof.mood - 1) });
-        }
+    // 4. Distracted: entertainment/social or sustained off-goal activity
+    const isMediaOrSocial = segment.category === 'entertainment' || segment.category === 'social';
+    if (segment.category !== 'idle' && !isOnGoal) {
+      if (!this.offGoalSince) {
+        this.offGoalSince = segment.start_ts || now;
       }
-      return;
+      const offGoalSec = (now - this.offGoalSince) / 1000;
+      if (continuousOffGoalMinutes >= 10 || (isMediaOrSocial && offGoalSec >= 15)) {
+        if (this.currentState !== 'distracted' && this.currentState !== 'celebrate' && this.currentState !== 'alert') {
+          this.transitionTo('distracted');
+        } else {
+          this.emitChange();
+        }
+        if (continuousOffGoalMinutes >= 10 && now - this.lastMoodUpdateTime >= 60000) {
+          this.lastMoodUpdateTime = now;
+          const prof = this.getProfile();
+          if (prof.mood > 10) {
+            this.updateProfile({ mood: Math.max(10, prof.mood - 1) });
+          }
+        }
+        return;
+      }
+    } else {
+      this.offGoalSince = null;
     }
 
     // Default: idle (unless temporarily celebrating or alerting)
     if (this.currentState !== 'celebrate' && this.currentState !== 'alert') {
-      this.transitionTo('idle');
+      if (this.currentState !== 'idle') {
+        this.transitionTo('idle');
+      } else {
+        this.emitChange();
+      }
     }
+  }
+
+  public reactToTap(tapCount: number): PetChangePayload {
+    const prof = this.getProfile();
+    const act = this.currentActivity;
+    const actNote = act && act.category !== 'idle' ? `${act.app} (${act.category})` : 'resting right now';
+
+    if (tapCount >= 5) {
+      this.transitionTo('alert');
+      this.showSpeechBubble(`Whoa, ticklish! 😂 Catching you in ${actNote}!`, 4500);
+    } else if (tapCount >= 3) {
+      this.transitionTo('celebrate');
+      this.updateProfile({
+        mood: Math.min(100, prof.mood + 3),
+        xp: prof.xp + 5
+      });
+      this.showSpeechBubble(`Headpat combo! +5 XP 💖 Watching ${actNote}!`, 5000);
+    } else {
+      // Single tap: friendly alive response showing what PET sees
+      const lines = [
+        `Watching you on ${actNote} 👀`,
+        `Purr~ Mood is ${prof.mood}%! Keep going ✨`,
+        `Hi! I see ${actNote} — doing great!`,
+        `Double-click me anytime to move me out of your way! 🐾`
+      ];
+      const msg = lines[Math.floor(Math.random() * lines.length)];
+      this.transitionTo('celebrate');
+      if (prof.mood < 100) {
+        this.updateProfile({ mood: Math.min(100, prof.mood + 1) });
+      }
+      this.showSpeechBubble(msg, 4200);
+    }
+
+    return {
+      state: this.currentState,
+      profile: this.getProfile(),
+      speechBubble: this.speechBubble,
+      currentActivity: this.currentActivity
+    };
   }
 
   public async triggerNudge(
@@ -251,7 +355,6 @@ export class PetStateMachine {
     const template = getRandomNudgeTemplate();
     let nudgeMessage = template;
 
-    // Optional LLM rephrase with 3s timeout fallback
     try {
       const rephrasePromise = llmManager.chatJSON(
         [
@@ -322,6 +425,10 @@ export class PetStateMachine {
       clearTimeout(this.bubbleTimeout);
       this.bubbleTimeout = undefined;
     }
+    if (this.thinkingPulseTimeout) {
+      clearTimeout(this.thinkingPulseTimeout);
+      this.thinkingPulseTimeout = undefined;
+    }
   }
 
   private transitionTo(newState: PetState) {
@@ -334,7 +441,8 @@ export class PetStateMachine {
     const payload: PetChangePayload = {
       state: this.currentState,
       profile: this.getProfile(),
-      speechBubble: this.speechBubble
+      speechBubble: this.speechBubble,
+      currentActivity: this.currentActivity
     };
     for (const listener of this.listeners) {
       try {

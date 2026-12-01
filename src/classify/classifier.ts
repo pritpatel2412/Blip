@@ -60,6 +60,38 @@ export class Classifier {
     const targetPath = path.join(userDataDir, 'rules.json');
     if (!fs.existsSync(targetPath)) {
       fs.writeFileSync(targetPath, JSON.stringify(defaultRulesJson, null, 2), 'utf-8');
+    } else {
+      // Merge newly added default app/title/url keywords without overwriting user custom rules
+      try {
+        const existing = JSON.parse(fs.readFileSync(targetPath, 'utf-8')) as ClassificationRule[];
+        if (Array.isArray(existing)) {
+          let changed = false;
+          for (const def of defaultRulesJson as ClassificationRule[]) {
+            const match = existing.find((r) => r.category === def.category);
+            if (!match) {
+              existing.push(def);
+              changed = true;
+            } else {
+              for (const field of ['apps', 'titleKeywords', 'urlPatterns'] as const) {
+                if (def[field]) {
+                  match[field] = match[field] || [];
+                  for (const val of def[field]!) {
+                    if (!match[field]!.includes(val)) {
+                      match[field]!.push(val);
+                      changed = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+          if (changed) {
+            fs.writeFileSync(targetPath, JSON.stringify(existing, null, 2), 'utf-8');
+          }
+        }
+      } catch {
+        // Ignore malformed user rules
+      }
     }
     this.rulesFilePath = targetPath;
     this.reloadRules();

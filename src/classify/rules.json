@@ -1,21 +1,84 @@
 [
   {
     "category": "coding",
-    "apps": ["code", "cursor", "idea64", "pycharm", "webstorm", "devenv", "sublime_text", "powershell", "cmd", "windowsterminal", "wt", "bash"],
-    "titleKeywords": ["visual studio code", "github", "gitlab", "stack overflow", "pull request", ".ts", ".tsx", ".js", ".py", ".rs", ".go", ".cpp", "localhost:"],
-    "urlPatterns": ["github.com", "gitlab.com", "stackoverflow.com", "localhost"]
+    "apps": [
+      "code",
+      "cursor",
+      "windsurf",
+      "antigravity",
+      "idea64",
+      "pycharm",
+      "webstorm",
+      "devenv",
+      "sublime_text",
+      "powershell",
+      "cmd",
+      "windowsterminal",
+      "wt",
+      "bash",
+      "postman",
+      "docker",
+      "figma"
+    ],
+    "titleKeywords": [
+      "visual studio code",
+      "antigravity",
+      "claude code",
+      "github",
+      "gitlab",
+      "stack overflow",
+      "pull request",
+      ".ts",
+      ".tsx",
+      ".js",
+      ".py",
+      ".rs",
+      ".go",
+      ".cpp",
+      "localhost:",
+      "leetcode",
+      "hackerrank"
+    ],
+    "urlPatterns": ["github.com", "gitlab.com", "stackoverflow.com", "localhost", "leetcode.com"]
   },
   {
     "category": "learning",
     "apps": ["kindle"],
-    "titleKeywords": ["coursera", "udemy", "edx", "khan academy", "wikipedia", "arxiv", "documentation", "docs", "developer.mozilla.org", "tutorial", "learn"],
-    "urlPatterns": ["coursera.org", "udemy.com", "developer.mozilla.org", "arxiv.org", "wikipedia.org", "docs."]
+    "titleKeywords": [
+      "coursera",
+      "udemy",
+      "edx",
+      "khan academy",
+      "wikipedia",
+      "arxiv",
+      "documentation",
+      "docs",
+      "developer.mozilla.org",
+      "tutorial",
+      "learn",
+      "chatgpt",
+      "claude",
+      "gemini",
+      "perplexity"
+    ],
+    "urlPatterns": [
+      "coursera.org",
+      "udemy.com",
+      "developer.mozilla.org",
+      "arxiv.org",
+      "wikipedia.org",
+      "docs.",
+      "chatgpt.com",
+      "claude.ai",
+      "gemini.google.com",
+      "perplexity.ai"
+    ]
   },
   {
     "category": "writing",
     "apps": ["winword", "notion", "obsidian", "typora"],
-    "titleKeywords": ["google docs", "word", "notes", "draft", "readme", "markdown"],
-    "urlPatterns": ["docs.google.com", "notion.so"]
+    "titleKeywords": ["google docs", "word", "notes", "draft", "readme", "markdown", "linear", "jira"],
+    "urlPatterns": ["docs.google.com", "notion.so", "linear.app"]
   },
   {
     "category": "communication",

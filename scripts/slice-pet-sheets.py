@@ -91,20 +91,22 @@ def remove_outer_white_bg(cell_img: Image.Image) -> Image.Image:
 
     return img
 
-def fit_to_square(img: Image.Image, target_size: int = 128, pad: int = 6) -> Image.Image:
+def fit_to_square(img: Image.Image, target_size: int = 256, pad_x: int = 10, bottom_pad: int = 0) -> Image.Image:
     bbox = img.getbbox()
     if not bbox:
         return Image.new("RGBA", (target_size, target_size), (0, 0, 0, 0))
     cropped = img.crop(bbox)
     cw, ch = cropped.size
-    max_dim = target_size - pad * 2
-    scale = min(max_dim / cw, max_dim / ch)
+    max_w = target_size - pad_x * 2
+    max_h = target_size - 8
+    scale = min(max_w / cw, max_h / ch)
     nw = max(1, round(cw * scale))
     nh = max(1, round(ch * scale))
     resized = cropped.resize((nw, nh), Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (target_size, target_size), (0, 0, 0, 0))
     ox = (target_size - nw) // 2
-    oy = (target_size - nh) // 2
+    # Anchor feet flush to the bottom edge so the pet sits right on the Windows taskbar line
+    oy = max(0, target_size - nh - bottom_pad)
     canvas.paste(resized, (ox, oy), resized)
     return canvas
 
@@ -143,7 +145,7 @@ for sheet in SHEETS:
         box = (col * cell_w, row * cell_h, (col + 1) * cell_w, (row + 1) * cell_h)
         cell = im.crop(box)
         transparent = remove_outer_white_bg(cell)
-        final_sprite = fit_to_square(transparent, canvas_size, pad=8)
+        final_sprite = fit_to_square(transparent, canvas_size, pad_x=10, bottom_pad=0)
         final_sprite.save(os.path.join(out_dir, f"{state}.png"), "PNG")
 
     print(f"Sliced 8 states for {sheet['id']} -> {out_dir}")

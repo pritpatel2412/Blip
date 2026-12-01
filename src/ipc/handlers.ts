@@ -16,11 +16,24 @@ export interface HandlerCallbacks {
   getDashboardWindow: () => BrowserWindow | null;
   openDashboard: () => void;
   openSettings: () => void;
+  moveOverlayBy?: (dx: number, dy: number) => void;
+  endOverlayDrag?: () => void;
+  hopOverlayNext?: () => void;
+  snapOverlayToTaskbar?: () => void;
   onSettingsUpdated?: (updated: AppSettings, prev: AppSettings) => void;
 }
 
 export function registerIpcHandlers(callbacks: HandlerCallbacks) {
-  const { getOverlayWindow, openDashboard, openSettings, onSettingsUpdated } = callbacks;
+  const {
+    getOverlayWindow,
+    openDashboard,
+    openSettings,
+    moveOverlayBy,
+    endOverlayDrag,
+    hopOverlayNext,
+    snapOverlayToTaskbar,
+    onSettingsUpdated
+  } = callbacks;
 
   const broadcast = (channel: string, data: any) => {
     const wins = BrowserWindow.getAllWindows();
@@ -70,7 +83,8 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return {
       state: petStateMachine.getState(),
       profile: petStateMachine.getProfile(),
-      speechBubble: petStateMachine.getSpeechBubble()
+      speechBubble: petStateMachine.getSpeechBubble(),
+      currentActivity: petStateMachine.getCurrentActivity()
     };
   });
 
@@ -79,10 +93,41 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return petStateMachine.getProfile();
   });
 
+  ipcMain.handle(IPC_CHANNELS.PET_INTERACT, (_event, tapCount: number) => {
+    return petStateMachine.reactToTap(tapCount);
+  });
+
+  ipcMain.on(IPC_CHANNELS.OVERLAY_MOVE_BY, (_event, dx: number, dy: number) => {
+    if (moveOverlayBy && typeof dx === 'number' && typeof dy === 'number') {
+      moveOverlayBy(dx, dy);
+    }
+  });
+
+  ipcMain.on(IPC_CHANNELS.OVERLAY_END_DRAG, () => {
+    if (endOverlayDrag) endOverlayDrag();
+  });
+
+  ipcMain.on(IPC_CHANNELS.OVERLAY_HOP_NEXT, () => {
+    if (hopOverlayNext) hopOverlayNext();
+  });
+
   ipcMain.on(IPC_CHANNELS.PET_SHOW_CONTEXT_MENU, (event) => {
     const win = BrowserWindow.fromWebContents(event.sender) || getOverlayWindow();
     const isPaused = captureManager.getIsPaused();
+    const act = petStateMachine.getCurrentActivity();
+    const actLabel = act ? `Active: ${act.app} (${act.category})` : 'Active: Observing...';
     const menu = Menu.buildFromTemplate([
+      { label: actLabel, enabled: false },
+      { type: 'separator' },
+      {
+        label: '↔ Hop Along Taskbar (Double-click)',
+        click: () => hopOverlayNext && hopOverlayNext()
+      },
+      {
+        label: '📌 Snap to Taskbar Line',
+        click: () => snapOverlayToTaskbar && snapOverlayToTaskbar()
+      },
+      { type: 'separator' },
       {
         label: isPaused ? '▶ Resume Tracking' : '⏸ Pause Tracking',
         click: () => captureManager.setPaused(!isPaused)
@@ -169,7 +214,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return summaryManager.getWeeklyReview();
   });
 
-  // Timeline handler for today (includes hourly focus & category breakdown)
+  // Timeline handler for today
   ipcMain.handle(IPC_CHANNELS.TIMELINE_GET_TODAY, () => {
     const db = getDb();
     const today = new Date().toISOString().slice(0, 10);
@@ -257,14 +302,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return true;
   });
 
-  // Safe external URL open
   ipcMain.on(IPC_CHANNELS.SHELL_OPEN_EXTERNAL, (_event, url: string) => {
     if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
       shell.openExternal(url);
     }
   });
 
-  // Window control handlers
   ipcMain.on(IPC_CHANNELS.WINDOW_OPEN_DASHBOARD, () => {
     openDashboard();
   });

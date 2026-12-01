@@ -11,6 +11,10 @@ const api = {
     return () => ipcRenderer.removeListener('pet:stateChanged', listener);
   },
   showPetContextMenu: () => ipcRenderer.send('pet:showContextMenu'),
+  interactWithPet: (tapCount: number) => ipcRenderer.invoke('pet:interact', tapCount),
+  moveOverlayBy: (dx: number, dy: number) => ipcRenderer.send('overlay:moveBy', dx, dy),
+  endOverlayDrag: () => ipcRenderer.send('overlay:endDrag'),
+  hopOverlayNext: () => ipcRenderer.send('overlay:hopNext'),
 
   // Capture
   getCaptureStatus: () => ipcRenderer.invoke('capture:getStatus'),

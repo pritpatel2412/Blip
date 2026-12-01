@@ -4,6 +4,7 @@ import { runOcr } from './ocrWorker';
 import { getSettings } from '../db/settings';
 import { getDb } from '../db/database';
 import { classifier } from '../classify/classifier';
+import { petStateMachine } from '../pet/petStateMachine';
 import { ActivitySegment } from '../shared/types';
 
 export interface CaptureContext {
@@ -96,6 +97,8 @@ export class CaptureManager {
     if (this.timer && this.intervalMs === targetMs) return;
     if (this.timer) clearInterval(this.timer);
     this.intervalMs = targetMs;
+    // Run an immediate first tick so the pet knows what you're doing right away
+    setTimeout(() => this.tick(), 800);
     this.timer = setInterval(() => this.tick(), targetMs);
     if (this.timer.unref) this.timer.unref();
     console.log(`[Capture] Started capture loop every ${targetMs}ms`);
@@ -211,6 +214,9 @@ export class CaptureManager {
         imageBuffer = await this.takeScreenshotThumbnail();
         if (imageBuffer) {
           this.lastScreenshotTime = now;
+          if (windowChanged) {
+            petStateMachine.pulseThinking(1400);
+          }
           // Run OCR in worker, at most once per 30s
           ocrSnippet = await runOcr(imageBuffer, settings.ocrMinIntervalSec || 30);
         }
@@ -218,6 +224,8 @@ export class CaptureManager {
         // Dereference immediately so buffer is GC'd; never written to disk
         imageBuffer = null;
       }
+    } else if (windowChanged) {
+      petStateMachine.pulseThinking(900);
     }
 
     this.lastCapturedWindow = { app: appName, title: windowTitle, url: windowUrl };

@@ -19,43 +19,161 @@ app.commandLine.appendSwitch('js-flags', '--max-old-space-size=192');
 let overlayWindow: BrowserWindow | null = null;
 let dashboardWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let hopAnimationTimer: NodeJS.Timeout | null = null;
+
+const OVERLAY_WIDTH = 220;
+const OVERLAY_HEIGHT = 230;
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 
 function getDistHtmlPath(): string {
-  // Compiled main lives in dist-electron/main/index.js -> ../../dist/index.html
   return path.join(__dirname, '../../dist/index.html');
+}
+
+function getTaskbarDockY(display = screen.getPrimaryDisplay()): number {
+  return display.workArea.y + display.workArea.height - OVERLAY_HEIGHT;
 }
 
 function getSafeOverlayBounds(): { x: number; y: number } {
   const settings = getSettings();
   const saved = settings.overlayPosition;
   const primary = screen.getPrimaryDisplay();
+  const dockY = getTaskbarDockY(primary);
   const defaultPos = {
-    x: primary.workArea.x + primary.workArea.width - 230,
-    y: primary.workArea.y + primary.workArea.height - 250
+    x: primary.workArea.x + primary.workArea.width - OVERLAY_WIDTH - 24,
+    y: dockY
   };
 
   if (!saved || typeof saved.x !== 'number' || typeof saved.y !== 'number') {
     return defaultPos;
   }
 
-  // Ensure saved position is visible on at least one current monitor
   const displays = screen.getAllDisplays();
-  const visible = displays.some((d) => {
+  const matchDisplay = displays.find((d) => {
     const b = d.workArea;
     return saved.x >= b.x - 50 && saved.x <= b.x + b.width - 50 && saved.y >= b.y - 50 && saved.y <= b.y + b.height - 50;
   });
 
-  return visible ? saved : defaultPos;
+  if (!matchDisplay) return defaultPos;
+
+  // Snap to taskbar line if saved position was close to bottom
+  const matchDockY = getTaskbarDockY(matchDisplay);
+  const snappedY = Math.abs(saved.y - matchDockY) <= 65 ? matchDockY : saved.y;
+  return { x: saved.x, y: snappedY };
+}
+
+function moveOverlayBy(dx: number, dy: number) {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  if (hopAnimationTimer) {
+    clearInterval(hopAnimationTimer);
+    hopAnimationTimer = null;
+  }
+  const [x, y] = overlayWindow.getPosition();
+  overlayWindow.setPosition(Math.round(x + dx), Math.round(y + dy), false);
+}
+
+function endOverlayDrag() {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  const [x, y] = overlayWindow.getPosition();
+  const display = screen.getDisplayNearestPoint({ x, y });
+  const dockY = getTaskbarDockY(display);
+
+  // Magnetic snap to Windows taskbar line if released near bottom edge
+  let finalY = y;
+  if (Math.abs(y - dockY) <= 55 || y > dockY) {
+    finalY = dockY;
+    overlayWindow.setPosition(x, finalY, false);
+  }
+  const minX = display.workArea.x - 20;
+  const maxX = display.workArea.x + display.workArea.width - OVERLAY_WIDTH + 20;
+  const clampedX = Math.max(minX, Math.min(maxX, x));
+  if (clampedX !== x) {
+    overlayWindow.setPosition(clampedX, finalY, false);
+  }
+  saveSettings({ overlayPosition: { x: clampedX, y: finalY } });
+}
+
+function snapOverlayToTaskbar() {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  const [x, y] = overlayWindow.getPosition();
+  const display = screen.getDisplayNearestPoint({ x, y });
+  const dockY = getTaskbarDockY(display);
+  overlayWindow.setPosition(x, dockY, false);
+  saveSettings({ overlayPosition: { x, y: dockY } });
+  petStateMachine.showSpeechBubble('Anchored to taskbar! 📌', 2500);
+}
+
+function hopOverlayToNextSpot() {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  if (hopAnimationTimer) {
+    clearInterval(hopAnimationTimer);
+    hopAnimationTimer = null;
+  }
+
+  const [curX, curY] = overlayWindow.getPosition();
+  const display = screen.getDisplayNearestPoint({ x: curX, y: curY });
+  const area = display.workArea;
+  const dockY = getTaskbarDockY(display);
+
+  // Taskbar anchor spots: right -> left -> center-right -> center-left
+  const spots = [
+    area.x + area.width - OVERLAY_WIDTH - 24,
+    area.x + 24,
+    area.x + Math.round(area.width * 0.65),
+    area.x + Math.round(area.width * 0.25)
+  ];
+
+  // Pick next spot far from current X (at least 180px away)
+  let currentIdx = 0;
+  let minDist = Infinity;
+  spots.forEach((sx, idx) => {
+    const d = Math.abs(curX - sx);
+    if (d < minDist) {
+      minDist = d;
+      currentIdx = idx;
+    }
+  });
+  const targetX = spots[(currentIdx + 1) % spots.length];
+  const targetY = dockY;
+
+  const totalSteps = 14;
+  let step = 0;
+  const startX = curX;
+  const startY = curY;
+
+  petStateMachine.showSpeechBubble('Hopping over so you can see! 🐾', 2800);
+
+  hopAnimationTimer = setInterval(() => {
+    if (!overlayWindow || overlayWindow.isDestroyed()) {
+      if (hopAnimationTimer) clearInterval(hopAnimationTimer);
+      hopAnimationTimer = null;
+      return;
+    }
+    step++;
+    const t = step / totalSteps;
+    // Ease out cubic + gentle parabolic hop arc above the taskbar line
+    const ease = 1 - Math.pow(1 - t, 3);
+    const arcLift = Math.round(Math.sin(t * Math.PI) * 32);
+    const nextX = Math.round(startX + (targetX - startX) * ease);
+    const nextY = Math.round(startY + (targetY - startY) * ease - arcLift);
+
+    overlayWindow.setPosition(nextX, nextY, false);
+
+    if (step >= totalSteps) {
+      if (hopAnimationTimer) clearInterval(hopAnimationTimer);
+      hopAnimationTimer = null;
+      overlayWindow.setPosition(targetX, targetY, false);
+      saveSettings({ overlayPosition: { x: targetX, y: targetY } });
+    }
+  }, 16);
 }
 
 function createOverlayWindow() {
   const pos = getSafeOverlayBounds();
 
   overlayWindow = new BrowserWindow({
-    width: 200,
-    height: 220,
+    width: OVERLAY_WIDTH,
+    height: OVERLAY_HEIGHT,
     x: pos.x,
     y: pos.y,
     transparent: true,
@@ -73,17 +191,6 @@ function createOverlayWindow() {
   });
 
   overlayWindow.setAlwaysOnTop(true, 'screen-saver');
-
-  let moveTimer: NodeJS.Timeout | null = null;
-  overlayWindow.on('moved', () => {
-    if (moveTimer) clearTimeout(moveTimer);
-    moveTimer = setTimeout(() => {
-      if (overlayWindow && !overlayWindow.isDestroyed()) {
-        const [x, y] = overlayWindow.getPosition();
-        saveSettings({ overlayPosition: { x, y } });
-      }
-    }, 300);
-  });
 
   if (isDev && process.env.VITE_DEV_SERVER_URL) {
     overlayWindow.loadURL(`${process.env.VITE_DEV_SERVER_URL}#overlay`);
@@ -149,6 +256,10 @@ function updateTrayMenu() {
     {
       label: isPaused ? '▶ Resume Tracking' : '⏸ Pause Tracking',
       click: () => captureManager.setPaused(!isPaused)
+    },
+    {
+      label: '↔ Hop Pet Along Taskbar',
+      click: () => hopOverlayToNextSpot()
     },
     {
       label: '⏱ Start 25m Focus Session',
@@ -248,7 +359,7 @@ async function bootstrap() {
   try {
     app.setLoginItemSettings({ openAtLogin: Boolean(settings.launchAtLogin) });
   } catch {
-    // Ignore in dev/unpackaged scenarios where unsupported
+    // Ignore
   }
 
   llmManager.verifyStartupModels().catch((e) => logger.warn('Startup model check notice:', e));
@@ -258,6 +369,10 @@ async function bootstrap() {
     getDashboardWindow: () => dashboardWindow,
     openDashboard: () => createDashboardWindow('dashboard'),
     openSettings: () => createDashboardWindow('settings'),
+    moveOverlayBy,
+    endOverlayDrag,
+    hopOverlayNext: hopOverlayToNextSpot,
+    snapOverlayToTaskbar,
     onSettingsUpdated: applySettingsSideEffects
   });
 
@@ -269,11 +384,13 @@ async function bootstrap() {
   if (!settings.hasConsented) {
     createDashboardWindow('onboarding');
   } else {
-    // Morning ritual prompt if no goals set today
     const goals = goalManager.getTodayGoals();
     if (goals.length === 0) {
       setTimeout(() => {
-        petStateMachine.showSpeechBubble("Good morning! What are your top 1-3 goals today? Double-click me or open Dashboard!", 9000);
+        petStateMachine.showSpeechBubble(
+          "Hi! Right-click me for Dashboard, tap to pet, double-click to hop! 🐾",
+          7000
+        );
       }, 2000);
     }
   }
@@ -300,6 +417,7 @@ if (!gotTheLock) {
   });
 
   app.on('will-quit', () => {
+    if (hopAnimationTimer) clearInterval(hopAnimationTimer);
     globalShortcut.unregisterAll();
     captureManager.stop();
     classifier.stop();

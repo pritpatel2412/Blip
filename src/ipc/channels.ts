@@ -3,6 +3,10 @@ export const IPC_CHANNELS = {
   PET_UPDATE_PROFILE: 'pet:updateProfile',
   PET_STATE_CHANGED: 'pet:stateChanged',
   PET_SHOW_CONTEXT_MENU: 'pet:showContextMenu',
+  PET_INTERACT: 'pet:interact',
+  OVERLAY_MOVE_BY: 'overlay:moveBy',
+  OVERLAY_END_DRAG: 'overlay:endDrag',
+  OVERLAY_HOP_NEXT: 'overlay:hopNext',
 
   CAPTURE_GET_STATUS: 'capture:getStatus',
   CAPTURE_SET_PAUSED: 'capture:setPaused',

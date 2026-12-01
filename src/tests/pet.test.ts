@@ -99,4 +99,17 @@ describe('Pet State Machine & Nudge Suppression', () => {
     const afterProfile = petMachine.getProfile();
     assert.ok(afterProfile.xp > beforeProfile.xp);
   });
+
+  test('reacts differently to single tap, multi-tap headpat, and rapid tickle', () => {
+    const beforeXp = petMachine.getProfile().xp;
+    const single = petMachine.reactToTap(1);
+    assert.strictEqual(single.state, 'celebrate');
+
+    const triple = petMachine.reactToTap(3);
+    assert.strictEqual(triple.state, 'celebrate');
+    assert.ok(triple.profile.xp >= beforeXp + 5);
+
+    const tickle = petMachine.reactToTap(5);
+    assert.strictEqual(tickle.state, 'alert');
+  });
 });
