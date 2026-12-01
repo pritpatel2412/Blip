@@ -23,6 +23,7 @@
       "dist-electron/**/*",
       "!dist-electron/tests/**",
       "assets/**/*",
+      "!assets/source-sheets/**",
       "package.json"
     ],
     "asarUnpack": [

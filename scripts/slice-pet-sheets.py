@@ -5,31 +5,31 @@ from PIL import Image
 
 SHEETS = [
     {
-        "file": "Kawaii Pixel Cat Expression Sprite Sheet.png",
+        "file": "cat-sheet.png",
         "id": "cat",
         "name": "Mochi the Cat",
         "description": "Cozy white kitty with headphones and sparkles"
     },
     {
-        "file": "Eight Kawaii Capybara Pixel Poses.png",
+        "file": "capybara-sheet.png",
         "id": "capybara",
         "name": "Yuzu the Capybara",
         "description": "Chill capybara balancing a yuzu orange"
     },
     {
-        "file": "Kawaii Axolotl Sprite Sheet.png",
+        "file": "axolotl-sheet.png",
         "id": "axolotl",
         "name": "Pip the Axolotl",
         "description": "Cheerful pink axolotl with a focus headband"
     },
     {
-        "file": "Kawaii Pixel Boba Tea Sprite Sheet.png",
+        "file": "boba-sheet.png",
         "id": "boba",
         "name": "Boba",
         "description": "Sweet milk tea buddy cheering your sprints"
     },
     {
-        "file": "Mint Dragon Pixel Emote Sprite Sheet.png",
+        "file": "dragon-sheet.png",
         "id": "dragon",
         "name": "Minty the Dragon",
         "description": "Studious mint dragon with round reading glasses"
@@ -118,8 +118,10 @@ if os.path.exists(old_dog):
     import shutil
     shutil.rmtree(old_dog)
 
+sheets_dir = os.path.join(root, "assets", "source-sheets")
+
 for sheet in SHEETS:
-    src_path = os.path.join(root, sheet["file"])
+    src_path = os.path.join(sheets_dir, sheet["file"])
     im = Image.open(src_path)
     w, h = im.size
     cell_w = w // 4

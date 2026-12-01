@@ -2,8 +2,10 @@ node_modules/
 release/
 dist/
 dist-electron/
+brag-output/
 *.log
 *.db
 *.db-wal
 *.db-shm
+*.tsbuildinfo
 tessdata/
