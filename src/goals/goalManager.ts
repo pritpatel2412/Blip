@@ -1,5 +1,6 @@
 import { getDb } from '../db/database';
 import { getSettings } from '../db/settings';
+import { logger } from '../main/logger';
 import { Goal, ActivityCategory, ActivitySegment } from '../shared/types';
 
 export interface FocusSession {
@@ -19,6 +20,12 @@ export class GoalManager {
   private celebrateListeners: CelebrateListener[] = [];
   private lastNudgeTriggerTime: number = 0;
 
+  private todayGoalsCache: { date: string; goals: Goal[] } | null = null;
+
+  public clearCache(): void {
+    this.todayGoalsCache = null;
+  }
+
   public onDrift(listener: DriftListener) {
     this.driftListeners.push(listener);
   }
@@ -32,12 +39,19 @@ export class GoalManager {
   }
 
   public getTodayGoals(): Goal[] {
-    const db = getDb();
     const today = this.getTodayString();
+    if (this.todayGoalsCache && this.todayGoalsCache.date === today) {
+      return this.todayGoalsCache.goals;
+    }
+
+    const db = getDb();
     const rows = db
-      .prepare('SELECT id, date, text, categories_json, apps_json, done FROM goals WHERE date = ? ORDER BY id ASC')
+      .prepare<{ id: number; date: string; text: string; categories_json: string; apps_json: string; done: number }>(
+        'SELECT id, date, text, categories_json, apps_json, done FROM goals WHERE date = ? ORDER BY id ASC'
+      )
       .all(today);
-    return rows.map((r: any) => ({
+
+    const goals: Goal[] = rows.map((r) => ({
       id: r.id,
       date: r.date,
       text: r.text,
@@ -45,6 +59,9 @@ export class GoalManager {
       apps: JSON.parse(r.apps_json || '[]'),
       done: Boolean(r.done)
     }));
+
+    this.todayGoalsCache = { date: today, goals };
+    return goals;
   }
 
   public addGoal(text: string, categories: ActivityCategory[], apps: string[] = []): Goal {
@@ -58,8 +75,9 @@ export class GoalManager {
       `)
       .run(today, text.trim(), JSON.stringify(categories), JSON.stringify(cleanApps));
 
+    this.todayGoalsCache = null;
     return {
-      id: Number(res.lastInsertRowid),
+      id: res.lastInsertRowid,
       date: today,
       text: text.trim(),
       categories,
@@ -70,10 +88,11 @@ export class GoalManager {
 
   public toggleGoalDone(id: number): boolean {
     const db = getDb();
-    const row = db.prepare('SELECT done FROM goals WHERE id = ?').get(id);
+    const row = db.prepare<{ done: number }>('SELECT done FROM goals WHERE id = ?').get(id);
     if (!row) return false;
     const newDone = row.done ? 0 : 1;
     db.prepare('UPDATE goals SET done = ? WHERE id = ?').run(newDone, id);
+    this.todayGoalsCache = null;
 
     if (newDone) {
       this.notifyCelebrate('Goal completed! Great job staying focused!');
@@ -84,6 +103,7 @@ export class GoalManager {
   public deleteGoal(id: number): void {
     const db = getDb();
     db.prepare('DELETE FROM goals WHERE id = ?').run(id);
+    this.todayGoalsCache = null;
   }
 
   public hasActiveGoalOrSession(): boolean {
@@ -161,9 +181,7 @@ export class GoalManager {
     return Math.max(0, Math.floor((now - this.continuousOffGoalStart) / 60000));
   }
 
-  // Handle segment update for drift check
   public checkSegmentDrift(segment: ActivitySegment, now: number = Date.now()): boolean {
-    // Check if focus session ended
     this.getActiveSession();
 
     if (segment.category === 'idle') {
@@ -183,7 +201,6 @@ export class GoalManager {
     const settings = getSettings();
     const driftThreshold = settings.driftThresholdMin || 10;
 
-    // Trigger nudge only if a goal or focus session is active (or user has goals configured)
     if (offGoalMinutes >= driftThreshold && this.hasActiveGoalOrSession()) {
       const minIntervalMs = (settings.nudgeMinIntervalMin || 20) * 60000;
       if (now - this.lastNudgeTriggerTime >= minIntervalMs) {
@@ -201,8 +218,8 @@ export class GoalManager {
     for (const listener of this.driftListeners) {
       try {
         listener(reason, minutes);
-      } catch (e) {
-        console.error('[Goals] Drift listener error:', e);
+      } catch (err) {
+        logger.error('[Goals] Drift listener error:', err);
       }
     }
   }
@@ -211,8 +228,8 @@ export class GoalManager {
     for (const listener of this.celebrateListeners) {
       try {
         listener(msg);
-      } catch (e) {
-        console.error('[Goals] Celebrate listener error:', e);
+      } catch (err) {
+        logger.error('[Goals] Celebrate listener error:', err);
       }
     }
   }

@@ -2,6 +2,7 @@ import { getDb } from '../db/database';
 import { getSettings } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { petStateMachine } from '../pet/petStateMachine';
+import { logger } from '../main/logger';
 import { DailySummaryData, WeeklyReviewData } from '../shared/types';
 import { aggregateDaySegments, buildTemplateDailySummary } from './summaryAggregator';
 
@@ -34,7 +35,7 @@ export class SummaryManager {
         .prepare('SELECT id FROM segments WHERE start_ts >= ? AND start_ts <= ? LIMIT 1')
         .get(startOfDay, endOfDay);
       if (seg) {
-        console.log(`[Summary] Generating catch-up summary for yesterday (${yesterday})...`);
+        logger.info(`[Summary] Generating catch-up summary for yesterday (${yesterday})...`);
         return await this.generateDailySummary(yesterday, true);
       }
     }
@@ -55,7 +56,7 @@ export class SummaryManager {
       const db = getDb();
       const existing = db.prepare('SELECT date FROM daily_summaries WHERE date = ?').get(today);
       if (!existing) {
-        console.log(`[Summary] Scheduled nightly summary triggering for ${today} (configured ${targetTime})`);
+        logger.info(`[Summary] Scheduled nightly summary triggering for ${today} (configured ${targetTime})`);
         await this.generateDailySummary(today, false);
       }
     }
@@ -158,7 +159,7 @@ ${JSON.stringify(promptData, null, 2)}`;
             break;
           }
         } catch (err: any) {
-          console.warn(`[Summary] LLM summary attempt ${attempt} failed:`, err.message);
+          logger.warn(`[Summary] LLM summary attempt ${attempt} failed:`, err.message);
         }
       }
 

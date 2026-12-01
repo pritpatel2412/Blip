@@ -1,5 +1,6 @@
 import { getDb } from './database';
 import { AppSettings } from '../shared/types';
+import { logger } from '../main/logger';
 
 function getSafeStorage() {
   try {
@@ -49,15 +50,24 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: 'en'
 };
 
+let settingsCache: AppSettings | null = null;
+
+export function clearSettingsCache(): void {
+  settingsCache = null;
+}
+
 export function getSettings(): AppSettings {
+  if (settingsCache) return settingsCache;
+
   const db = getDb();
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('app_settings');
+  const row = db.prepare<{ value: string }>('SELECT value FROM settings WHERE key = ?').get('app_settings');
   if (!row) {
-    const defaults = { ...DEFAULT_SETTINGS };
+    const defaults: AppSettings = { ...DEFAULT_SETTINGS, blocklist: [...DEFAULT_SETTINGS.blocklist] };
     db.prepare(`
       INSERT INTO settings (key, value) VALUES ('app_settings', ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
     `).run(JSON.stringify(defaults));
+    settingsCache = defaults;
     return defaults;
   }
   try {
@@ -68,16 +78,18 @@ export function getSettings(): AppSettings {
         (v, i, arr) => arr.indexOf(v) === i
       ) as AppSettings['providerOrder'];
     }
+    settingsCache = merged;
     return merged;
-  } catch {
-    return { ...DEFAULT_SETTINGS };
+  } catch (err) {
+    logger.warn('[Settings] Failed to parse saved settings JSON; using defaults:', err);
+    settingsCache = { ...DEFAULT_SETTINGS };
+    return settingsCache;
   }
 }
 
 export function saveSettings(partial: Partial<AppSettings>): AppSettings {
   const current = getSettings();
   const updated: AppSettings = { ...current, ...partial };
-  // Keep primary provider synced with providerOrder[0]
   if (partial.providerOrder && partial.providerOrder.length > 0) {
     updated.provider = partial.providerOrder[0];
   } else if (partial.provider && !partial.providerOrder) {
@@ -90,6 +102,7 @@ export function saveSettings(partial: Partial<AppSettings>): AppSettings {
     INSERT INTO settings (key, value) VALUES ('app_settings', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(JSON.stringify(updated));
+  settingsCache = updated;
   return updated;
 }
 
@@ -109,7 +122,6 @@ export function setApiKey(provider: 'groq' | 'gemini', key: string): void {
   } else if (process.versions?.electron) {
     throw new Error('Electron safeStorage encryption is unavailable; refusing to store API key in plain text.');
   } else {
-    // Only in non-Electron Node test environment where safeStorage does not exist
     valueToStore = 'test-b64:' + Buffer.from(trimmed, 'utf-8').toString('base64');
   }
 
@@ -121,10 +133,10 @@ export function setApiKey(provider: 'groq' | 'gemini', key: string): void {
 
 export function getApiKey(provider: 'groq' | 'gemini'): string {
   const db = getDb();
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(`api_key_${provider}`);
+  const row = db.prepare<{ value: string }>('SELECT value FROM settings WHERE key = ?').get(`api_key_${provider}`);
   if (!row || !row.value) return '';
 
-  const raw = row.value as string;
+  const raw = row.value;
   const safeStorage = getSafeStorage();
   try {
     if (raw.startsWith('enc:')) {
@@ -138,7 +150,8 @@ export function getApiKey(provider: 'groq' | 'gemini'): string {
       return Buffer.from(raw.slice(9), 'base64').toString('utf-8');
     }
     return '';
-  } catch {
+  } catch (err) {
+    logger.warn(`[Settings] Failed to decrypt ${provider} API key:`, err);
     return '';
   }
 }

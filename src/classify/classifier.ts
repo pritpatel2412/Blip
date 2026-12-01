@@ -5,6 +5,7 @@ import { getDb } from '../db/database';
 import { getSettings } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { petStateMachine } from '../pet/petStateMachine';
+import { logger } from '../main/logger';
 import {
   ActivityCategory,
   CategoryBreakdownItem,
@@ -16,6 +17,13 @@ export interface ClassificationRule {
   apps?: string[];
   titleKeywords?: string[];
   urlPatterns?: string[];
+}
+
+interface CompiledRule {
+  category: ActivityCategory;
+  apps: string[];
+  titleKeywords: string[];
+  urlPatterns: string[];
 }
 
 export interface ClassificationResult {
@@ -52,16 +60,29 @@ const LLM_ASSIGNABLE_CATEGORIES: Set<ActivityCategory> = new Set([
 
 export class Classifier {
   private rules: ClassificationRule[] = defaultRulesJson as ClassificationRule[];
+  private compiledRules: CompiledRule[] = [];
   private rulesFilePath: string | null = null;
   private batchTimer: NodeJS.Timeout | null = null;
   private isProcessingBatch: boolean = false;
+
+  constructor() {
+    this.compileRules();
+  }
+
+  private compileRules() {
+    this.compiledRules = this.rules.map((r) => ({
+      category: r.category,
+      apps: (r.apps || []).map((a) => a.toLowerCase()),
+      titleKeywords: (r.titleKeywords || []).map((k) => k.toLowerCase()),
+      urlPatterns: (r.urlPatterns || []).map((u) => u.toLowerCase())
+    }));
+  }
 
   public initRules(userDataDir: string): string {
     const targetPath = path.join(userDataDir, 'rules.json');
     if (!fs.existsSync(targetPath)) {
       fs.writeFileSync(targetPath, JSON.stringify(defaultRulesJson, null, 2), 'utf-8');
     } else {
-      // Merge newly added default app/title/url keywords without overwriting user custom rules
       try {
         const existing = JSON.parse(fs.readFileSync(targetPath, 'utf-8')) as ClassificationRule[];
         if (Array.isArray(existing)) {
@@ -89,8 +110,8 @@ export class Classifier {
             fs.writeFileSync(targetPath, JSON.stringify(existing, null, 2), 'utf-8');
           }
         }
-      } catch {
-        // Ignore malformed user rules
+      } catch (err) {
+        logger.warn('[Classifier] Failed merging user rules.json; keeping existing:', err);
       }
     }
     this.rulesFilePath = targetPath;
@@ -113,14 +134,16 @@ export class Classifier {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         this.rules = parsed as ClassificationRule[];
+        this.compileRules();
       }
     } catch (err) {
-      console.warn('[Classifier] Failed to parse rules.json, keeping previous rules:', err);
+      logger.warn('[Classifier] Failed to parse rules.json, keeping previous rules:', err);
     }
   }
 
   public saveRules(newRules: ClassificationRule[]): void {
     this.rules = newRules;
+    this.compileRules();
     if (this.rulesFilePath) {
       fs.writeFileSync(this.rulesFilePath, JSON.stringify(newRules, null, 2), 'utf-8');
     }
@@ -137,14 +160,14 @@ export class Classifier {
     return `${cleanApp}::${cleanTitle}`;
   }
 
-  // 1. Rule-based classification (app / title / URL)
+  // 1. Precompiled rule-based classification (app / URL / title)
   public classifyByRule(app: string, title: string, url?: string): ClassificationResult | null {
     const lowerApp = (app || '').toLowerCase();
     const lowerTitle = (title || '').toLowerCase();
     const lowerUrl = (url || '').toLowerCase();
 
-    for (const rule of this.rules) {
-      if (rule.apps && rule.apps.some((a) => lowerApp.includes(a.toLowerCase()))) {
+    for (const rule of this.compiledRules) {
+      if (rule.apps.some((a) => lowerApp.includes(a))) {
         return {
           category: rule.category,
           label: `${rule.category}: ${app}`,
@@ -152,7 +175,7 @@ export class Classifier {
           source: 'rule'
         };
       }
-      if (lowerUrl && rule.urlPatterns && rule.urlPatterns.some((u) => lowerUrl.includes(u.toLowerCase()))) {
+      if (lowerUrl && rule.urlPatterns.some((u) => lowerUrl.includes(u))) {
         return {
           category: rule.category,
           label: `${rule.category}: ${title.slice(0, 40) || url}`,
@@ -160,7 +183,7 @@ export class Classifier {
           source: 'rule'
         };
       }
-      if (rule.titleKeywords && rule.titleKeywords.some((k) => lowerTitle.includes(k.toLowerCase()))) {
+      if (rule.titleKeywords.some((k) => lowerTitle.includes(k))) {
         return {
           category: rule.category,
           label: `${rule.category}: ${title.slice(0, 40)}`,
@@ -178,7 +201,9 @@ export class Classifier {
       const db = getDb();
       const key = this.normalizeCacheKey(app, title);
       const row = db
-        .prepare('SELECT category, label, confidence FROM classification_cache WHERE cache_key = ?')
+        .prepare<{ category: string; label: string; confidence: number }>(
+          'SELECT category, label, confidence FROM classification_cache WHERE cache_key = ?'
+        )
         .get(key);
       if (row && VALID_CATEGORIES.has(row.category as ActivityCategory)) {
         return {
@@ -188,8 +213,8 @@ export class Classifier {
           source: 'cache'
         };
       }
-    } catch {
-      // Ignore cache read errors
+    } catch (err) {
+      logger.debug('[Classifier] Cache lookup skipped:', err);
     }
     return null;
   }
@@ -207,11 +232,10 @@ export class Classifier {
           confidence = excluded.confidence
       `).run(key, category, label, confidence);
     } catch (err) {
-      console.warn('[Classifier] Failed to save to cache:', err);
+      logger.warn('[Classifier] Failed to save to cache:', err);
     }
   }
 
-  // Immediate classification on capture tick
   public quickClassify(app: string, title: string, url?: string): ClassificationResult {
     const fromRule = this.classifyByRule(app, title, url);
     if (fromRule) return fromRule;
@@ -231,7 +255,7 @@ export class Classifier {
     if (this.batchTimer) return;
     this.batchTimer = setInterval(() => {
       this.processUnknownBatch().catch((err) => {
-        console.error('[Classifier] Batch error:', err);
+        logger.error('[Classifier] Batch error:', err);
       });
     }, 5 * 60 * 1000);
     if (this.batchTimer.unref) this.batchTimer.unref();
@@ -286,9 +310,10 @@ export class Classifier {
       validated.push({
         id: item.id,
         category: item.category as ActivityCategory,
-        activity_label: typeof item.activity_label === 'string' && item.activity_label.trim()
-          ? item.activity_label.trim().slice(0, 80)
-          : item.category,
+        activity_label:
+          typeof item.activity_label === 'string' && item.activity_label.trim()
+            ? item.activity_label.trim().slice(0, 80)
+            : item.category,
         confidence: typeof item.confidence === 'number' ? Math.max(0, Math.min(1, item.confidence)) : 0.7
       });
     }
@@ -296,7 +321,6 @@ export class Classifier {
     return validated.length > 0 ? validated : null;
   }
 
-  // Batch ALL unknown segments in a single prompt every 5 minutes
   public async processUnknownBatch(): Promise<number> {
     if (this.isProcessingBatch) return 0;
     this.isProcessingBatch = true;
@@ -308,7 +332,7 @@ export class Classifier {
 
       const cutoff = Date.now() - 24 * 60 * 60 * 1000;
       const rows = db
-        .prepare(`
+        .prepare<{ id: number; app: string; title: string; ocr_snippet: string }>(`
           SELECT id, app, title, ocr_snippet
           FROM segments
           WHERE category = 'browsing-unknown' AND start_ts >= ?
@@ -320,8 +344,7 @@ export class Classifier {
         return 0;
       }
 
-      // First resolve any rows that now match rules or cache
-      const stillUnknown: any[] = [];
+      const stillUnknown: typeof rows = [];
       for (const r of rows) {
         const hit = this.classifyByRule(r.app, r.title) || this.classifyByCache(r.app, r.title);
         if (hit) {
@@ -333,8 +356,7 @@ export class Classifier {
 
       if (stillUnknown.length === 0) return 0;
 
-      // Group duplicate (app, normalized title) segments so ALL unknown segments fit in ONE compact prompt
-      const groups = new Map<string, { rep: any; ids: number[] }>();
+      const groups = new Map<string, { rep: (typeof rows)[0]; ids: number[] }>();
       for (const r of stillUnknown) {
         const key = this.normalizeCacheKey(r.app, r.title);
         const existing = groups.get(key);
@@ -382,7 +404,6 @@ ${JSON.stringify(items, null, 2)}`;
       let validatedItems: ReturnType<typeof Classifier.validateBatchResponse> = null;
       let providerReturnedResponse = false;
 
-      // Strict JSON validation with 1 retry
       for (let attempt = 1; attempt <= 2; attempt++) {
         const raw = await llmManager.chatJSON(messages, null, {
           model: settings.classifyModel,
@@ -391,7 +412,6 @@ ${JSON.stringify(items, null, 2)}`;
         });
 
         if (raw === null) {
-          // Offline / 429 limit hit / NullProvider -> keep segments queued as 'browsing-unknown' for retry later
           return 0;
         }
 
@@ -403,7 +423,6 @@ ${JSON.stringify(items, null, 2)}`;
       }
 
       if (!validatedItems) {
-        // LLM returned invalid JSON twice -> mark those segments as 'unknown'
         if (providerReturnedResponse) {
           for (const r of stillUnknown) {
             db.prepare("UPDATE segments SET category = 'unknown' WHERE id = ?").run(r.id);
@@ -413,7 +432,7 @@ ${JSON.stringify(items, null, 2)}`;
       }
 
       let updatedCount = 0;
-      const byRepId = new Map<number, { rep: any; ids: number[] }>();
+      const byRepId = new Map<number, { rep: (typeof rows)[0]; ids: number[] }>();
       for (const group of groups.values()) {
         byRepId.set(group.rep.id, group);
       }
@@ -449,7 +468,7 @@ ${JSON.stringify(items, null, 2)}`;
   ): { focusScore: number; activeMinutes: number; switchCount: number } {
     const db = getDb();
     const rows = db
-      .prepare(`
+      .prepare<{ category: string; app: string; start_ts: number; end_ts: number }>(`
         SELECT category, app, start_ts, end_ts
         FROM segments
         WHERE end_ts >= ? AND start_ts <= ? AND category != 'idle'
@@ -510,7 +529,7 @@ ${JSON.stringify(items, null, 2)}`;
     const endOfDay = new Date(`${dateStr}T23:59:59.999`).getTime();
 
     const rows = db
-      .prepare(`
+      .prepare<{ category: string; app: string; start_ts: number; end_ts: number }>(`
         SELECT category, app, start_ts, end_ts
         FROM segments
         WHERE end_ts >= ? AND start_ts <= ? AND category != 'idle'
@@ -522,7 +541,6 @@ ${JSON.stringify(items, null, 2)}`;
     let totalActiveMs = 0;
     const lowerApps = goalApps.map((a) => a.toLowerCase());
 
-    // Hourly buckets
     const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({
       hour,
       totalMs: 0,

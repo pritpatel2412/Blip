@@ -1,11 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { PetState, PetProfile } from '../shared/types';
-
-interface ActivitySummary {
-  app: string;
-  category: string;
-  label: string;
-}
+import { PetState, PetProfile, ActivitySummarySnapshot } from '../shared/types';
 
 const CATEGORY_EMOJI: Record<string, string> = {
   coding: '💻',
@@ -20,6 +14,17 @@ const CATEGORY_EMOJI: Record<string, string> = {
   unknown: '❓'
 };
 
+const ALL_PET_STATES: PetState[] = [
+  'idle',
+  'alert',
+  'celebrate',
+  'distracted',
+  'focused',
+  'sleeping',
+  'sleepy',
+  'thinking'
+];
+
 export const PetOverlay: React.FC = () => {
   const [petState, setPetState] = useState<PetState>('idle');
   const [profile, setProfile] = useState<PetProfile>({
@@ -31,7 +36,7 @@ export const PetOverlay: React.FC = () => {
     xp: 0
   });
   const [speechBubble, setSpeechBubble] = useState<{ text: string; durationMs: number } | null>(null);
-  const [currentActivity, setCurrentActivity] = useState<ActivitySummary | null>(null);
+  const [currentActivity, setCurrentActivity] = useState<ActivitySummarySnapshot | null>(null);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [imgError, setImgError] = useState<boolean>(false);
@@ -39,17 +44,37 @@ export const PetOverlay: React.FC = () => {
   const [isBlinking, setIsBlinking] = useState<boolean>(false);
   const [tapHearts, setTapHearts] = useState<number[]>([]);
 
-  // Drag & multi-tap tracking
-  const dragRef = useRef<{ active: boolean; moved: boolean; lastX: number; lastY: number }>({
+  const dragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    lastX: number;
+    lastY: number;
+    pendingDx: number;
+    pendingDy: number;
+    rafId: number | null;
+  }>({
     active: false,
     moved: false,
     lastX: 0,
-    lastY: 0
+    lastY: 0,
+    pendingDx: 0,
+    pendingDy: 0,
+    rafId: null
   });
   const tapRef = useRef<{ count: number; timer: NodeJS.Timeout | null }>({
     count: 0,
     timer: null
   });
+
+  const petId = profile.petId || 'cat';
+
+  // Preload all 8 sprite poses for the active pet so state transitions have zero fetch latency
+  useEffect(() => {
+    for (const s of ALL_PET_STATES) {
+      const img = new Image();
+      img.src = `./assets/pets/${petId}/${s}.png`;
+    }
+  }, [petId]);
 
   useEffect(() => {
     window.electronAPI?.setIgnoreMouseEvents(true, true);
@@ -92,6 +117,8 @@ export const PetOverlay: React.FC = () => {
       if (unsubPet) unsubPet();
       if (unsubSeg) unsubSeg();
       clearInterval(blinkInterval);
+      if (tapRef.current.timer) clearTimeout(tapRef.current.timer);
+      if (dragRef.current.rafId !== null) cancelAnimationFrame(dragRef.current.rafId);
     };
   }, []);
 
@@ -116,13 +143,16 @@ export const PetOverlay: React.FC = () => {
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return; // left button only
+    if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       active: true,
       moved: false,
       lastX: e.screenX,
-      lastY: e.screenY
+      lastY: e.screenY,
+      pendingDx: 0,
+      pendingDy: 0,
+      rafId: null
     };
   };
 
@@ -136,8 +166,21 @@ export const PetOverlay: React.FC = () => {
     dragRef.current.moved = true;
     dragRef.current.lastX = e.screenX;
     dragRef.current.lastY = e.screenY;
-    if (dx !== 0 || dy !== 0) {
-      window.electronAPI?.moveOverlayBy(dx, dy);
+    dragRef.current.pendingDx += dx;
+    dragRef.current.pendingDy += dy;
+
+    // Coalesce pointermove IPC to one message per animation frame
+    if (dragRef.current.rafId === null) {
+      dragRef.current.rafId = requestAnimationFrame(() => {
+        dragRef.current.rafId = null;
+        const moveX = dragRef.current.pendingDx;
+        const moveY = dragRef.current.pendingDy;
+        dragRef.current.pendingDx = 0;
+        dragRef.current.pendingDy = 0;
+        if (moveX !== 0 || moveY !== 0) {
+          window.electronAPI?.moveOverlayBy(moveX, moveY);
+        }
+      });
     }
   };
 
@@ -146,7 +189,17 @@ export const PetOverlay: React.FC = () => {
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
-      // Ignore
+      // Pointer capture already released
+    }
+
+    if (dragRef.current.rafId !== null) {
+      cancelAnimationFrame(dragRef.current.rafId);
+      dragRef.current.rafId = null;
+    }
+    if (dragRef.current.pendingDx !== 0 || dragRef.current.pendingDy !== 0) {
+      window.electronAPI?.moveOverlayBy(dragRef.current.pendingDx, dragRef.current.pendingDy);
+      dragRef.current.pendingDx = 0;
+      dragRef.current.pendingDy = 0;
     }
 
     const wasDragged = dragRef.current.moved;
@@ -157,7 +210,6 @@ export const PetOverlay: React.FC = () => {
       return;
     }
 
-    // Handle multi-tap / single tap / double-click interactions
     setSquash(true);
     setTimeout(() => setSquash(false), 380);
     triggerFloatingHeart();
@@ -173,10 +225,8 @@ export const PetOverlay: React.FC = () => {
       tapRef.current.timer = null;
 
       if (taps === 2) {
-        // Double-click -> smoothly hop to another spot along the Windows taskbar line!
         window.electronAPI?.hopOverlayNext();
       } else {
-        // 1 tap = friendly chat/status, 3-4 taps = headpat celebrate + XP, 5+ taps = ticklish alert!
         await window.electronAPI?.interactWithPet(taps);
       }
     }, 260);
@@ -188,7 +238,6 @@ export const PetOverlay: React.FC = () => {
     window.electronAPI?.showPetContextMenu();
   };
 
-  const petId = profile.petId || 'cat';
   const spriteSrc = `./assets/pets/${petId}/${petState}.png`;
   const levelGlow =
     profile.level >= 3
@@ -198,9 +247,7 @@ export const PetOverlay: React.FC = () => {
       : 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))';
 
   const actEmoji = currentActivity ? CATEGORY_EMOJI[currentActivity.category] || '👀' : '👀';
-  const actText = currentActivity
-    ? `${currentActivity.category} · ${currentActivity.app}`
-    : 'Observing...';
+  const actText = currentActivity ? `${currentActivity.category} · ${currentActivity.app}` : 'Observing...';
 
   return (
     <div
@@ -258,7 +305,7 @@ export const PetOverlay: React.FC = () => {
           style={{
             maxWidth: 204,
             background: 'rgba(255, 255, 255, 0.97)',
-            color: '#0f172a',
+            color: '#050507',
             borderRadius: 12,
             padding: '7px 10px',
             fontSize: 11,
@@ -300,8 +347,8 @@ export const PetOverlay: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 5,
-            background: 'rgba(15, 23, 42, 0.92)',
-            border: '1px solid #334155',
+            background: 'rgba(17, 17, 20, 0.94)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
             borderRadius: 14,
             padding: '4px 8px',
             marginBottom: 4,
@@ -315,7 +362,7 @@ export const PetOverlay: React.FC = () => {
             style={{
               fontSize: 10,
               fontWeight: 600,
-              color: '#e2e8f0',
+              color: '#ffffff',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -446,7 +493,6 @@ export const PetOverlay: React.FC = () => {
           pointerEvents: 'auto'
         }}
       >
-        {/* Subtle contact shadow right on the Windows taskbar line */}
         <div
           style={{
             position: 'absolute',
@@ -502,7 +548,6 @@ export const PetOverlay: React.FC = () => {
           </div>
         )}
 
-        {/* Small Live Category / Pause Pill at bottom-right corner */}
         {isPaused ? (
           <div
             style={{
@@ -530,12 +575,12 @@ export const PetOverlay: React.FC = () => {
               position: 'absolute',
               bottom: 2,
               right: 8,
-              background: 'rgba(15, 23, 42, 0.85)',
-              color: '#f8fafc',
+              background: 'rgba(17, 17, 20, 0.88)',
+              color: '#ffffff',
               borderRadius: 10,
               padding: '1px 5px',
               fontSize: 10,
-              border: '1px solid rgba(148, 163, 184, 0.35)',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
               boxShadow: '0 2px 6px rgba(0,0,0,0.35)'
             }}
             title={`State: ${petState} | ${actText}`}
@@ -549,9 +594,9 @@ export const PetOverlay: React.FC = () => {
 };
 
 const miniBtnStyle: React.CSSProperties = {
-  background: '#1e293b',
-  border: '1px solid #334155',
-  color: '#f8fafc',
+  background: '#1a1a1f',
+  border: '1px solid rgba(255, 255, 255, 0.12)',
+  color: '#ffffff',
   borderRadius: 6,
   padding: '1px 5px',
   fontSize: 10,

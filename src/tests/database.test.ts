@@ -1,0 +1,143 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import {
+  initDatabase,
+  getDb,
+  closeDatabase,
+  cleanOldSnippets,
+  wipeAllUserData
+} from '../db/database';
+import { getSettings, saveSettings, clearSettingsCache } from '../db/settings';
+
+describe('database engine (sql.js unified adapter)', () => {
+  let tmpDir: string;
+  let dbPath: string;
+
+  before(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pet-db-test-'));
+    dbPath = path.join(tmpDir, 'pet-test.db');
+    await initDatabase(dbPath);
+  });
+
+  after(async () => {
+    await getDb().flush();
+    closeDatabase();
+    clearSettingsCache();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('creates schema idempotently and initializes default pet profile', async () => {
+    const db = getDb();
+    const profile = db.prepare<{ id: string; name: string }>('SELECT id, name FROM pet WHERE id = ?').get('pet_default');
+    assert.ok(profile);
+    assert.equal(profile.id, 'pet_default');
+
+    // Re-init on same path should succeed cleanly without duplicating rows
+    closeDatabase();
+    await initDatabase(dbPath);
+    const profiles = getDb().prepare<{ cnt: number }>('SELECT COUNT(*) as cnt FROM pet').get();
+    assert.equal(profiles?.cnt, 1);
+  });
+
+  it('returns lastInsertRowid on INSERT and accurate changes on UPDATE', () => {
+    const db = getDb();
+    const now = Date.now();
+    const insertRes = db
+      .prepare(
+        `INSERT INTO segments (start_ts, end_ts, app, title, category, ocr_snippet)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(now - 5000, now, 'Code.exe', 'index.ts - Pet', 'coding', '');
+
+    assert.ok(Number(insertRes.lastInsertRowid) > 0);
+    assert.equal(insertRes.changes, 1);
+
+    const updateRes = db
+      .prepare(`UPDATE segments SET ocr_snippet = ? WHERE id = ?`)
+      .run('function hello() {}', insertRes.lastInsertRowid);
+    assert.equal(updateRes.changes, 1);
+
+    const noopRes = db
+      .prepare(`UPDATE segments SET ocr_snippet = ? WHERE id = ?`)
+      .run('noop', -99999);
+    assert.equal(noopRes.changes, 0);
+  });
+
+  it('flushes state atomically to disk and reloads cleanly', async () => {
+    const db = getDb();
+    const res = db
+      .prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`)
+      .run('2026-12-01', 'Ship PET performance patch', '["coding"]', '["Code.exe"]');
+    assert.ok(Number(res.lastInsertRowid) > 0);
+
+    await db.flush();
+    assert.ok(fs.existsSync(dbPath));
+
+    closeDatabase();
+    await initDatabase(dbPath);
+
+    const reloaded = getDb()
+      .prepare<{ text: string }>(`SELECT text FROM goals WHERE id = ?`)
+      .get(res.lastInsertRowid);
+    assert.equal(reloaded?.text, 'Ship PET performance patch');
+  });
+
+  it('cleanOldSnippets clears OCR snippets older than N days while preserving recent ones', () => {
+    const db = getDb();
+    const now = Date.now();
+    const oldTs = now - 10 * 86400_000;
+
+    const oldRow = db
+      .prepare(
+        `INSERT INTO segments (start_ts, end_ts, app, title, ocr_snippet)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(oldTs, oldTs + 5000, 'Code.exe', 'old.ts', 'secret old ocr');
+
+    const recentRow = db
+      .prepare(
+        `INSERT INTO segments (start_ts, end_ts, app, title, ocr_snippet)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(now - 2000, now, 'Code.exe', 'new.ts', 'fresh ocr text');
+
+    const cleaned = cleanOldSnippets(db, 7);
+    assert.ok(cleaned >= 1);
+
+    const oldAfter = db
+      .prepare<{ ocr_snippet: string }>(`SELECT ocr_snippet FROM segments WHERE id = ?`)
+      .get(oldRow.lastInsertRowid);
+    const recentAfter = db
+      .prepare<{ ocr_snippet: string }>(`SELECT ocr_snippet FROM segments WHERE id = ?`)
+      .get(recentRow.lastInsertRowid);
+
+    assert.equal(oldAfter?.ocr_snippet, '');
+    assert.equal(recentAfter?.ocr_snippet, 'fresh ocr text');
+  });
+
+  it('caches settings in memory and invalidates cleanly on saveSettings / wipeAllUserData', async () => {
+    clearSettingsCache();
+    const initial = getSettings();
+    assert.equal(typeof initial.driftThresholdMin, 'number');
+
+    const updated = saveSettings({ driftThresholdMin: 22 });
+    assert.equal(updated.driftThresholdMin, 22);
+    assert.equal(getSettings().driftThresholdMin, 22);
+
+    getDb().prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`).run('api_key_groq', 'gsk_dummy');
+    wipeAllUserData();
+    await getDb().flush();
+
+    const segmentsCount = getDb().prepare<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM segments`).get();
+    assert.equal(segmentsCount?.cnt, 0);
+
+    const keyRow = getDb().prepare<{ value: string }>(`SELECT value FROM settings WHERE key = ?`).get('api_key_groq');
+    assert.equal(keyRow, undefined);
+
+    const petRow = getDb().prepare<{ level: number; mood: number; xp: number }>(`SELECT level, mood, xp FROM pet WHERE id = ?`).get('pet_default');
+    assert.deepEqual(petRow, { level: 1, mood: 80, xp: 0 });
+  });
+});

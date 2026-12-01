@@ -2,6 +2,7 @@ import { LLMProvider, ChatOptions } from './provider';
 import { getApiKey, getSettings } from '../../db/settings';
 import { getDb } from '../../db/database';
 import { payloadTracker } from '../privacy/payloadTracker';
+import { logger } from '../logger';
 
 export interface GroqConfig {
   apiKey?: string;
@@ -106,8 +107,8 @@ export class GroqProvider implements LLMProvider {
           request_count = request_count + 1,
           token_count = token_count + excluded.token_count
       `).run(today, tokens);
-    } catch {
-      // Ignore if DB unavailable in unit tests
+    } catch (err) {
+      logger.debug('[Groq] trackUsage skipped:', err);
     }
   }
 

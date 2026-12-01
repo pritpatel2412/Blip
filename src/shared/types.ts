@@ -142,3 +142,42 @@ export interface DailyUsageStat {
   request_count: number;
   token_count: number;
 }
+
+export interface ActivitySummarySnapshot {
+  app: string;
+  category: ActivityCategory;
+  label: string;
+}
+
+export interface PetStatePayload {
+  state: PetState;
+  profile: PetProfile;
+  speechBubble?: {
+    text: string;
+    durationMs: number;
+  };
+  currentActivity?: ActivitySummarySnapshot;
+}
+
+export interface FocusSessionInfo {
+  isActive: boolean;
+  startTime: number;
+  durationMinutes: number;
+  goalText?: string;
+}
+
+export interface TimelineResponse {
+  date: string;
+  segments: ActivitySegment[];
+  focusScore: number;
+  activeMinutes: number;
+  switchCount: number;
+  hourlyFocus: HourlyFocusPoint[];
+  categoryBreakdown: CategoryBreakdownItem[];
+}
+
+export interface KeyTestResult {
+  success: boolean;
+  message: string;
+  models?: string[];
+}

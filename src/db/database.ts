@@ -1,22 +1,34 @@
 import fs from 'fs';
 import path from 'path';
 import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
+import { logger } from '../main/logger';
+
+export interface RunResult {
+  changes: number;
+  lastInsertRowid: number;
+}
 
 export interface IDatabase {
   exec(sql: string): void;
-  prepare(sql: string): {
-    run(...params: any[]): { changes: number; lastInsertRowid: number | bigint };
-    get(...params: any[]): any;
-    all(...params: any[]): any[];
+  prepare<T = Record<string, any>>(sql: string): {
+    run(...params: any[]): RunResult;
+    get(...params: any[]): T | undefined;
+    all(...params: any[]): T[];
   };
+  flush(): Promise<void>;
   close(): void;
 }
 
-class SqlJsAdapter implements IDatabase {
+const PERSIST_INTERVAL_MS = 45 * 1000; // Debounce full-DB exports to every 45s (45x less write amplification)
+
+class SqlJsDatabaseEngine implements IDatabase {
   private db: SqlJsDatabase;
   private filePath?: string;
   private dirty: boolean = false;
   private saveTimer?: NodeJS.Timeout;
+  private isWriting: boolean = false;
+  private inFlightWrite: Promise<void> | null = null;
+  private closed: boolean = false;
 
   constructor(db: SqlJsDatabase, filePath?: string) {
     this.db = db;
@@ -24,16 +36,60 @@ class SqlJsAdapter implements IDatabase {
   }
 
   private scheduleSave() {
+    if (this.closed) return;
     this.dirty = true;
     if (!this.filePath || this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
-      this.persist();
       this.saveTimer = undefined;
-    }, 1000);
+      void this.persistAsync();
+    }, PERSIST_INTERVAL_MS);
     if (this.saveTimer.unref) this.saveTimer.unref();
   }
 
-  public persist() {
+  public async persistAsync(): Promise<void> {
+    if (this.closed || !this.filePath || !this.dirty) return;
+    if (this.inFlightWrite) {
+      await this.inFlightWrite;
+      if (this.closed || !this.filePath || !this.dirty) return;
+    }
+
+    const runWrite = async () => {
+      this.isWriting = true;
+      try {
+        const data = this.db.export();
+        const buffer = Buffer.from(data);
+        this.dirty = false;
+
+        if (this.closed || !this.filePath) return;
+        const dir = path.dirname(this.filePath);
+        await fs.promises.mkdir(dir, { recursive: true });
+        if (this.closed) return;
+        const tmpPath = `${this.filePath}.tmp`;
+        await fs.promises.writeFile(tmpPath, buffer);
+        if (this.closed) {
+          await fs.promises.unlink(tmpPath).catch(() => {});
+          return;
+        }
+        await fs.promises.rename(tmpPath, this.filePath);
+      } catch (err) {
+        if (!this.closed) {
+          this.dirty = true;
+          logger.warn('[DB] Async database persistence failed:', err);
+        }
+      } finally {
+        this.isWriting = false;
+        this.inFlightWrite = null;
+        if (!this.closed && this.dirty && this.filePath && !this.saveTimer) {
+          this.scheduleSave();
+        }
+      }
+    };
+
+    this.inFlightWrite = runWrite();
+    await this.inFlightWrite;
+  }
+
+  private persistSync(): void {
     if (!this.filePath || !this.dirty) return;
     try {
       const data = this.db.export();
@@ -42,11 +98,22 @@ class SqlJsAdapter implements IDatabase {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
-      fs.writeFileSync(this.filePath, buffer);
+      const tmpPath = `${this.filePath}.tmp`;
+      fs.writeFileSync(tmpPath, buffer);
+      fs.renameSync(tmpPath, this.filePath);
       this.dirty = false;
     } catch (err) {
-      console.error('[DB] Failed to persist sql.js database:', err);
+      logger.error('[DB] Sync database persistence failed on close:', err);
     }
+  }
+
+  public async flush(): Promise<void> {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
+    }
+    this.dirty = true;
+    await this.persistAsync();
   }
 
   exec(sql: string): void {
@@ -54,41 +121,46 @@ class SqlJsAdapter implements IDatabase {
     this.scheduleSave();
   }
 
-  prepare(sql: string) {
+  prepare<T = Record<string, any>>(sql: string) {
     const self = this;
+    const isInsert = /^\s*INSERT\b/i.test(sql);
+
     return {
-      run(...params: any[]) {
+      run(...params: any[]): RunResult {
         try {
           self.db.run(sql, params);
           self.scheduleSave();
-          const res = self.db.exec('SELECT last_insert_rowid() AS id, changes() AS changes;');
-          const lastInsertRowid = (res[0]?.values[0]?.[0] as number) || 0;
-          const changes = (res[0]?.values[0]?.[1] as number) || 0;
+          const changes = self.db.getRowsModified();
+          let lastInsertRowid = 0;
+          if (isInsert) {
+            const res = self.db.exec('SELECT last_insert_rowid() AS id;');
+            lastInsertRowid = Number(res[0]?.values[0]?.[0] || 0);
+          }
           return { changes, lastInsertRowid };
-        } catch (e) {
-          console.error('[DB] Error in run:', sql, params, e);
-          throw e;
+        } catch (err) {
+          logger.error('[DB] SQL run error:', { sql: sql.slice(0, 120), error: String(err) });
+          throw err;
         }
       },
-      get(...params: any[]) {
+      get(...params: any[]): T | undefined {
         const stmt = self.db.prepare(sql);
         try {
           if (params.length > 0) stmt.bind(params);
           if (stmt.step()) {
-            return stmt.getAsObject();
+            return stmt.getAsObject() as T;
           }
           return undefined;
         } finally {
           stmt.free();
         }
       },
-      all(...params: any[]) {
+      all(...params: any[]): T[] {
         const stmt = self.db.prepare(sql);
-        const rows: any[] = [];
+        const rows: T[] = [];
         try {
           if (params.length > 0) stmt.bind(params);
           while (stmt.step()) {
-            rows.push(stmt.getAsObject());
+            rows.push(stmt.getAsObject() as T);
           }
           return rows;
         } finally {
@@ -99,48 +171,17 @@ class SqlJsAdapter implements IDatabase {
   }
 
   close(): void {
+    this.closed = true;
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
       this.saveTimer = undefined;
     }
-    this.persist();
-    this.db.close();
-  }
-}
-
-class BetterSqliteAdapter implements IDatabase {
-  private db: any;
-
-  constructor(db: any) {
-    this.db = db;
-  }
-
-  exec(sql: string): void {
-    this.db.exec(sql);
-  }
-
-  prepare(sql: string) {
-    const stmt = this.db.prepare(sql);
-    return {
-      run(...params: any[]) {
-        return stmt.run(...params);
-      },
-      get(...params: any[]) {
-        return stmt.get(...params);
-      },
-      all(...params: any[]) {
-        return stmt.all(...params);
-      }
-    };
-  }
-
-  close(): void {
+    this.persistSync();
     this.db.close();
   }
 }
 
 let activeDb: IDatabase | null = null;
-let currentDbPath: string | null = null;
 let cleanupTimer: NodeJS.Timeout | null = null;
 
 function resolveSqlJsWasm(file: string): string {
@@ -148,11 +189,11 @@ function resolveSqlJsWasm(file: string): string {
     const sqlJsDist = path.dirname(require.resolve('sql.js'));
     const candidate = path.join(sqlJsDist, file);
     if (fs.existsSync(candidate)) return candidate;
-    // Handle Electron ASAR unpacked path
     const unpacked = candidate.replace('app.asar', 'app.asar.unpacked');
     if (fs.existsSync(unpacked)) return unpacked;
     return candidate;
-  } catch {
+  } catch (err) {
+    logger.debug('[DB] Fallback sql.js wasm locateFile:', err);
     return file;
   }
 }
@@ -161,44 +202,26 @@ export async function initDatabase(dbPath?: string): Promise<IDatabase> {
   if (activeDb) return activeDb;
 
   const isMemory = dbPath === ':memory:';
-  currentDbPath = dbPath || path.join(process.cwd(), 'pet.db');
+  const targetPath = dbPath || path.join(process.cwd(), 'pet.db');
 
-  // Use better-sqlite3 only when a locally-built Release binary exists (avoids incompatible prebuilds crashing Electron)
-  let db: IDatabase | null = null;
-  try {
-    const pkgDir = path.dirname(require.resolve('better-sqlite3/package.json'));
-    const releaseBin = path.join(pkgDir, 'build', 'Release', 'better_sqlite3.node');
-    if (fs.existsSync(releaseBin)) {
-      const BetterSqlite3 = require('better-sqlite3');
-      const bDb = new BetterSqlite3(currentDbPath);
-      if (!isMemory) {
-        bDb.pragma('journal_mode = WAL');
-      }
-      db = new BetterSqliteAdapter(bDb);
-    }
-  } catch {
-    db = null;
+  const SQL = await initSqlJs({
+    locateFile: resolveSqlJsWasm
+  });
+
+  let dbInstance: SqlJsDatabase;
+  if (!isMemory && fs.existsSync(targetPath)) {
+    const fileBuffer = fs.readFileSync(targetPath);
+    dbInstance = new SQL.Database(fileBuffer);
+  } else {
+    dbInstance = new SQL.Database();
   }
 
-  if (!db) {
-    const SQL = await initSqlJs({
-      locateFile: resolveSqlJsWasm
-    });
-    let dbInstance: SqlJsDatabase;
-    if (!isMemory && fs.existsSync(currentDbPath)) {
-      const fileBuffer = fs.readFileSync(currentDbPath);
-      dbInstance = new SQL.Database(fileBuffer);
-    } else {
-      dbInstance = new SQL.Database();
-    }
-    db = new SqlJsAdapter(dbInstance, isMemory ? undefined : currentDbPath);
-  }
+  const engine = new SqlJsDatabaseEngine(dbInstance, isMemory ? undefined : targetPath);
+  activeDb = engine;
 
-  activeDb = db;
-  runMigrations(db);
-  cleanOldSnippets(db);
+  runMigrations(engine);
+  cleanOldSnippets(engine);
 
-  // Schedule daily OCR snippet retention cleanup (7 days)
   if (!isMemory && !cleanupTimer) {
     cleanupTimer = setInterval(() => {
       if (activeDb) cleanOldSnippets(activeDb, 7);
@@ -206,7 +229,7 @@ export async function initDatabase(dbPath?: string): Promise<IDatabase> {
     if (cleanupTimer.unref) cleanupTimer.unref();
   }
 
-  return db;
+  return engine;
 }
 
 export function getDb(): IDatabase {
@@ -277,20 +300,17 @@ function runMigrations(db: IDatabase) {
     );
   `);
 
-  // Safe migrations for pre-existing tables missing newer columns
-  try {
+  const petCols = db.prepare<{ name: string }>('PRAGMA table_info(pet)').all();
+  if (!petCols.some((c) => c.name === 'pet_id')) {
     db.exec("ALTER TABLE pet ADD COLUMN pet_id TEXT NOT NULL DEFAULT 'cat'");
-  } catch {
-    // Column already exists
-  }
-  try {
-    db.exec("ALTER TABLE goals ADD COLUMN apps_json TEXT DEFAULT '[]'");
-  } catch {
-    // Column already exists
   }
 
-  // Ensure default pet row exists
-  const pet = db.prepare('SELECT id FROM pet WHERE id = ?').get('pet_default');
+  const goalCols = db.prepare<{ name: string }>('PRAGMA table_info(goals)').all();
+  if (!goalCols.some((c) => c.name === 'apps_json')) {
+    db.exec("ALTER TABLE goals ADD COLUMN apps_json TEXT DEFAULT '[]'");
+  }
+
+  const pet = db.prepare<{ id: string }>('SELECT id FROM pet WHERE id = ?').get('pet_default');
   if (!pet) {
     db.prepare('INSERT INTO pet (id, pet_id, name, level, mood, xp) VALUES (?, ?, ?, ?, ?, ?)').run(
       'pet_default',
@@ -320,9 +340,7 @@ export function wipeAllUserData(): void {
     DELETE FROM settings WHERE key LIKE 'api_key_%';
     UPDATE pet SET level = 1, mood = 80, xp = 0;
   `);
-  if (activeDb instanceof SqlJsAdapter) {
-    activeDb.persist();
-  }
+  void db.flush();
 }
 
 export function closeDatabase(): void {

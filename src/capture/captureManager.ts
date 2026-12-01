@@ -5,6 +5,7 @@ import { getSettings } from '../db/settings';
 import { getDb } from '../db/database';
 import { classifier } from '../classify/classifier';
 import { petStateMachine } from '../pet/petStateMachine';
+import { logger } from '../main/logger';
 import { ActivitySegment } from '../shared/types';
 
 export interface CaptureContext {
@@ -22,12 +23,17 @@ export class CaptureManager {
   private isScreenLocked: boolean = false;
   private lastCapturedWindow: WindowInfo | null = null;
   private lastScreenshotTime: number = 0;
+  private ocrInFlight: boolean = false;
   private lastIdleSeconds: number = 0;
   private lastIsFullscreen: boolean = false;
   private currentSegment: ActivitySegment | null = null;
   private listeners: SegmentListener[] = [];
   private pauseListeners: PauseListener[] = [];
   private intervalMs: number = 5000;
+
+  // Precomputed lowercased blocklist cache
+  private blocklistSourceRef: string[] | null = null;
+  private normalizedBlocklist: string[] = [];
 
   constructor() {
     this.setupPowerMonitor();
@@ -52,8 +58,8 @@ export class CaptureManager {
       powerMonitor.on('resume', () => {
         this.isPaused = false;
       });
-    } catch {
-      // Headless/test environment
+    } catch (err) {
+      logger.debug('[Capture] powerMonitor unavailable (headless/test):', err);
     }
   }
 
@@ -73,8 +79,8 @@ export class CaptureManager {
     for (const listener of this.pauseListeners) {
       try {
         listener(paused);
-      } catch {
-        // Ignore
+      } catch (err) {
+        logger.debug('[Capture] Pause listener error:', err);
       }
     }
   }
@@ -97,11 +103,11 @@ export class CaptureManager {
     if (this.timer && this.intervalMs === targetMs) return;
     if (this.timer) clearInterval(this.timer);
     this.intervalMs = targetMs;
-    // Run an immediate first tick so the pet knows what you're doing right away
-    setTimeout(() => this.tick(), 800);
-    this.timer = setInterval(() => this.tick(), targetMs);
+    const initTimeout = setTimeout(() => void this.tick(), 800);
+    if (initTimeout.unref) initTimeout.unref();
+    this.timer = setInterval(() => void this.tick(), targetMs);
     if (this.timer.unref) this.timer.unref();
-    console.log(`[Capture] Started capture loop every ${targetMs}ms`);
+    logger.info(`[Capture] Started capture loop every ${targetMs}ms`);
   }
 
   public restart() {
@@ -119,14 +125,22 @@ export class CaptureManager {
     }
     this.finalizeCurrentSegment();
     disposeActiveWin();
-    console.log('[Capture] Stopped capture loop');
+    logger.info('[Capture] Stopped capture loop');
+  }
+
+  private getNormalizedBlocklist(blocklist: string[]): string[] {
+    if (this.blocklistSourceRef !== blocklist) {
+      this.blocklistSourceRef = blocklist;
+      this.normalizedBlocklist = blocklist.map((p) => p.toLowerCase().trim()).filter(Boolean);
+    }
+    return this.normalizedBlocklist;
   }
 
   public isBlocklisted(app: string, title: string, url: string | undefined, blocklist: string[]): boolean {
-    const combined = `${app.toLowerCase()} ${title.toLowerCase()} ${(url || '').toLowerCase()}`;
-    for (const pattern of blocklist) {
-      const lower = pattern.toLowerCase().trim();
-      if (lower && combined.includes(lower)) {
+    const combined = `${app} ${title} ${url || ''}`.toLowerCase();
+    const patterns = this.getNormalizedBlocklist(blocklist);
+    for (let i = 0; i < patterns.length; i++) {
+      if (combined.includes(patterns[i])) {
         return true;
       }
     }
@@ -137,19 +151,18 @@ export class CaptureManager {
     try {
       const sources = await desktopCapturer.getSources({
         types: ['screen'],
-        thumbnailSize: { width: 1280, height: 1280 },
+        thumbnailSize: { width: 900, height: 900 },
         fetchWindowIcons: false
       });
 
       if (!sources || sources.length === 0) return null;
-      const primary = sources[0];
-      const nativeImg = primary.thumbnail;
+      const nativeImg = sources[0].thumbnail;
       if (nativeImg.isEmpty()) return null;
 
-      // In-memory JPEG buffer only, downscaled to <=1280px width; never written to disk
+      // In-memory JPEG buffer only, downscaled to <=900px width; never written to disk
       return nativeImg.toJPEG(75);
     } catch (err) {
-      console.warn('[Capture] Screenshot capture failed:', err);
+      logger.debug('[Capture] Screenshot capture failed:', err);
       return null;
     }
   }
@@ -162,12 +175,11 @@ export class CaptureManager {
     const settings = getSettings();
     const now = Date.now();
 
-    // 1. Check system idle time
     let idleSeconds = 0;
     try {
       idleSeconds = powerMonitor.getSystemIdleTime();
-    } catch {
-      idleSeconds = 0;
+    } catch (err) {
+      logger.debug('[Capture] powerMonitor.getSystemIdleTime error:', err);
     }
     this.lastIdleSeconds = idleSeconds;
 
@@ -177,7 +189,6 @@ export class CaptureManager {
       return;
     }
 
-    // 2. Fetch active window
     const windowInfo = await getActiveWindow();
     if (!windowInfo || (!windowInfo.app && !windowInfo.title)) {
       return;
@@ -188,7 +199,7 @@ export class CaptureManager {
     const windowUrl = windowInfo.url;
     this.lastIsFullscreen = Boolean(windowInfo.isFullscreen);
 
-    // 3. Skip PET's own windows and blocklist check: log nothing
+    // Skip PET's own window & blocklisted windows completely
     if (
       windowTitle.toLowerCase().includes('pet - privacy companion') ||
       this.isBlocklisted(appName, windowTitle, windowUrl, settings.blocklist)
@@ -197,41 +208,46 @@ export class CaptureManager {
       return;
     }
 
-    // 4. Determine if screenshot is needed:
-    // (a) app or title changed since last tick, OR (b) 60s passed since last capture
     const windowChanged =
       !this.lastCapturedWindow ||
       this.lastCapturedWindow.app !== appName ||
       this.lastCapturedWindow.title !== windowTitle;
 
+    this.lastCapturedWindow = { app: appName, title: windowTitle, url: windowUrl };
+
+    // 1. Record / classify segment immediately without blocking on OCR
+    this.recordActiveSegment(appName, windowTitle, windowUrl, '', now, idleSeconds, this.lastIsFullscreen);
+    const targetSegment = this.currentSegment;
+
     const timeSinceLastScreenshot = now - this.lastScreenshotTime;
     const shouldScreenshot = windowChanged || timeSinceLastScreenshot >= 60000;
 
-    let ocrSnippet = '';
-    if (shouldScreenshot && !settings.titlesOnlyMode) {
-      let imageBuffer: Buffer | null = null;
-      try {
-        imageBuffer = await this.takeScreenshotThumbnail();
-        if (imageBuffer) {
-          this.lastScreenshotTime = now;
-          if (windowChanged) {
-            petStateMachine.pulseThinking(1400);
-          }
-          // Run OCR in worker, at most once per 30s
-          ocrSnippet = await runOcr(imageBuffer, settings.ocrMinIntervalSec || 30);
-        }
-      } finally {
-        // Dereference immediately so buffer is GC'd; never written to disk
-        imageBuffer = null;
-      }
-    } else if (windowChanged) {
-      petStateMachine.pulseThinking(900);
+    if (windowChanged) {
+      petStateMachine.pulseThinking(1000);
     }
 
-    this.lastCapturedWindow = { app: appName, title: windowTitle, url: windowUrl };
-
-    // 5. Merge consecutive identical ticks or start new segment
-    this.recordActiveSegment(appName, windowTitle, windowUrl, ocrSnippet, now, idleSeconds, this.lastIsFullscreen);
+    // 2. Run screenshot + OCR asynchronously in background and patch segment when finished
+    if (shouldScreenshot && !settings.titlesOnlyMode && !this.ocrInFlight && targetSegment) {
+      this.ocrInFlight = true;
+      this.lastScreenshotTime = now;
+      void (async () => {
+        let imageBuffer: Buffer | null = null;
+        try {
+          imageBuffer = await this.takeScreenshotThumbnail();
+          if (!imageBuffer) return;
+          const snippet = await runOcr(imageBuffer, settings.ocrMinIntervalSec || 30);
+          if (snippet && !targetSegment.ocr_snippet) {
+            targetSegment.ocr_snippet = snippet;
+            this.updateDbSegment(targetSegment);
+          }
+        } catch (err) {
+          logger.debug('[Capture] Async OCR failed:', err);
+        } finally {
+          imageBuffer = null;
+          this.ocrInFlight = false;
+        }
+      })();
+    }
   }
 
   private handleIdleTick(now: number, idleSeconds: number) {
@@ -264,7 +280,6 @@ export class CaptureManager {
     idleSeconds: number,
     isFullscreen: boolean
   ) {
-    // Merge consecutive identical ticks (within 15s)
     if (
       this.currentSegment &&
       this.currentSegment.app === app &&
@@ -280,7 +295,6 @@ export class CaptureManager {
       this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen);
     } else {
       this.finalizeCurrentSegment();
-      // Immediately classify via rule table or cache before falling back to 'browsing-unknown'
       const quick = classifier.quickClassify(app, title, url);
       this.currentSegment = {
         start_ts: now,
@@ -299,21 +313,23 @@ export class CaptureManager {
   private insertDbSegment(segment: ActivitySegment) {
     try {
       const db = getDb();
-      const res = db.prepare(`
-        INSERT INTO segments (start_ts, end_ts, app, title, category, label, ocr_snippet)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        segment.start_ts,
-        segment.end_ts,
-        segment.app,
-        segment.title,
-        segment.category,
-        segment.label,
-        segment.ocr_snippet
-      );
-      segment.id = Number(res.lastInsertRowid);
+      const res = db
+        .prepare(`
+          INSERT INTO segments (start_ts, end_ts, app, title, category, label, ocr_snippet)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `)
+        .run(
+          segment.start_ts,
+          segment.end_ts,
+          segment.app,
+          segment.title,
+          segment.category,
+          segment.label,
+          segment.ocr_snippet
+        );
+      segment.id = res.lastInsertRowid;
     } catch (err) {
-      console.error('[Capture] Failed to insert segment:', err);
+      logger.error('[Capture] Failed to insert segment:', err);
     }
   }
 
@@ -327,7 +343,7 @@ export class CaptureManager {
         WHERE id = ?
       `).run(segment.end_ts, segment.category, segment.label, segment.ocr_snippet, segment.id);
     } catch (err) {
-      console.error('[Capture] Failed to update segment:', err);
+      logger.error('[Capture] Failed to update segment:', err);
     }
   }
 
@@ -348,7 +364,7 @@ export class CaptureManager {
       try {
         listener(ctx);
       } catch (err) {
-        console.error('[Capture] Listener error:', err);
+        logger.error('[Capture] Listener error:', err);
       }
     }
   }

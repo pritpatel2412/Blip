@@ -2,6 +2,7 @@ import { LLMProvider, ChatOptions } from './provider';
 import { getApiKey } from '../../db/settings';
 import { getDb } from '../../db/database';
 import { payloadTracker } from '../privacy/payloadTracker';
+import { logger } from '../logger';
 
 export interface GeminiConfig {
   apiKey?: string;
@@ -36,8 +37,8 @@ export class GeminiProvider implements LLMProvider {
           request_count = request_count + 1,
           token_count = token_count + excluded.token_count
       `).run(today, tokens);
-    } catch {
-      // Ignore in isolated tests
+    } catch (err) {
+      logger.debug('[Gemini] trackUsage skipped:', err);
     }
   }
 

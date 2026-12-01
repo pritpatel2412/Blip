@@ -14,7 +14,7 @@ import { initOcr, terminateOcr } from '../capture/ocrWorker';
 import { AppSettings } from '../shared/types';
 
 // Keep V8 heap bounded so total app RAM stays well below 400 MB
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=192');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
 
 let overlayWindow: BrowserWindow | null = null;
 let dashboardWindow: BrowserWindow | null = null;
@@ -186,7 +186,8 @@ function createOverlayWindow() {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false
+      sandbox: true,
+      backgroundThrottling: false
     }
   });
 
@@ -224,7 +225,7 @@ function createDashboardWindow(targetRoute: string = 'dashboard') {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false
+      sandbox: true
     }
   });
 
@@ -243,11 +244,16 @@ function createDashboardWindow(targetRoute: string = 'dashboard') {
   });
 }
 
+let lastTrayKey = '';
+
 function updateTrayMenu() {
   if (!tray) return;
   const isPaused = captureManager.getIsPaused();
   const profile = petStateMachine.getProfile();
   const state = petStateMachine.getState();
+  const key = `${isPaused}|${profile.name}|${profile.mood}|${profile.level}|${state}`;
+  if (key === lastTrayKey) return;
+  lastTrayKey = key;
 
   const contextMenu = Menu.buildFromTemplate([
     { label: `PET: ${profile.name} (${state}${isPaused ? ' • paused' : ''})`, enabled: false },

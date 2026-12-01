@@ -5,11 +5,11 @@ import { captureManager } from '../capture/captureManager';
 import { goalManager } from '../goals/goalManager';
 import { summaryManager } from '../summary/summaryManager';
 import { classifier } from '../classify/classifier';
-import { getSettings, saveSettings, setApiKey, hasApiKey } from '../db/settings';
+import { clearSettingsCache, getSettings, saveSettings, setApiKey, hasApiKey } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { payloadTracker } from '../main/privacy/payloadTracker';
 import { wipeAllUserData, getDb } from '../db/database';
-import { AppSettings } from '../shared/types';
+import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
 export interface HandlerCallbacks {
   getOverlayWindow: () => BrowserWindow | null;
@@ -26,6 +26,7 @@ export interface HandlerCallbacks {
 export function registerIpcHandlers(callbacks: HandlerCallbacks) {
   const {
     getOverlayWindow,
+    getDashboardWindow,
     openDashboard,
     openSettings,
     moveOverlayBy,
@@ -35,22 +36,34 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     onSettingsUpdated
   } = callbacks;
 
-  const broadcast = (channel: string, data: any) => {
-    const wins = BrowserWindow.getAllWindows();
-    for (const win of wins) {
-      if (!win.isDestroyed()) {
-        win.webContents.send(channel, data);
-      }
+  const sendToWindow = (win: BrowserWindow | null, channel: string, data: unknown) => {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send(channel, data);
     }
   };
 
-  // Wire domain events to IPC broadcasts
+  let lastDashboardStateKey = '';
+  let lastDashboardPushTime = 0;
+
+  // Send pet updates directly to overlay; throttle dashboard updates (dashboard already polls 5s)
   petStateMachine.subscribe((payload) => {
-    broadcast(IPC_CHANNELS.PET_STATE_CHANGED, payload);
+    sendToWindow(getOverlayWindow(), IPC_CHANNELS.PET_STATE_CHANGED, payload);
+
+    const dash = getDashboardWindow();
+    if (dash && !dash.isDestroyed()) {
+      const now = Date.now();
+      const key = `${payload.state}|${payload.profile.mood}|${payload.profile.level}|${payload.profile.xp}`;
+      if (key !== lastDashboardStateKey || now - lastDashboardPushTime >= 30000) {
+        lastDashboardStateKey = key;
+        lastDashboardPushTime = now;
+        sendToWindow(dash, IPC_CHANNELS.PET_STATE_CHANGED, payload);
+      }
+    }
   });
 
+  // Send live segment updates solely to the overlay; dashboard polls getTodayTimeline()
   captureManager.subscribe((ctx) => {
-    broadcast(IPC_CHANNELS.CAPTURE_SEGMENT_UPDATED, ctx.segment);
+    sendToWindow(getOverlayWindow(), IPC_CHANNELS.CAPTURE_SEGMENT_UPDATED, ctx.segment);
 
     const targets = goalManager.getActiveOnGoalTargets();
     goalManager.checkSegmentDrift(ctx.segment);
@@ -66,7 +79,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   goalManager.onDrift((reason) => {
     const cur = captureManager.getCurrentSegment();
-    petStateMachine.triggerNudge(
+    void petStateMachine.triggerNudge(
       cur?.app || '',
       cur?.title || '',
       reason,
@@ -88,7 +101,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     };
   });
 
-  ipcMain.handle(IPC_CHANNELS.PET_UPDATE_PROFILE, (_event, partial) => {
+  ipcMain.handle(IPC_CHANNELS.PET_UPDATE_PROFILE, (_event, partial: Partial<PetProfile>) => {
     petStateMachine.updateProfile(partial);
     return petStateMachine.getProfile();
   });
@@ -173,9 +186,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return goalManager.getTodayGoals();
   });
 
-  ipcMain.handle(IPC_CHANNELS.GOALS_ADD, (_event, text: string, categories: any[], apps: string[] = []) => {
-    return goalManager.addGoal(text, categories, apps);
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.GOALS_ADD,
+    (_event, text: string, categories: ActivityCategory[], apps: string[] = []) => {
+      return goalManager.addGoal(text, categories, apps);
+    }
+  );
 
   ipcMain.handle(IPC_CHANNELS.GOALS_TOGGLE_DONE, (_event, id: number) => {
     return goalManager.toggleGoalDone(id);
@@ -214,7 +230,6 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return summaryManager.getWeeklyReview();
   });
 
-  // Timeline handler for today
   ipcMain.handle(IPC_CHANNELS.TIMELINE_GET_TODAY, () => {
     const db = getDb();
     const today = new Date().toISOString().slice(0, 10);
@@ -222,7 +237,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     const endOfDay = new Date(`${today}T23:59:59.999`).getTime();
 
     const segments = db
-      .prepare(`
+      .prepare<ActivitySegment>(`
         SELECT id, start_ts, end_ts, app, title, category, label
         FROM segments
         WHERE end_ts >= ? AND start_ts <= ?
@@ -251,7 +266,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return getSettings();
   });
 
-  ipcMain.handle(IPC_CHANNELS.SETTINGS_SAVE, (_event, partial) => {
+  ipcMain.handle(IPC_CHANNELS.SETTINGS_SAVE, (_event, partial: Partial<AppSettings>) => {
     const prev = getSettings();
     const updated = saveSettings(partial);
     if (onSettingsUpdated) {
@@ -297,6 +312,9 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   ipcMain.handle(IPC_CHANNELS.DB_WIPE_ALL_DATA, () => {
     wipeAllUserData();
+    clearSettingsCache();
+    goalManager.clearCache();
+    petStateMachine.clearCache();
     payloadTracker.clear();
     petStateMachine.updateProfile({ level: 1, mood: 80, xp: 0 });
     return true;
@@ -304,7 +322,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   ipcMain.on(IPC_CHANNELS.SHELL_OPEN_EXTERNAL, (_event, url: string) => {
     if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
-      shell.openExternal(url);
+      void shell.openExternal(url);
     }
   });
 

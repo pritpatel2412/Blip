@@ -5,6 +5,7 @@ import { NullProvider } from './null';
 import { getSettings, saveSettings, hasApiKey } from '../../db/settings';
 import { getDb } from '../../db/database';
 import { redactText } from '../privacy/redactor';
+import { logger } from '../logger';
 import { DailyUsageStat, LLMProviderName } from '../../shared/types';
 
 export interface LLMManagerConfig {
@@ -35,13 +36,13 @@ export class LLMManager {
     const hasKey = this.hasKeyFn ? this.hasKeyFn('groq') : hasApiKey('groq');
     if (settings.providerOrder.includes('groq') && hasKey && this.groq.listModels) {
       try {
-        console.log('[LLM] Verifying Groq models at startup...');
+        logger.info('[LLM] Verifying Groq models at startup...');
         const models = await this.groq.listModels();
         if (models.length > 0) {
           const verifiedClassify = GroqProvider.pickFallbackLlamaModel(settings.classifyModel, models, false);
           const verifiedSummary = GroqProvider.pickFallbackLlamaModel(settings.summaryModel, models, true);
           if (verifiedClassify !== settings.classifyModel || verifiedSummary !== settings.summaryModel) {
-            console.log(`[LLM] Updated models: classify=${verifiedClassify}, summary=${verifiedSummary}`);
+            logger.info(`[LLM] Updated models: classify=${verifiedClassify}, summary=${verifiedSummary}`);
             saveSettings({
               classifyModel: verifiedClassify,
               summaryModel: verifiedSummary
@@ -49,7 +50,7 @@ export class LLMManager {
           }
         }
       } catch (err) {
-        console.warn('[LLM] Startup model verification failed (offline or invalid key):', err);
+        logger.warn('[LLM] Startup model verification failed (offline or invalid key):', err);
       }
     }
   }
@@ -102,7 +103,8 @@ export class LLMManager {
       return db
         .prepare('SELECT date, provider, request_count, token_count FROM daily_usage WHERE date = ?')
         .all(targetDate) as DailyUsageStat[];
-    } catch {
+    } catch (err) {
+      logger.debug('[LLM] getDailyUsage unavailable:', err);
       return [];
     }
   }
@@ -140,7 +142,7 @@ export class LLMManager {
           return result;
         }
       } catch (err: any) {
-        console.warn(`[LLM] Provider ${name} failed, trying next provider:`, err.message);
+        logger.warn(`[LLM] Provider ${name} failed, trying next provider:`, err.message);
       }
     }
 

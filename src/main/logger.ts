@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 
+export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
+
 class SafeLogger {
   private logPath: string = '';
   private maxBytes = 2 * 1024 * 1024; // 2MB rotation
@@ -12,14 +14,13 @@ class SafeLogger {
     this.logPath = path.join(logDir, 'pet-app.log');
   }
 
-  log(level: 'INFO' | 'WARN' | 'ERROR', message: string, meta?: any) {
+  log(level: LogLevel, message: string, meta?: any) {
     const timestamp = new Date().toISOString();
-    // Strictly strip any long text or OCR snippets from logs
     let safeMeta = '';
-    if (meta) {
+    if (meta !== undefined) {
       if (meta instanceof Error) {
-        safeMeta = ` | ${meta.message}\n${meta.stack || ''}`;
-      } else if (typeof meta === 'object') {
+        safeMeta = ` | ${meta.message}`;
+      } else if (typeof meta === 'object' && meta !== null) {
         const copy = { ...meta };
         delete copy.ocr_snippet;
         delete copy.thumbnail;
@@ -31,17 +32,20 @@ class SafeLogger {
     }
 
     const line = `[${timestamp}] [${level}] ${message}${safeMeta}\n`;
-    try {
-      if (this.logPath) {
+    if (this.logPath) {
+      try {
         this.rotateIfNeeded();
         fs.appendFileSync(this.logPath, line);
+      } catch {
+        // Ignore file write error if disk is temporarily busy
       }
-    } catch {
-      // Ignore disk log failure
     }
+
     if (level === 'ERROR') {
       console.error(line.trim());
-    } else {
+    } else if (level === 'WARN') {
+      console.warn(line.trim());
+    } else if (level !== 'DEBUG' || process.env.PET_DEBUG === '1') {
       console.log(line.trim());
     }
   }
@@ -57,8 +61,12 @@ class SafeLogger {
         }
       }
     } catch {
-      // Ignore
+      // Best-effort rotation
     }
+  }
+
+  debug(msg: string, meta?: any) {
+    this.log('DEBUG', msg, meta);
   }
 
   info(msg: string, meta?: any) {

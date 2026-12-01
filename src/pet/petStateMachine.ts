@@ -3,6 +3,7 @@ import { getDb } from '../db/database';
 import { getSettings } from '../db/settings';
 import { getRandomNudgeTemplate } from './nudgeTemplates';
 import { llmManager } from '../main/llm';
+import { logger } from '../main/logger';
 
 export interface ActivitySummarySnapshot {
   app: string;
@@ -24,11 +25,13 @@ export type PetChangeListener = (payload: PetChangePayload) => void;
 
 export class PetStateMachine {
   private currentState: PetState = 'idle';
+  private prePulseState: PetState = 'idle';
   private speechBubble?: { text: string; durationMs: number };
   private bubbleTimeout?: NodeJS.Timeout;
   private thinkingPulseTimeout?: NodeJS.Timeout;
   private listeners: PetChangeListener[] = [];
 
+  private cachedProfile: PetProfile | null = null;
   private focusedSince: number | null = null;
   private offGoalSince: number | null = null;
   private lastMoodUpdateTime: number = 0;
@@ -40,6 +43,10 @@ export class PetStateMachine {
 
   constructor() {
     this.refreshProfile();
+  }
+
+  public clearCache() {
+    this.cachedProfile = null;
   }
 
   public subscribe(listener: PetChangeListener) {
@@ -60,31 +67,47 @@ export class PetStateMachine {
   }
 
   public getProfile(): PetProfile {
-    const db = getDb();
+    if (this.cachedProfile) return this.cachedProfile;
+
     let settingsPetId = 'cat';
     try {
       settingsPetId = getSettings().petId || 'cat';
-    } catch {
-      settingsPetId = 'cat';
+    } catch (err) {
+      logger.debug('[Pet] getSettings unavailable during getProfile:', err);
     }
-    const row = db.prepare('SELECT id, pet_id, name, level, mood, xp FROM pet WHERE id = ?').get('pet_default');
-    if (!row) {
+
+    try {
+      const db = getDb();
+      const row = db
+        .prepare<{ id: string; pet_id: string; name: string; level: number; mood: number; xp: number }>(
+          'SELECT id, pet_id, name, level, mood, xp FROM pet WHERE id = ?'
+        )
+        .get('pet_default');
+
+      if (!row) {
+        this.cachedProfile = { id: 'pet_default', petId: settingsPetId, name: 'Mochi', level: 1, mood: 80, xp: 0 };
+        return this.cachedProfile;
+      }
+
+      this.cachedProfile = {
+        id: row.id,
+        petId: row.pet_id || settingsPetId,
+        name: row.name,
+        level: row.level,
+        mood: row.mood,
+        xp: row.xp
+      };
+      return this.cachedProfile;
+    } catch (err) {
+      logger.debug('[Pet] DB unavailable during getProfile:', err);
       return { id: 'pet_default', petId: settingsPetId, name: 'Mochi', level: 1, mood: 80, xp: 0 };
     }
-    return {
-      id: row.id,
-      petId: row.pet_id || settingsPetId,
-      name: row.name,
-      level: row.level,
-      mood: row.mood,
-      xp: row.xp
-    };
   }
 
   public updateProfile(partial: Partial<PetProfile>) {
     const db = getDb();
     const current = this.getProfile();
-    const updated = { ...current, ...partial };
+    const updated: PetProfile = { ...current, ...partial };
     db.prepare('UPDATE pet SET pet_id = ?, name = ?, level = ?, mood = ?, xp = ? WHERE id = ?').run(
       updated.petId || current.petId || 'cat',
       updated.name,
@@ -93,6 +116,7 @@ export class PetStateMachine {
       updated.xp,
       'pet_default'
     );
+    this.cachedProfile = updated;
     this.emitChange();
   }
 
@@ -101,7 +125,7 @@ export class PetStateMachine {
       const db = getDb();
       const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
       const rows = db
-        .prepare(`
+        .prepare<{ category: string; duration: number }>(`
           SELECT category, (end_ts - start_ts) as duration
           FROM segments
           WHERE start_ts >= ? AND category != 'idle'
@@ -129,8 +153,8 @@ export class PetStateMachine {
       if (profile.level !== newLevel) {
         this.updateProfile({ level: newLevel });
       }
-    } catch {
-      // Ignore
+    } catch (err) {
+      logger.debug('[Pet] refreshProfile skipped (DB not initialized yet):', err);
     }
   }
 
@@ -143,13 +167,15 @@ export class PetStateMachine {
     }
   }
 
-  // Brief thinking glance when analyzing a newly switched window or running OCR
-  public pulseThinking(durationMs: number = 1400) {
+  public pulseThinking(durationMs: number = 1100) {
     if (this.currentState === 'sleeping' || this.currentState === 'alert' || this.currentState === 'celebrate') {
       return;
     }
     if (this.thinkingPulseTimeout) {
       clearTimeout(this.thinkingPulseTimeout);
+    }
+    if (this.currentState !== 'thinking') {
+      this.prePulseState = this.currentState;
     }
     this.isThinking = true;
     this.transitionTo('thinking');
@@ -157,7 +183,7 @@ export class PetStateMachine {
       this.isThinking = false;
       this.thinkingPulseTimeout = undefined;
       if (this.currentState === 'thinking') {
-        this.transitionTo('idle');
+        this.transitionTo(this.prePulseState === 'thinking' ? 'idle' : this.prePulseState);
       }
     }, durationMs);
     if (this.thinkingPulseTimeout.unref) this.thinkingPulseTimeout.unref();
@@ -224,8 +250,6 @@ export class PetStateMachine {
       }
       const focusedSeconds = (now - this.focusedSince) / 1000;
 
-      // Visually switch into 'focused' quickly (10s) so pose visibly reacts to real work;
-      // award mood/XP milestones once 5+ min deep focus is sustained.
       if (focusedSeconds >= 10) {
         if (this.currentState !== 'focused' && this.currentState !== 'celebrate' && this.currentState !== 'alert') {
           this.transitionTo('focused');
@@ -246,7 +270,6 @@ export class PetStateMachine {
       this.focusedSince = null;
     }
 
-    // 4. Distracted: entertainment/social or sustained off-goal activity
     const isMediaOrSocial = segment.category === 'entertainment' || segment.category === 'social';
     if (segment.category !== 'idle' && !isOnGoal) {
       if (!this.offGoalSince) {
@@ -272,7 +295,6 @@ export class PetStateMachine {
       this.offGoalSince = null;
     }
 
-    // Default: idle (unless temporarily celebrating or alerting)
     if (this.currentState !== 'celebrate' && this.currentState !== 'alert') {
       if (this.currentState !== 'idle') {
         this.transitionTo('idle');
@@ -298,7 +320,6 @@ export class PetStateMachine {
       });
       this.showSpeechBubble(`Headpat combo! +5 XP 💖 Watching ${actNote}!`, 5000);
     } else {
-      // Single tap: friendly alive response showing what PET sees
       const lines = [
         `Watching you on ${actNote} 👀`,
         `Purr~ Mood is ${prof.mood}%! Keep going ✨`,
@@ -355,8 +376,9 @@ export class PetStateMachine {
     const template = getRandomNudgeTemplate();
     let nudgeMessage = template;
 
+    // Rely directly on GroqProvider's AbortController timeoutMs (3s) so aborted requests never leak
     try {
-      const rephrasePromise = llmManager.chatJSON(
+      const res: any = await llmManager.chatJSON(
         [
           {
             role: 'system',
@@ -371,19 +393,11 @@ export class PetStateMachine {
         null,
         { timeoutMs: 3000, payloadType: 'nudge' }
       );
-
-      let raceTimer: NodeJS.Timeout;
-      const timeoutPromise = new Promise((_, reject) => {
-        raceTimer = setTimeout(() => reject(new Error('Rephrase timeout')), 3000);
-        if (raceTimer.unref) raceTimer.unref();
-      });
-
-      const res: any = await Promise.race([rephrasePromise, timeoutPromise]);
-      clearTimeout(raceTimer!);
       if (res && typeof res.nudge === 'string' && res.nudge.trim()) {
         nudgeMessage = res.nudge.trim();
       }
-    } catch {
+    } catch (err) {
+      logger.debug('[Pet] Nudge LLM rephrase timed out or skipped; using template:', err);
       nudgeMessage = template;
     }
 
@@ -448,7 +462,7 @@ export class PetStateMachine {
       try {
         listener(payload);
       } catch (err) {
-        console.error('[Pet] Change listener error:', err);
+        logger.error('[Pet] Change listener error:', err);
       }
     }
   }
