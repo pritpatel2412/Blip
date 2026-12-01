@@ -17,8 +17,8 @@ describe('database engine (sql.js unified adapter)', () => {
   let dbPath: string;
 
   before(async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pet-db-test-'));
-    dbPath = path.join(tmpDir, 'pet-test.db');
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-db-test-'));
+    dbPath = path.join(tmpDir, 'blip-test.db');
     await initDatabase(dbPath);
   });
 
@@ -50,7 +50,7 @@ describe('database engine (sql.js unified adapter)', () => {
         `INSERT INTO segments (start_ts, end_ts, app, title, category, ocr_snippet)
          VALUES (?, ?, ?, ?, ?, ?)`
       )
-      .run(now - 5000, now, 'Code.exe', 'index.ts - Pet', 'coding', '');
+      .run(now - 5000, now, 'Code.exe', 'index.ts - Blip', 'coding', '');
 
     assert.ok(Number(insertRes.lastInsertRowid) > 0);
     assert.equal(insertRes.changes, 1);
@@ -70,7 +70,7 @@ describe('database engine (sql.js unified adapter)', () => {
     const db = getDb();
     const res = db
       .prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`)
-      .run('2026-12-01', 'Ship PET performance patch', '["coding"]', '["Code.exe"]');
+      .run('2026-12-01', 'Ship Blip performance patch', '["coding"]', '["Code.exe"]');
     assert.ok(Number(res.lastInsertRowid) > 0);
 
     await db.flush();
@@ -82,7 +82,7 @@ describe('database engine (sql.js unified adapter)', () => {
     const reloaded = getDb()
       .prepare<{ text: string }>(`SELECT text FROM goals WHERE id = ?`)
       .get(res.lastInsertRowid);
-    assert.equal(reloaded?.text, 'Ship PET performance patch');
+    assert.equal(reloaded?.text, 'Ship Blip performance patch');
   });
 
   it('cleanOldSnippets clears OCR snippets older than N days while preserving recent ones', () => {

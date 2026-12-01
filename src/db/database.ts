@@ -202,7 +202,7 @@ export async function initDatabase(dbPath?: string): Promise<IDatabase> {
   if (activeDb) return activeDb;
 
   const isMemory = dbPath === ':memory:';
-  const targetPath = dbPath || path.join(process.cwd(), 'pet.db');
+  const targetPath = dbPath || path.join(process.cwd(), 'blip.db');
 
   const SQL = await initSqlJs({
     locateFile: resolveSqlJsWasm

@@ -17,14 +17,14 @@ describe('Goals & Drift Detection', () => {
   });
 
   test('adds and retrieves today goals with categories and apps', () => {
-    const goal = goalManager.addGoal('Build PET app', ['coding', 'writing'], ['code']);
-    assert.strictEqual(goal.text, 'Build PET app');
+    const goal = goalManager.addGoal('Build Blip app', ['coding', 'writing'], ['code']);
+    assert.strictEqual(goal.text, 'Build Blip app');
     assert.deepStrictEqual(goal.categories, ['coding', 'writing']);
     assert.deepStrictEqual(goal.apps, ['code']);
 
     const todayGoals = goalManager.getTodayGoals();
     assert.ok(todayGoals.length >= 1);
-    assert.strictEqual(todayGoals[todayGoals.length - 1].text, 'Build PET app');
+    assert.strictEqual(todayGoals[todayGoals.length - 1].text, 'Build Blip app');
   });
 
   test('toggles goal completion', () => {

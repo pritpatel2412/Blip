@@ -28,7 +28,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
       setTestStatus({
         loading: false,
         success: false,
-        message: 'Desktop bridge unavailable. Please run PET via npm start (Electron).'
+        message: 'Desktop bridge unavailable. Please run Blip via npm start (Electron).'
       });
       return;
     }
@@ -55,7 +55,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const handleFinish = async () => {
     setLaunchError('');
     if (!window.electronAPI) {
-      setLaunchError('Desktop bridge unavailable. Please launch PET via Electron (npm start).');
+      setLaunchError('Desktop bridge unavailable. Please launch Blip via Electron (npm start).');
       return;
     }
     setLaunching(true);
@@ -197,7 +197,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                 style={{ width: 17, height: 17, accentColor: 'var(--accent-blue)' }}
               />
               <span style={{ fontSize: 13, fontWeight: 500 }}>
-                I understand what is processed locally and consent to run PET.
+                I understand what is processed locally and consent to run Blip.
               </span>
             </label>
 
@@ -405,7 +405,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                 <ArrowLeft size={14} /> Back
               </button>
               <button onClick={handleFinish} disabled={launching} className="btn-primary">
-                <Sparkles size={14} /> {launching ? 'Launching...' : 'Launch PET Companion'}
+                <Sparkles size={14} /> {launching ? 'Launching...' : 'Launch Blip'}
               </button>
             </div>
           </div>

@@ -383,7 +383,7 @@ export class PetStateMachine {
           {
             role: 'system',
             content:
-              'You are a warm, gentle pixel pet companion. Rephrase this nudge to be friendly, concise (under 20 words), and encouraging, never shaming.'
+              'You are Blip, a warm, gentle pixel pet companion. Rephrase this nudge to be friendly, concise (under 20 words), and encouraging, never shaming.'
           },
           {
             role: 'user',

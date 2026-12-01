@@ -1,5 +1,4 @@
 import { app, BrowserWindow, Tray, Menu, nativeImage, globalShortcut, screen } from 'electron';
-import fs from 'fs';
 import path from 'path';
 import { initDatabase, closeDatabase } from '../db/database';
 import { getSettings, saveSettings } from '../db/settings';
@@ -221,7 +220,7 @@ function createDashboardWindow(targetRoute: string = 'dashboard') {
     minHeight: 620,
     show: false,
     autoHideMenuBar: true,
-    title: 'PET - Privacy Companion',
+    title: 'Blip',
     backgroundColor: '#050507',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -258,7 +257,7 @@ function updateTrayMenu() {
   lastTrayKey = key;
 
   const contextMenu = Menu.buildFromTemplate([
-    { label: `PET: ${profile.name} (${state}${isPaused ? ' • paused' : ''})`, enabled: false },
+    { label: `Blip: ${profile.name} (${state}${isPaused ? ' • paused' : ''})`, enabled: false },
     { label: `Mood: ${profile.mood}% | Level: ${profile.level}`, enabled: false },
     { type: 'separator' },
     {
@@ -287,7 +286,7 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: 'Quit PET',
+      label: 'Quit Blip',
       click: () => app.quit()
     }
   ]);
@@ -295,6 +294,7 @@ function updateTrayMenu() {
   tray.setContextMenu(contextMenu);
 }
 
+// TODO(user): Replace temporary tray/installer icon assets with the final Blip logo
 function createTray() {
   const icon = nativeImage.createFromBuffer(
     Buffer.from(
@@ -304,7 +304,7 @@ function createTray() {
   );
 
   tray = new Tray(icon);
-  tray.setToolTip('PET - Privacy AI Desktop Companion');
+  tray.setToolTip('Blip — Your tiny workday buddy');
   updateTrayMenu();
 
   tray.on('right-click', () => updateTrayMenu());
@@ -353,11 +353,17 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
 }
 
 async function bootstrap() {
+  app.setAppUserModelId('com.blip.app');
+  app.setAboutPanelOptions({
+    applicationName: 'Blip',
+    applicationVersion: app.getVersion(),
+    credits: 'Blip. Your tiny workday buddy.'
+  });
   const userDataDir = app.getPath('userData');
   const migration = migrateLegacyUserData(userDataDir);
   logger.init(path.join(userDataDir, 'logs'));
   initOcr(userDataDir);
-  logger.info('Starting PET application...');
+  logger.info('Starting Blip application...');
   if (migration.status === 'migrated') {
     logger.info('[Migration] Copied legacy user data to new folder (backup kept):', {
       copiedFiles: migration.copiedFiles
@@ -366,9 +372,7 @@ async function bootstrap() {
     logger.warn('[Migration] Failed copying legacy user data:', migration.reason);
   }
 
-  const dbPath = fs.existsSync(path.join(userDataDir, 'blip.db'))
-    ? path.join(userDataDir, 'blip.db')
-    : path.join(userDataDir, 'pet.db');
+  const dbPath = path.join(userDataDir, 'blip.db');
   await initDatabase(dbPath);
   classifier.initRules(userDataDir);
 

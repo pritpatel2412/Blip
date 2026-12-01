@@ -12,7 +12,7 @@ class SafeLogger {
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
     }
-    this.logPath = path.join(logDir, 'pet-app.log');
+    this.logPath = path.join(logDir, 'blip-app.log');
   }
 
   log(level: LogLevel, message: string, meta?: any) {

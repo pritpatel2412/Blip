@@ -163,7 +163,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
       { label: '📊 Open Dashboard', click: () => openDashboard() },
       { label: '⚙ Settings', click: () => openSettings() },
       { type: 'separator' },
-      { label: 'Quit PET', click: () => app.quit() }
+      { label: 'Quit Blip', click: () => app.quit() }
     ]);
     menu.popup({ window: win || undefined });
   });
@@ -337,6 +337,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
   ipcMain.on(IPC_CHANNELS.WINDOW_QUIT, () => {
     app.quit();
   });
+
+  ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, () => ({
+    name: 'Blip',
+    version: app.getVersion(),
+    tagline: 'Blip. Your tiny workday buddy.'
+  }));
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {
     const win = BrowserWindow.fromWebContents(event.sender);

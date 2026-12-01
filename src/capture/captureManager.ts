@@ -224,13 +224,16 @@ export class CaptureManager {
     const windowUrl = windowInfo.url;
     this.lastIsFullscreen = Boolean(windowInfo.isFullscreen);
 
-    // Skip PET's own window, Windows lock/UAC prompts, & blocklisted windows completely
+    // Skip Blip's own window, Windows lock/UAC prompts, & blocklisted windows completely
     const lowerApp = appName.toLowerCase();
+    const lowerTitle = windowTitle.toLowerCase().trim();
     if (
       lowerApp === 'lockapp' ||
       lowerApp === 'logonui' ||
       lowerApp === 'consent' ||
-      windowTitle.toLowerCase().includes('pet - privacy companion') ||
+      lowerTitle === 'blip' ||
+      lowerTitle.startsWith('blip —') ||
+      lowerTitle.includes('pet - privacy companion') ||
       this.isBlocklisted(appName, windowTitle, windowUrl, settings.blocklist)
     ) {
       this.finalizeCurrentSegment();
