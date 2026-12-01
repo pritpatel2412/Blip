@@ -18,9 +18,19 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [blocklistInput, setBlocklistInput] = useState(
     '1password, bitwarden, keepass, lastpass, bank, chase, hdfc, icici, sbi, incognito, inprivate, private browsing'
   );
+  const [launchError, setLaunchError] = useState<string>('');
+  const [launching, setLaunching] = useState<boolean>(false);
 
   const handleTestKey = async () => {
     if (!groqKey.trim()) return;
+    if (!window.electronAPI) {
+      setTestStatus({
+        loading: false,
+        success: false,
+        message: 'Desktop bridge unavailable. Please run PET via npm start (Electron), not a plain browser tab.'
+      });
+      return;
+    }
     setTestStatus({ loading: true });
     try {
       const res = await window.electronAPI.testApiKey('groq', groqKey.trim());
@@ -42,30 +52,42 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   };
 
   const handleFinish = async () => {
-    const items = blocklistInput
-      .split(',')
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean);
-
-    if (groqKey.trim()) {
-      await window.electronAPI.setApiKey('groq', groqKey.trim());
+    setLaunchError('');
+    if (!window.electronAPI) {
+      setLaunchError('Desktop bridge unavailable. Please launch PET via Electron (npm start).');
+      return;
     }
+    setLaunching(true);
+    try {
+      const items = blocklistInput
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
 
-    const chosen = PET_CATALOG.find((p) => p.id === selectedPet);
-    const finalName = petName.trim() || chosen?.defaultName || 'Mochi';
-    await window.electronAPI.saveSettings({
-      hasConsented: true,
-      petId: selectedPet,
-      petName: finalName,
-      blocklist: items
-    });
+      if (groqKey.trim()) {
+        await window.electronAPI.setApiKey('groq', groqKey.trim());
+      }
 
-    await window.electronAPI.updatePetProfile({
-      petId: selectedPet,
-      name: finalName
-    });
+      const chosen = PET_CATALOG.find((p) => p.id === selectedPet);
+      const finalName = petName.trim() || chosen?.defaultName || 'Mochi';
+      await window.electronAPI.saveSettings({
+        hasConsented: true,
+        petId: selectedPet,
+        petName: finalName,
+        blocklist: items
+      });
 
-    onComplete();
+      await window.electronAPI.updatePetProfile({
+        petId: selectedPet,
+        name: finalName
+      });
+
+      onComplete();
+    } catch (err: any) {
+      setLaunchError(err?.message || 'Failed to save onboarding settings. Please try again.');
+    } finally {
+      setLaunching(false);
+    }
   };
 
   return (
@@ -300,7 +322,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                   and sign in (free account).
                 </li>
                 <li>
-                  Click <strong>Create API Key</strong> and copy your `gsk_...` key.
+                  Click <strong>Create API Key</strong> and copy your{' '}
+                  <code style={{ background: '#1e293b', padding: '1px 5px', borderRadius: 4 }}>gsk_...</code> key.
                 </li>
                 <li>
                   Paste it below — it is encrypted via <strong>Electron safeStorage (Windows DPAPI)</strong> and never
@@ -405,12 +428,20 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               />
             </div>
 
+            {launchError && (
+              <div style={{ marginTop: 10, fontSize: 12, color: '#f87171' }}>{launchError}</div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24 }}>
               <button onClick={() => setStep(3)} style={secondaryBtnStyle}>
                 ← Back
               </button>
-              <button onClick={handleFinish} style={{ ...primaryBtnStyle, background: '#10b981' }}>
-                🚀 Launch PET Companion!
+              <button
+                onClick={handleFinish}
+                disabled={launching}
+                style={{ ...primaryBtnStyle, background: launching ? '#64748b' : '#10b981' }}
+              >
+                {launching ? 'Launching...' : '🚀 Launch PET Companion!'}
               </button>
             </div>
           </div>
