@@ -24,6 +24,8 @@ export class CaptureManager {
   private lastCapturedWindow: WindowInfo | null = null;
   private lastScreenshotTime: number = 0;
   private ocrInFlight: boolean = false;
+  private captureBackoffUntil: number = 0;
+  private consecutiveCaptureFailures: number = 0;
   private lastIdleSeconds: number = 0;
   private lastIsFullscreen: boolean = false;
   private currentSegment: ActivitySegment | null = null;
@@ -48,6 +50,9 @@ export class CaptureManager {
 
       powerMonitor.on('unlock-screen', () => {
         this.isScreenLocked = false;
+        this.consecutiveCaptureFailures = 0;
+        // Brief grace period so Windows DWM/DXGI desktop duplication rebinds cleanly
+        this.captureBackoffUntil = Date.now() + 2000;
       });
 
       powerMonitor.on('suspend', () => {
@@ -57,6 +62,8 @@ export class CaptureManager {
 
       powerMonitor.on('resume', () => {
         this.isPaused = false;
+        this.consecutiveCaptureFailures = 0;
+        this.captureBackoffUntil = Date.now() + 2500;
       });
     } catch (err) {
       logger.debug('[Capture] powerMonitor unavailable (headless/test):', err);
@@ -147,6 +154,16 @@ export class CaptureManager {
     return false;
   }
 
+  private recordCaptureFailure(reason: unknown): void {
+    this.consecutiveCaptureFailures++;
+    const cooldownMs = Math.min(120000, 15000 * Math.pow(2, this.consecutiveCaptureFailures - 1));
+    this.captureBackoffUntil = Date.now() + cooldownMs;
+    logger.debug(
+      `[Capture] Screen source unavailable (cooldown ${Math.round(cooldownMs / 1000)}s):`,
+      reason
+    );
+  }
+
   private async takeScreenshotThumbnail(): Promise<Buffer | null> {
     try {
       const sources = await desktopCapturer.getSources({
@@ -155,14 +172,22 @@ export class CaptureManager {
         fetchWindowIcons: false
       });
 
-      if (!sources || sources.length === 0) return null;
+      if (!sources || sources.length === 0) {
+        this.recordCaptureFailure('No screen sources returned');
+        return null;
+      }
       const nativeImg = sources[0].thumbnail;
-      if (nativeImg.isEmpty()) return null;
+      if (nativeImg.isEmpty()) {
+        this.recordCaptureFailure('Empty thumbnail buffer');
+        return null;
+      }
 
+      this.consecutiveCaptureFailures = 0;
+      this.captureBackoffUntil = 0;
       // In-memory JPEG buffer only, downscaled to <=900px width; never written to disk
       return nativeImg.toJPEG(75);
     } catch (err) {
-      logger.debug('[Capture] Screenshot capture failed:', err);
+      this.recordCaptureFailure(err);
       return null;
     }
   }
@@ -199,8 +224,12 @@ export class CaptureManager {
     const windowUrl = windowInfo.url;
     this.lastIsFullscreen = Boolean(windowInfo.isFullscreen);
 
-    // Skip PET's own window & blocklisted windows completely
+    // Skip PET's own window, Windows lock/UAC prompts, & blocklisted windows completely
+    const lowerApp = appName.toLowerCase();
     if (
+      lowerApp === 'lockapp' ||
+      lowerApp === 'logonui' ||
+      lowerApp === 'consent' ||
       windowTitle.toLowerCase().includes('pet - privacy companion') ||
       this.isBlocklisted(appName, windowTitle, windowUrl, settings.blocklist)
     ) {
@@ -227,7 +256,13 @@ export class CaptureManager {
     }
 
     // 2. Run screenshot + OCR asynchronously in background and patch segment when finished
-    if (shouldScreenshot && !settings.titlesOnlyMode && !this.ocrInFlight && targetSegment) {
+    if (
+      shouldScreenshot &&
+      !settings.titlesOnlyMode &&
+      !this.ocrInFlight &&
+      now >= this.captureBackoffUntil &&
+      targetSegment
+    ) {
       this.ocrInFlight = true;
       this.lastScreenshotTime = now;
       void (async () => {
