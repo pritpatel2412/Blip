@@ -1,0 +1,148 @@
+import { getDb } from './database';
+import { AppSettings } from '../shared/types';
+
+function getSafeStorage() {
+  try {
+    const electron = require('electron');
+    return electron?.safeStorage || null;
+  } catch {
+    return null;
+  }
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  captureIntervalSec: 5,
+  idleThresholdSec: 60,
+  ocrMinIntervalSec: 30,
+  driftThresholdMin: 10,
+  nudgeMinIntervalMin: 20,
+  maxNudgesPerDay: 6,
+  summaryTime: '22:00',
+  blocklist: [
+    '1password',
+    'bitwarden',
+    'keepass',
+    'lastpass',
+    'dashlane',
+    'bank',
+    'banking',
+    'chase',
+    'wells fargo',
+    'hdfc',
+    'icici',
+    'sbi',
+    'incognito',
+    'inprivate',
+    'private browsing'
+  ],
+  titlesOnlyMode: false,
+  classifyModel: 'llama-3.1-8b-instant',
+  summaryModel: 'llama-3.3-70b-versatile',
+  provider: 'groq',
+  providerOrder: ['groq', 'gemini', 'null'],
+  dailyRequestLimit: 1000,
+  hasConsented: false,
+  petId: 'cat',
+  petName: 'Mochi',
+  pauseHotkey: 'Ctrl+Alt+P',
+  launchAtLogin: false,
+  language: 'en'
+};
+
+export function getSettings(): AppSettings {
+  const db = getDb();
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('app_settings');
+  if (!row) {
+    const defaults = { ...DEFAULT_SETTINGS };
+    db.prepare(`
+      INSERT INTO settings (key, value) VALUES ('app_settings', ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value
+    `).run(JSON.stringify(defaults));
+    return defaults;
+  }
+  try {
+    const parsed = JSON.parse(row.value);
+    const merged: AppSettings = { ...DEFAULT_SETTINGS, ...parsed };
+    if (!Array.isArray(merged.providerOrder) || merged.providerOrder.length === 0) {
+      merged.providerOrder = [merged.provider, 'gemini', 'null'].filter(
+        (v, i, arr) => arr.indexOf(v) === i
+      ) as AppSettings['providerOrder'];
+    }
+    return merged;
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function saveSettings(partial: Partial<AppSettings>): AppSettings {
+  const current = getSettings();
+  const updated: AppSettings = { ...current, ...partial };
+  // Keep primary provider synced with providerOrder[0]
+  if (partial.providerOrder && partial.providerOrder.length > 0) {
+    updated.provider = partial.providerOrder[0];
+  } else if (partial.provider && !partial.providerOrder) {
+    const rest = updated.providerOrder.filter((p) => p !== partial.provider);
+    updated.providerOrder = [partial.provider, ...rest];
+  }
+
+  const db = getDb();
+  db.prepare(`
+    INSERT INTO settings (key, value) VALUES ('app_settings', ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+  `).run(JSON.stringify(updated));
+  return updated;
+}
+
+export function setApiKey(provider: 'groq' | 'gemini', key: string): void {
+  const db = getDb();
+  const trimmed = key.trim();
+  if (!trimmed) {
+    db.prepare('DELETE FROM settings WHERE key = ?').run(`api_key_${provider}`);
+    return;
+  }
+
+  const safeStorage = getSafeStorage();
+  let valueToStore: string;
+  if (safeStorage && safeStorage.isEncryptionAvailable()) {
+    const encrypted = safeStorage.encryptString(trimmed);
+    valueToStore = 'enc:' + encrypted.toString('base64');
+  } else if (process.versions?.electron) {
+    throw new Error('Electron safeStorage encryption is unavailable; refusing to store API key in plain text.');
+  } else {
+    // Only in non-Electron Node test environment where safeStorage does not exist
+    valueToStore = 'test-b64:' + Buffer.from(trimmed, 'utf-8').toString('base64');
+  }
+
+  db.prepare(`
+    INSERT INTO settings (key, value) VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+  `).run(`api_key_${provider}`, valueToStore);
+}
+
+export function getApiKey(provider: 'groq' | 'gemini'): string {
+  const db = getDb();
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(`api_key_${provider}`);
+  if (!row || !row.value) return '';
+
+  const raw = row.value as string;
+  const safeStorage = getSafeStorage();
+  try {
+    if (raw.startsWith('enc:')) {
+      const buffer = Buffer.from(raw.slice(4), 'base64');
+      if (safeStorage && safeStorage.isEncryptionAvailable()) {
+        return safeStorage.decryptString(buffer);
+      }
+      return '';
+    }
+    if (raw.startsWith('test-b64:') && !process.versions?.electron) {
+      return Buffer.from(raw.slice(9), 'base64').toString('utf-8');
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function hasApiKey(provider: 'groq' | 'gemini'): boolean {
+  return getApiKey(provider).length > 0;
+}

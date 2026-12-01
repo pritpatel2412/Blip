@@ -1,0 +1,221 @@
+import { getDb } from '../db/database';
+import { getSettings } from '../db/settings';
+import { Goal, ActivityCategory, ActivitySegment } from '../shared/types';
+
+export interface FocusSession {
+  isActive: boolean;
+  startTime: number;
+  durationMinutes: number;
+  goalText?: string;
+}
+
+export type DriftListener = (reason: string, continuousOffGoalMin: number) => void;
+export type CelebrateListener = (message: string) => void;
+
+export class GoalManager {
+  private activeSession: FocusSession | null = null;
+  private continuousOffGoalStart: number | null = null;
+  private driftListeners: DriftListener[] = [];
+  private celebrateListeners: CelebrateListener[] = [];
+  private lastNudgeTriggerTime: number = 0;
+
+  public onDrift(listener: DriftListener) {
+    this.driftListeners.push(listener);
+  }
+
+  public onCelebrate(listener: CelebrateListener) {
+    this.celebrateListeners.push(listener);
+  }
+
+  public getTodayString(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  public getTodayGoals(): Goal[] {
+    const db = getDb();
+    const today = this.getTodayString();
+    const rows = db
+      .prepare('SELECT id, date, text, categories_json, apps_json, done FROM goals WHERE date = ? ORDER BY id ASC')
+      .all(today);
+    return rows.map((r: any) => ({
+      id: r.id,
+      date: r.date,
+      text: r.text,
+      categories: JSON.parse(r.categories_json || '[]'),
+      apps: JSON.parse(r.apps_json || '[]'),
+      done: Boolean(r.done)
+    }));
+  }
+
+  public addGoal(text: string, categories: ActivityCategory[], apps: string[] = []): Goal {
+    const db = getDb();
+    const today = this.getTodayString();
+    const cleanApps = apps.map((a) => a.trim().toLowerCase()).filter(Boolean);
+    const res = db
+      .prepare(`
+        INSERT INTO goals (date, text, categories_json, apps_json, done)
+        VALUES (?, ?, ?, ?, 0)
+      `)
+      .run(today, text.trim(), JSON.stringify(categories), JSON.stringify(cleanApps));
+
+    return {
+      id: Number(res.lastInsertRowid),
+      date: today,
+      text: text.trim(),
+      categories,
+      apps: cleanApps,
+      done: false
+    };
+  }
+
+  public toggleGoalDone(id: number): boolean {
+    const db = getDb();
+    const row = db.prepare('SELECT done FROM goals WHERE id = ?').get(id);
+    if (!row) return false;
+    const newDone = row.done ? 0 : 1;
+    db.prepare('UPDATE goals SET done = ? WHERE id = ?').run(newDone, id);
+
+    if (newDone) {
+      this.notifyCelebrate('Goal completed! Great job staying focused!');
+    }
+    return Boolean(newDone);
+  }
+
+  public deleteGoal(id: number): void {
+    const db = getDb();
+    db.prepare('DELETE FROM goals WHERE id = ?').run(id);
+  }
+
+  public hasActiveGoalOrSession(): boolean {
+    const activeGoals = this.getTodayGoals().filter((g) => !g.done);
+    return activeGoals.length > 0 || Boolean(this.getActiveSession()?.isActive);
+  }
+
+  public getActiveOnGoalTargets(): { categories: ActivityCategory[]; apps: string[] } {
+    const goals = this.getTodayGoals();
+    const activeGoals = goals.filter((g) => !g.done);
+    const catSet = new Set<ActivityCategory>();
+    const appSet = new Set<string>();
+
+    for (const g of activeGoals) {
+      for (const c of g.categories) {
+        catSet.add(c);
+      }
+      for (const a of g.apps || []) {
+        appSet.add(a.toLowerCase());
+      }
+    }
+
+    if (catSet.size === 0 && appSet.size === 0) {
+      return { categories: ['coding', 'writing', 'learning'], apps: [] };
+    }
+
+    return { categories: Array.from(catSet), apps: Array.from(appSet) };
+  }
+
+  public getActiveOnGoalCategories(): ActivityCategory[] {
+    return this.getActiveOnGoalTargets().categories;
+  }
+
+  public isSegmentOnGoal(segment: ActivitySegment): boolean {
+    const { categories, apps } = this.getActiveOnGoalTargets();
+    if (categories.includes(segment.category)) return true;
+    const lowerApp = (segment.app || '').toLowerCase();
+    return apps.some((a) => lowerApp.includes(a));
+  }
+
+  public startFocusSession(durationMinutes: number = 25, goalText?: string): FocusSession {
+    this.activeSession = {
+      isActive: true,
+      startTime: Date.now(),
+      durationMinutes,
+      goalText
+    };
+    this.continuousOffGoalStart = null;
+    return { ...this.activeSession };
+  }
+
+  public getActiveSession(): FocusSession | null {
+    if (!this.activeSession) return null;
+    const now = Date.now();
+    const endTime = this.activeSession.startTime + this.activeSession.durationMinutes * 60000;
+    if (now >= endTime) {
+      this.activeSession.isActive = false;
+      this.notifyCelebrate(
+        `Focus session finished! You crushed your ${this.activeSession.durationMinutes}-minute sprint!`
+      );
+      const finished = { ...this.activeSession };
+      this.activeSession = null;
+      return finished;
+    }
+    return { ...this.activeSession };
+  }
+
+  public stopFocusSession(): void {
+    this.activeSession = null;
+    this.continuousOffGoalStart = null;
+  }
+
+  public getContinuousOffGoalMinutes(now: number = Date.now()): number {
+    if (!this.continuousOffGoalStart) return 0;
+    return Math.max(0, Math.floor((now - this.continuousOffGoalStart) / 60000));
+  }
+
+  // Handle segment update for drift check
+  public checkSegmentDrift(segment: ActivitySegment, now: number = Date.now()): boolean {
+    // Check if focus session ended
+    this.getActiveSession();
+
+    if (segment.category === 'idle') {
+      return false;
+    }
+
+    if (this.isSegmentOnGoal(segment)) {
+      this.continuousOffGoalStart = null;
+      return false;
+    }
+
+    if (!this.continuousOffGoalStart) {
+      this.continuousOffGoalStart = segment.start_ts || now;
+    }
+
+    const offGoalMinutes = this.getContinuousOffGoalMinutes(now);
+    const settings = getSettings();
+    const driftThreshold = settings.driftThresholdMin || 10;
+
+    // Trigger nudge only if a goal or focus session is active (or user has goals configured)
+    if (offGoalMinutes >= driftThreshold && this.hasActiveGoalOrSession()) {
+      const minIntervalMs = (settings.nudgeMinIntervalMin || 20) * 60000;
+      if (now - this.lastNudgeTriggerTime >= minIntervalMs) {
+        this.lastNudgeTriggerTime = now;
+        const reason = `Off-goal in ${segment.category} (${segment.app})`;
+        this.notifyDrift(reason, offGoalMinutes);
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  private notifyDrift(reason: string, minutes: number) {
+    for (const listener of this.driftListeners) {
+      try {
+        listener(reason, minutes);
+      } catch (e) {
+        console.error('[Goals] Drift listener error:', e);
+      }
+    }
+  }
+
+  private notifyCelebrate(msg: string) {
+    for (const listener of this.celebrateListeners) {
+      try {
+        listener(msg);
+      } catch (e) {
+        console.error('[Goals] Celebrate listener error:', e);
+      }
+    }
+  }
+}
+
+export const goalManager = new GoalManager();

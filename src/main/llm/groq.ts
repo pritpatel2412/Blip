@@ -1,0 +1,222 @@
+import { LLMProvider, ChatOptions } from './provider';
+import { getApiKey, getSettings } from '../../db/settings';
+import { getDb } from '../../db/database';
+import { payloadTracker } from '../privacy/payloadTracker';
+
+export interface GroqConfig {
+  apiKey?: string;
+  defaultClassifyModel?: string;
+  defaultSummaryModel?: string;
+  fetchFn?: typeof fetch;
+  sleepFn?: (ms: number) => Promise<void>;
+}
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export class GroqProvider implements LLMProvider {
+  readonly name = 'groq';
+  private customApiKey?: string;
+  private classifyModel: string;
+  private summaryModel: string;
+  private fetchFn: typeof fetch;
+  private sleepFn: (ms: number) => Promise<void>;
+
+  constructor(config?: GroqConfig) {
+    this.customApiKey = config?.apiKey;
+    this.classifyModel = config?.defaultClassifyModel || 'llama-3.1-8b-instant';
+    this.summaryModel = config?.defaultSummaryModel || 'llama-3.3-70b-versatile';
+    this.fetchFn = config?.fetchFn || globalThis.fetch;
+    this.sleepFn = config?.sleepFn || defaultSleep;
+  }
+
+  private getKey(): string {
+    return this.customApiKey || getApiKey('groq');
+  }
+
+  async listModels(): Promise<string[]> {
+    const key = this.getKey();
+    if (!key) throw new Error('Groq API key not set');
+
+    const res = await this.fetchFn('https://api.groq.com/openai/v1/models', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`Failed to list Groq models (${res.status}): ${errText}`);
+    }
+
+    const data: any = await res.json();
+    if (data && Array.isArray(data.data)) {
+      return data.data.map((m: any) => m.id);
+    }
+    return [];
+  }
+
+  static pickFallbackLlamaModel(preferred: string, available: string[], preferLarge: boolean = false): string {
+    if (available.includes(preferred)) {
+      return preferred;
+    }
+    if (preferLarge) {
+      const large = available.find((m) => /llama.*70b|llama-3\.3/i.test(m));
+      if (large) return large;
+    } else {
+      const fast = available.find((m) => /llama.*8b|llama-3\.1.*instant/i.test(m));
+      if (fast) return fast;
+    }
+    const llama3 = available.find((m) => m.toLowerCase().includes('llama-3'));
+    if (llama3) return llama3;
+    const anyLlama = available.find((m) => m.toLowerCase().includes('llama'));
+    if (anyLlama) return anyLlama;
+    return available[0] || (preferLarge ? 'llama-3.3-70b-versatile' : 'llama-3.1-8b-instant');
+  }
+
+  private checkLocalDailyLimit(): void {
+    try {
+      const db = getDb();
+      const settings = getSettings();
+      const today = new Date().toISOString().slice(0, 10);
+      const row = db
+        .prepare("SELECT request_count FROM daily_usage WHERE date = ? AND provider = 'groq'")
+        .get(today);
+      if (row && row.request_count >= (settings.dailyRequestLimit || 1000)) {
+        const err: any = new Error('Local daily Groq request limit reached.');
+        err.status = 429;
+        err.isRateLimited = true;
+        throw err;
+      }
+    } catch (err: any) {
+      if (err?.isRateLimited) throw err;
+      // Ignore if DB isn't initialized in isolated unit tests
+    }
+  }
+
+  private trackUsage(tokens: number = 0) {
+    try {
+      const db = getDb();
+      const today = new Date().toISOString().slice(0, 10);
+      db.prepare(`
+        INSERT INTO daily_usage (date, provider, request_count, token_count)
+        VALUES (?, 'groq', 1, ?)
+        ON CONFLICT(date, provider) DO UPDATE SET
+          request_count = request_count + 1,
+          token_count = token_count + excluded.token_count
+      `).run(today, tokens);
+    } catch {
+      // Ignore if DB unavailable in unit tests
+    }
+  }
+
+  async chatJSON(
+    messages: Array<{ role: string; content: string }>,
+    _schema?: any,
+    opts?: ChatOptions
+  ): Promise<any> {
+    const key = this.getKey();
+    if (!key) {
+      throw new Error('Groq API key missing. Please configure your key in settings.');
+    }
+
+    this.checkLocalDailyLimit();
+
+    const isSummary = opts?.isSummary ?? false;
+    const timeoutMs = opts?.timeoutMs || (isSummary ? 60000 : 20000);
+    const model = opts?.model || (isSummary ? this.summaryModel : this.classifyModel);
+
+    const payload = {
+      model,
+      messages,
+      temperature: 0.2,
+      response_format: { type: 'json_object' }
+    };
+
+    let attempt = 0;
+    const maxAttempts = 3;
+    let baseDelayMs = 1000;
+
+    while (attempt < maxAttempts) {
+      attempt++;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      if ((timer as any).unref) (timer as any).unref();
+
+      try {
+        const response = await this.fetchFn('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        });
+
+        clearTimeout(timer);
+
+        if (response.status === 429 || (response.status >= 500 && response.status < 600)) {
+          const isRateLimit = response.status === 429;
+          if (attempt >= maxAttempts) {
+            const errBody = await response.text().catch(() => '');
+            const err: any = new Error(
+              `Groq HTTP ${response.status} (${isRateLimit ? 'Rate Limited' : 'Server Error'}): ${errBody}`
+            );
+            err.status = response.status;
+            err.isRateLimited = isRateLimit;
+            throw err;
+          }
+
+          let waitMs = baseDelayMs;
+          const retryAfter = response.headers.get('retry-after');
+          if (retryAfter) {
+            const parsedSeconds = Number(retryAfter);
+            if (!isNaN(parsedSeconds) && parsedSeconds > 0) {
+              waitMs = Math.min(parsedSeconds * 1000, 30000);
+            }
+          }
+
+          await this.sleepFn(waitMs);
+          baseDelayMs *= 2;
+          continue;
+        }
+
+        if (!response.ok) {
+          const errBody = await response.text().catch(() => '');
+          const err: any = new Error(`Groq API request failed with status ${response.status}: ${errBody}`);
+          err.status = response.status;
+          throw err;
+        }
+
+        const data: any = await response.json();
+        const contentStr = data?.choices?.[0]?.message?.content || '{}';
+        const totalTokens = data?.usage?.total_tokens || 0;
+        this.trackUsage(totalTokens);
+
+        payloadTracker.record({
+          type: opts?.payloadType || (isSummary ? 'summary' : 'classify'),
+          provider: 'groq',
+          model,
+          messages,
+          responseSnippet: contentStr.slice(0, 300)
+        });
+
+        return JSON.parse(contentStr);
+      } catch (err: any) {
+        clearTimeout(timer);
+        if (err.name === 'AbortError') {
+          throw new Error(`Groq request timed out after ${timeoutMs}ms`);
+        }
+        if (attempt >= maxAttempts || err.status === 400 || err.status === 401 || err.status === 403 || err.status === 404) {
+          throw err;
+        }
+        await this.sleepFn(baseDelayMs);
+        baseDelayMs *= 2;
+      }
+    }
+
+    throw new Error('Groq request failed after retries');
+  }
+}

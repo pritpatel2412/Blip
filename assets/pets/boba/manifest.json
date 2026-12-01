@@ -1,0 +1,16 @@
+{
+  "id": "boba",
+  "name": "Boba",
+  "description": "Sweet milk tea buddy cheering your sprints",
+  "canvasSize": 256,
+  "states": {
+    "idle": "idle.png",
+    "focused": "focused.png",
+    "distracted": "distracted.png",
+    "sleepy": "sleepy.png",
+    "celebrate": "celebrate.png",
+    "alert": "alert.png",
+    "sleeping": "sleeping.png",
+    "thinking": "thinking.png"
+  }
+}

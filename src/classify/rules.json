@@ -1,0 +1,50 @@
+[
+  {
+    "category": "coding",
+    "apps": ["code", "cursor", "idea64", "pycharm", "webstorm", "devenv", "sublime_text", "powershell", "cmd", "windowsterminal", "wt", "bash"],
+    "titleKeywords": ["visual studio code", "github", "gitlab", "stack overflow", "pull request", ".ts", ".tsx", ".js", ".py", ".rs", ".go", ".cpp", "localhost:"],
+    "urlPatterns": ["github.com", "gitlab.com", "stackoverflow.com", "localhost"]
+  },
+  {
+    "category": "learning",
+    "apps": ["kindle"],
+    "titleKeywords": ["coursera", "udemy", "edx", "khan academy", "wikipedia", "arxiv", "documentation", "docs", "developer.mozilla.org", "tutorial", "learn"],
+    "urlPatterns": ["coursera.org", "udemy.com", "developer.mozilla.org", "arxiv.org", "wikipedia.org", "docs."]
+  },
+  {
+    "category": "writing",
+    "apps": ["winword", "notion", "obsidian", "typora"],
+    "titleKeywords": ["google docs", "word", "notes", "draft", "readme", "markdown"],
+    "urlPatterns": ["docs.google.com", "notion.so"]
+  },
+  {
+    "category": "communication",
+    "apps": ["slack", "teams", "discord", "zoom", "outlook", "thunderbird", "whatsapp", "telegram"],
+    "titleKeywords": ["slack", "microsoft teams", "discord", "zoom meeting", "outlook", "gmail", "inbox", "google meet"],
+    "urlPatterns": ["mail.google.com", "meet.google.com", "slack.com", "teams.microsoft.com"]
+  },
+  {
+    "category": "entertainment",
+    "apps": ["spotify", "netflix", "vlc", "steam", "epicgameslauncher"],
+    "titleKeywords": ["netflix", "youtube", "twitch", "prime video", "disney+", "game"],
+    "urlPatterns": ["youtube.com", "netflix.com", "twitch.tv", "spotify.com"]
+  },
+  {
+    "category": "social",
+    "apps": [],
+    "titleKeywords": ["twitter", "x.com", "reddit", "instagram", "facebook", "linkedin", "tiktok"],
+    "urlPatterns": ["x.com", "twitter.com", "reddit.com", "instagram.com", "linkedin.com", "facebook.com"]
+  },
+  {
+    "category": "admin",
+    "apps": ["taskmgr", "explorer", "systemsettings"],
+    "titleKeywords": ["task manager", "settings", "control panel", "file explorer"],
+    "urlPatterns": []
+  },
+  {
+    "category": "idle",
+    "apps": ["system"],
+    "titleKeywords": ["idle", "lock screen"],
+    "urlPatterns": []
+  }
+]

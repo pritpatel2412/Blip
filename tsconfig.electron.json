@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "outDir": "dist-electron",
+    "rootDir": "src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true
+  },
+  "include": [
+    "src/main/**/*",
+    "src/capture/**/*",
+    "src/classify/**/*",
+    "src/goals/**/*",
+    "src/pet/**/*",
+    "src/summary/**/*",
+    "src/db/**/*",
+    "src/ipc/**/*",
+    "src/shared/**/*",
+    "src/tests/**/*"
+  ],
+  "exclude": ["src/renderer/**/*"]
+}
