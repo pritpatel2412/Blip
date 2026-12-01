@@ -1,5 +1,5 @@
 import { LLMProvider, ChatOptions } from './provider';
-import { GroqProvider } from './groq';
+import { GroqProvider, isNonChatGroqModel } from './groq';
 import { GeminiProvider } from './gemini';
 import { NullProvider } from './null';
 import { getSettings, saveSettings, hasApiKey } from '../../db/settings';
@@ -60,10 +60,11 @@ export class LLMManager {
       if (provider === 'groq') {
         const testGroq = new GroqProvider({ apiKey: testKeyStr });
         const models = await testGroq.listModels();
+        const chatModels = models.filter((m) => !isNonChatGroqModel(m));
         return {
           success: true,
-          message: `Connected to Groq! Found ${models.length} models.`,
-          models: models.slice(0, 15)
+          message: `Connected to Groq! Found ${chatModels.length} chat models.`,
+          models: chatModels.slice(0, 15)
         };
       } else if (provider === 'gemini') {
         const testGemini = new GeminiProvider({ apiKey: testKeyStr });

@@ -14,6 +14,37 @@ export interface GroqConfig {
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+// Non-chat, safety-classifier, audio, or agentic models that must never be picked for JSON generation
+const NON_CHAT_MODEL_RE = /(whisper|tts|orpheus|playai|guard|safeguard|prompt-guard|compound|allam|distil)/i;
+const modelsWithoutJsonMode = new Set<string>();
+
+export function isNonChatGroqModel(modelId: string): boolean {
+  return NON_CHAT_MODEL_RE.test(modelId);
+}
+
+function parseJsonResponse(raw: string): any {
+  const trimmed = raw.trim();
+  if (!trimmed) return {};
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    // Strip ```json ... ``` fences or surrounding explanation prose when json_object mode is unavailable
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenced && fenced[1]) {
+      return JSON.parse(fenced[1].trim());
+    }
+    const objStart = trimmed.indexOf('{');
+    const arrStart = trimmed.indexOf('[');
+    const start =
+      objStart === -1 ? arrStart : arrStart === -1 ? objStart : Math.min(objStart, arrStart);
+    const end = Math.max(trimmed.lastIndexOf('}'), trimmed.lastIndexOf(']'));
+    if (start !== -1 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    }
+    throw new Error(`Invalid JSON response from Groq: ${trimmed.slice(0, 120)}`);
+  }
+}
+
 export class GroqProvider implements LLMProvider {
   readonly name = 'groq';
   private customApiKey?: string;
@@ -59,21 +90,24 @@ export class GroqProvider implements LLMProvider {
   }
 
   static pickFallbackLlamaModel(preferred: string, available: string[], preferLarge: boolean = false): string {
-    if (available.includes(preferred)) {
+    const chatModels = available.filter((m) => !isNonChatGroqModel(m));
+    const pool = chatModels.length > 0 ? chatModels : available;
+
+    if (preferred && !isNonChatGroqModel(preferred) && pool.includes(preferred)) {
       return preferred;
     }
     if (preferLarge) {
-      const large = available.find((m) => /llama.*70b|llama-3\.3/i.test(m));
+      const large = pool.find((m) => /llama.*70b|llama-3\.3/i.test(m));
       if (large) return large;
     } else {
-      const fast = available.find((m) => /llama.*8b|llama-3\.1.*instant/i.test(m));
+      const fast = pool.find((m) => /llama.*8b|llama-3\.1.*instant/i.test(m));
       if (fast) return fast;
     }
-    const llama3 = available.find((m) => m.toLowerCase().includes('llama-3'));
+    const llama3 = pool.find((m) => m.toLowerCase().includes('llama-3'));
     if (llama3) return llama3;
-    const anyLlama = available.find((m) => m.toLowerCase().includes('llama'));
+    const anyLlama = pool.find((m) => m.toLowerCase().includes('llama'));
     if (anyLlama) return anyLlama;
-    return available[0] || (preferLarge ? 'llama-3.3-70b-versatile' : 'llama-3.1-8b-instant');
+    return pool[0] || (preferLarge ? 'llama-3.3-70b-versatile' : 'llama-3.1-8b-instant');
   }
 
   private checkLocalDailyLimit(): void {
@@ -126,14 +160,12 @@ export class GroqProvider implements LLMProvider {
 
     const isSummary = opts?.isSummary ?? false;
     const timeoutMs = opts?.timeoutMs || (isSummary ? 60000 : 20000);
-    const model = opts?.model || (isSummary ? this.summaryModel : this.classifyModel);
+    const defaultModel = isSummary ? this.summaryModel : this.classifyModel;
+    const requestedModel = opts?.model || defaultModel;
+    const model = isNonChatGroqModel(requestedModel) ? defaultModel : requestedModel;
 
-    const payload = {
-      model,
-      messages,
-      temperature: 0.2,
-      response_format: { type: 'json_object' }
-    };
+    let useJsonMode = !modelsWithoutJsonMode.has(model);
+    let retriedWithoutJsonMode = false;
 
     let attempt = 0;
     const maxAttempts = 3;
@@ -141,6 +173,15 @@ export class GroqProvider implements LLMProvider {
 
     while (attempt < maxAttempts) {
       attempt++;
+      const payload: Record<string, any> = {
+        model,
+        messages,
+        temperature: 0.2
+      };
+      if (useJsonMode) {
+        payload.response_format = { type: 'json_object' };
+      }
+
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       if ((timer as any).unref) (timer as any).unref();
@@ -186,6 +227,19 @@ export class GroqProvider implements LLMProvider {
 
         if (!response.ok) {
           const errBody = await response.text().catch(() => '');
+          if (
+            response.status === 400 &&
+            useJsonMode &&
+            !retriedWithoutJsonMode &&
+            /response_format|does not support json/i.test(errBody)
+          ) {
+            modelsWithoutJsonMode.add(model);
+            useJsonMode = false;
+            retriedWithoutJsonMode = true;
+            attempt--; // Do not consume a reliability retry for JSON-mode downgrade
+            logger.warn(`[Groq] Model "${model}" rejected response_format; falling back to plain JSON prompt.`);
+            continue;
+          }
           const err: any = new Error(`Groq API request failed with status ${response.status}: ${errBody}`);
           err.status = response.status;
           throw err;
@@ -204,7 +258,7 @@ export class GroqProvider implements LLMProvider {
           responseSnippet: contentStr.slice(0, 300)
         });
 
-        return JSON.parse(contentStr);
+        return parseJsonResponse(contentStr);
       } catch (err: any) {
         clearTimeout(timer);
         if (err.name === 'AbortError') {

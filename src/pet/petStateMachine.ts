@@ -391,7 +391,7 @@ export class PetStateMachine {
           }
         ],
         null,
-        { timeoutMs: 3000, payloadType: 'nudge' }
+        { model: settings.classifyModel, timeoutMs: 3000, payloadType: 'nudge' }
       );
       if (res && typeof res.nudge === 'string' && res.nudge.trim()) {
         nudgeMessage = res.nudge.trim();

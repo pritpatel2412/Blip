@@ -1,6 +1,7 @@
 import { getDb } from './database';
 import { AppSettings } from '../shared/types';
 import { logger } from '../main/logger';
+import { isNonChatGroqModel } from '../main/llm/groq';
 
 function getSafeStorage() {
   try {
@@ -77,6 +78,15 @@ export function getSettings(): AppSettings {
       merged.providerOrder = [merged.provider, 'gemini', 'null'].filter(
         (v, i, arr) => arr.indexOf(v) === i
       ) as AppSettings['providerOrder'];
+    }
+    // Heal invalid or non-chat Groq models (e.g., prompt-guard/whisper) persisted by older builds
+    if (merged.provider === 'groq' || merged.providerOrder.includes('groq')) {
+      if (!merged.classifyModel || isNonChatGroqModel(merged.classifyModel)) {
+        merged.classifyModel = DEFAULT_SETTINGS.classifyModel;
+      }
+      if (!merged.summaryModel || isNonChatGroqModel(merged.summaryModel)) {
+        merged.summaryModel = DEFAULT_SETTINGS.summaryModel;
+      }
     }
     settingsCache = merged;
     return merged;

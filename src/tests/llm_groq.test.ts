@@ -7,11 +7,71 @@ import { LLMProvider } from '../main/llm/provider';
 
 describe('LLM Groq Provider, 429 Backoff & Fallback Chain', () => {
   test('picks fallback Llama model if preferred is unavailable', () => {
-    const available = ['gemma-7b-it', 'llama-3.1-8b-instant', 'llama-3.3-70b-versatile'];
+    const available = [
+      'meta-llama/llama-prompt-guard-2-22m',
+      'whisper-large-v3',
+      'groq/compound',
+      'playai-tts',
+      'gemma-7b-it',
+      'llama-3.1-8b-instant',
+      'llama-3.3-70b-versatile'
+    ];
 
     assert.strictEqual(GroqProvider.pickFallbackLlamaModel('llama-3.1-8b-instant', available), 'llama-3.1-8b-instant');
     assert.strictEqual(GroqProvider.pickFallbackLlamaModel('missing-model', available, false), 'llama-3.1-8b-instant');
     assert.strictEqual(GroqProvider.pickFallbackLlamaModel('missing-model', available, true), 'llama-3.3-70b-versatile');
+    assert.strictEqual(
+      GroqProvider.pickFallbackLlamaModel('meta-llama/llama-prompt-guard-2-22m', available, true),
+      'llama-3.3-70b-versatile'
+    );
+  });
+
+  test('falls back to plain prompt JSON when model rejects response_format with HTTP 400', async () => {
+    const bodiesSeen: any[] = [];
+
+    const mockFetch: typeof fetch = async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body || '{}'));
+      bodiesSeen.push(parsed);
+
+      if (parsed.response_format) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: 'This model does not support JSON output',
+              type: 'invalid_request_error',
+              param: 'response_format'
+            }
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Sure!\n```json\n{"nudge": "Back to code!"}\n```' } }],
+          usage: { total_tokens: 28 }
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const provider = new GroqProvider({
+      apiKey: 'test_key',
+      defaultClassifyModel: 'custom/no-json-mode-model',
+      fetchFn: mockFetch
+    });
+
+    const first = await provider.chatJSON([{ role: 'user', content: 'test' }]);
+    assert.deepStrictEqual(first, { nudge: 'Back to code!' });
+    assert.strictEqual(bodiesSeen.length, 2);
+    assert.ok(bodiesSeen[0].response_format);
+    assert.strictEqual(bodiesSeen[1].response_format, undefined);
+
+    // Subsequent call remembers this model does not support response_format
+    const second = await provider.chatJSON([{ role: 'user', content: 'test2' }]);
+    assert.deepStrictEqual(second, { nudge: 'Back to code!' });
+    assert.strictEqual(bodiesSeen.length, 3);
+    assert.strictEqual(bodiesSeen[2].response_format, undefined);
   });
 
   test('handles HTTP 429 rate limit honoring Retry-After header', async () => {
