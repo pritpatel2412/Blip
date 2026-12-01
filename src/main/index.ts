@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Tray, Menu, nativeImage, globalShortcut, screen } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import { initDatabase, closeDatabase } from '../db/database';
 import { getSettings, saveSettings } from '../db/settings';
@@ -11,6 +12,7 @@ import { petStateMachine } from '../pet/petStateMachine';
 import { goalManager } from '../goals/goalManager';
 import { llmManager } from './llm';
 import { initOcr, terminateOcr } from '../capture/ocrWorker';
+import { migrateLegacyUserData, cleanupLegacyLoginItems } from './migration';
 import { AppSettings } from '../shared/types';
 
 // Keep V8 heap bounded so total app RAM stays well below 400 MB
@@ -336,6 +338,7 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
   }
   if (updated.launchAtLogin !== prev.launchAtLogin) {
     try {
+      cleanupLegacyLoginItems(app);
       app.setLoginItemSettings({ openAtLogin: updated.launchAtLogin });
     } catch (err) {
       logger.warn('Failed to update launch-at-login:', err);
@@ -351,11 +354,21 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
 
 async function bootstrap() {
   const userDataDir = app.getPath('userData');
+  const migration = migrateLegacyUserData(userDataDir);
   logger.init(path.join(userDataDir, 'logs'));
   initOcr(userDataDir);
   logger.info('Starting PET application...');
+  if (migration.status === 'migrated') {
+    logger.info('[Migration] Copied legacy user data to new folder (backup kept):', {
+      copiedFiles: migration.copiedFiles
+    });
+  } else if (migration.status === 'failed') {
+    logger.warn('[Migration] Failed copying legacy user data:', migration.reason);
+  }
 
-  const dbPath = path.join(userDataDir, 'pet.db');
+  const dbPath = fs.existsSync(path.join(userDataDir, 'blip.db'))
+    ? path.join(userDataDir, 'blip.db')
+    : path.join(userDataDir, 'pet.db');
   await initDatabase(dbPath);
   classifier.initRules(userDataDir);
 
@@ -363,6 +376,7 @@ async function bootstrap() {
   petStateMachine.updateProfile({ petId: settings.petId, name: settings.petName });
 
   try {
+    cleanupLegacyLoginItems(app);
     app.setLoginItemSettings({ openAtLogin: Boolean(settings.launchAtLogin) });
   } catch {
     // Ignore

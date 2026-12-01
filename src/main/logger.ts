@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { readProductEnv } from './migration';
 
 export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
@@ -45,7 +46,7 @@ class SafeLogger {
       console.error(line.trim());
     } else if (level === 'WARN') {
       console.warn(line.trim());
-    } else if (level !== 'DEBUG' || process.env.PET_DEBUG === '1') {
+    } else if (level !== 'DEBUG' || readProductEnv('DEBUG') === '1') {
       console.log(line.trim());
     }
   }

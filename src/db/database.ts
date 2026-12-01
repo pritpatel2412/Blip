@@ -298,7 +298,22 @@ function runMigrations(db: IDatabase) {
       label TEXT NOT NULL,
       confidence REAL
     );
+
+    CREATE TABLE IF NOT EXISTS schema_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
+
+  const versionRow = db.prepare<{ value: string }>('SELECT value FROM schema_meta WHERE key = ?').get('schema_version');
+  const currentVersion = Number(versionRow?.value || 1);
+  if (currentVersion < 2) {
+    db.prepare(
+      `INSERT INTO schema_meta (key, value) VALUES ('schema_version', '2')
+       ON CONFLICT(key) DO UPDATE SET value = '2'`
+    ).run();
+    logger.info(`[DB] Migrated database schema from v${currentVersion} to v2.`);
+  }
 
   const petCols = db.prepare<{ name: string }>('PRAGMA table_info(pet)').all();
   if (!petCols.some((c) => c.name === 'pet_id')) {
