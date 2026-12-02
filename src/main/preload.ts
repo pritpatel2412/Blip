@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type {
   ActivityCategory,
   ActivitySegment,
+  AppInfo,
   AppSettings,
   DailySummaryData,
   DailyUsageStat,
@@ -88,6 +89,7 @@ const api = {
     ipcRenderer.on('route:navigate', listener);
     return () => ipcRenderer.removeListener('route:navigate', listener);
   },
+  getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:getInfo'),
   quitApp: () => ipcRenderer.send('window:quit')
 };
 

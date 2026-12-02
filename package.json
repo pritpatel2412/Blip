@@ -1,7 +1,7 @@
 {
-  "name": "pet-desktop",
+  "name": "blip",
   "version": "1.0.0",
-  "description": "Privacy-first desktop AI companion for Windows 11",
+  "description": "Blip. Your tiny workday buddy.",
   "main": "dist-electron/main/index.js",
   "scripts": {
     "dev": "vite",
@@ -13,8 +13,8 @@
     "dist": "npm run build && electron-builder --win"
   },
   "build": {
-    "appId": "com.pet.privacycompanion",
-    "productName": "PET",
+    "appId": "com.blip.app",
+    "productName": "Blip",
     "directories": {
       "output": "release"
     },
@@ -31,22 +31,30 @@
       "node_modules/tesseract.js/**/*"
     ],
     "win": {
+      "executableName": "Blip",
+      "icon": "assets/brand/icon.ico",
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
-      "signAndEditExecutable": false
+      "signExecutable": false
     },
     "nsis": {
+      "artifactName": "Blip Setup ${version}.${ext}",
+      "shortcutName": "Blip",
+      "installerIcon": "assets/brand/icon.ico",
+      "uninstallerIcon": "assets/brand/icon.ico",
+      "installerHeaderIcon": "assets/brand/icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
   },
   "dependencies": {
     "active-win": "^8.2.1",
-    "better-sqlite3": "^13.2.0",
     "lucide-react": "^1.84.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -54,7 +62,6 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
-    "@electron/rebuild": "^4.2.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

@@ -25,8 +25,10 @@ class SqlJsDatabaseEngine implements IDatabase {
   private db: SqlJsDatabase;
   private filePath?: string;
   private dirty: boolean = false;
+  private mutationVersion: number = 0;
+  private persistedVersion: number = 0;
+  private writeSeq: number = 0;
   private saveTimer?: NodeJS.Timeout;
-  private isWriting: boolean = false;
   private inFlightWrite: Promise<void> | null = null;
   private closed: boolean = false;
 
@@ -38,6 +40,7 @@ class SqlJsDatabaseEngine implements IDatabase {
   private scheduleSave() {
     if (this.closed) return;
     this.dirty = true;
+    this.mutationVersion++;
     if (!this.filePath || this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = undefined;
@@ -47,39 +50,54 @@ class SqlJsDatabaseEngine implements IDatabase {
   }
 
   public async persistAsync(): Promise<void> {
-    if (this.closed || !this.filePath || !this.dirty) return;
+    if (this.closed || !this.filePath) return;
     if (this.inFlightWrite) {
       await this.inFlightWrite;
-      if (this.closed || !this.filePath || !this.dirty) return;
+      if (this.closed || !this.filePath) return;
     }
+    if (!this.dirty && this.persistedVersion >= this.mutationVersion) return;
 
     const runWrite = async () => {
-      this.isWriting = true;
+      let tmpPath: string | null = null;
       try {
+        const targetVersion = this.mutationVersion;
         const data = this.db.export();
         const buffer = Buffer.from(data);
-        this.dirty = false;
 
         if (this.closed || !this.filePath) return;
         const dir = path.dirname(this.filePath);
         await fs.promises.mkdir(dir, { recursive: true });
         if (this.closed) return;
-        const tmpPath = `${this.filePath}.tmp`;
+
+        tmpPath = `${this.filePath}.${process.pid}.${++this.writeSeq}.tmp`;
         await fs.promises.writeFile(tmpPath, buffer);
         if (this.closed) {
           await fs.promises.unlink(tmpPath).catch(() => {});
           return;
         }
-        await fs.promises.rename(tmpPath, this.filePath);
+        fs.renameSync(tmpPath, this.filePath);
+        tmpPath = null;
+
+        this.persistedVersion = Math.max(this.persistedVersion, targetVersion);
+        if (this.persistedVersion >= this.mutationVersion) {
+          this.dirty = false;
+        }
       } catch (err) {
+        if (tmpPath) {
+          await fs.promises.unlink(tmpPath).catch(() => {});
+        }
         if (!this.closed) {
           this.dirty = true;
           logger.warn('[DB] Async database persistence failed:', err);
         }
       } finally {
-        this.isWriting = false;
         this.inFlightWrite = null;
-        if (!this.closed && this.dirty && this.filePath && !this.saveTimer) {
+        if (
+          !this.closed &&
+          (this.dirty || this.persistedVersion < this.mutationVersion) &&
+          this.filePath &&
+          !this.saveTimer
+        ) {
           this.scheduleSave();
         }
       }
@@ -89,31 +107,49 @@ class SqlJsDatabaseEngine implements IDatabase {
     await this.inFlightWrite;
   }
 
-  private persistSync(): void {
-    if (!this.filePath || !this.dirty) return;
+  private persistSync(force: boolean = false): void {
+    if (!this.filePath) return;
+    if (!force && !this.dirty && this.persistedVersion >= this.mutationVersion) return;
+    const tmpPath = `${this.filePath}.sync.${process.pid}.${++this.writeSeq}.tmp`;
     try {
+      const targetVersion = this.mutationVersion;
       const data = this.db.export();
       const buffer = Buffer.from(data);
       const dir = path.dirname(this.filePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
-      const tmpPath = `${this.filePath}.tmp`;
       fs.writeFileSync(tmpPath, buffer);
       fs.renameSync(tmpPath, this.filePath);
-      this.dirty = false;
+      this.persistedVersion = Math.max(this.persistedVersion, targetVersion);
+      if (this.persistedVersion >= this.mutationVersion) {
+        this.dirty = false;
+      }
     } catch (err) {
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+      } catch {
+        // Best-effort cleanup
+      }
       logger.error('[DB] Sync database persistence failed on close:', err);
     }
   }
 
   public async flush(): Promise<void> {
+    if (this.closed || !this.filePath) return;
     if (this.saveTimer) {
       clearTimeout(this.saveTimer);
       this.saveTimer = undefined;
     }
     this.dirty = true;
-    await this.persistAsync();
+    while (!this.closed && this.filePath && (this.inFlightWrite || this.dirty || this.persistedVersion < this.mutationVersion)) {
+      if (this.inFlightWrite) {
+        await this.inFlightWrite;
+      }
+      if (!this.closed && (this.dirty || this.persistedVersion < this.mutationVersion)) {
+        await this.persistAsync();
+      }
+    }
   }
 
   exec(sql: string): void {
@@ -176,7 +212,8 @@ class SqlJsDatabaseEngine implements IDatabase {
       clearTimeout(this.saveTimer);
       this.saveTimer = undefined;
     }
-    this.persistSync();
+    // Always perform a fresh synchronous export on close so in-flight async writes never lose tail mutations
+    this.persistSync(true);
     this.db.close();
   }
 }
@@ -202,7 +239,7 @@ export async function initDatabase(dbPath?: string): Promise<IDatabase> {
   if (activeDb) return activeDb;
 
   const isMemory = dbPath === ':memory:';
-  const targetPath = dbPath || path.join(process.cwd(), 'pet.db');
+  const targetPath = dbPath || path.join(process.cwd(), 'blip.db');
 
   const SQL = await initSqlJs({
     locateFile: resolveSqlJsWasm
@@ -298,7 +335,22 @@ function runMigrations(db: IDatabase) {
       label TEXT NOT NULL,
       confidence REAL
     );
+
+    CREATE TABLE IF NOT EXISTS schema_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
+
+  const versionRow = db.prepare<{ value: string }>('SELECT value FROM schema_meta WHERE key = ?').get('schema_version');
+  const currentVersion = Number(versionRow?.value || 1);
+  if (currentVersion < 2) {
+    db.prepare(
+      `INSERT INTO schema_meta (key, value) VALUES ('schema_version', '2')
+       ON CONFLICT(key) DO UPDATE SET value = '2'`
+    ).run();
+    logger.info(`[DB] Migrated database schema from v${currentVersion} to v2.`);
+  }
 
   const petCols = db.prepare<{ name: string }>('PRAGMA table_info(pet)').all();
   if (!petCols.some((c) => c.name === 'pet_id')) {
@@ -329,7 +381,13 @@ export function cleanOldSnippets(db: IDatabase, days: number = 7): number {
   return result.changes;
 }
 
-export function wipeAllUserData(): void {
+const wipeListeners = new Set<() => void>();
+
+export function onDataWipe(listener: () => void): void {
+  wipeListeners.add(listener);
+}
+
+export async function wipeAllUserData(): Promise<void> {
   const db = getDb();
   db.exec(`
     DELETE FROM segments;
@@ -340,7 +398,14 @@ export function wipeAllUserData(): void {
     DELETE FROM settings WHERE key LIKE 'api_key_%';
     UPDATE pet SET level = 1, mood = 80, xp = 0;
   `);
-  void db.flush();
+  for (const listener of wipeListeners) {
+    try {
+      listener();
+    } catch (err) {
+      logger.warn('[DB] Cache wipe listener error:', err);
+    }
+  }
+  await db.flush();
 }
 
 export function closeDatabase(): void {

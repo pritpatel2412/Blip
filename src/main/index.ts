@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Tray, Menu, nativeImage, globalShortcut, screen } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import { initDatabase, closeDatabase } from '../db/database';
 import { getSettings, saveSettings } from '../db/settings';
@@ -11,6 +12,7 @@ import { petStateMachine } from '../pet/petStateMachine';
 import { goalManager } from '../goals/goalManager';
 import { llmManager } from './llm';
 import { initOcr, terminateOcr } from '../capture/ocrWorker';
+import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { AppSettings } from '../shared/types';
 
 // Keep V8 heap bounded so total app RAM stays well below 400 MB
@@ -28,6 +30,13 @@ const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 
 function getDistHtmlPath(): string {
   return path.join(__dirname, '../../dist/index.html');
+}
+
+function resolveBrandAssetPath(fileName: string): string {
+  const candidate = path.join(__dirname, '../../assets/brand', fileName);
+  if (fs.existsSync(candidate)) return candidate;
+  const unpacked = candidate.replace('app.asar', 'app.asar.unpacked');
+  return fs.existsSync(unpacked) ? unpacked : candidate;
 }
 
 function getTaskbarDockY(display = screen.getPrimaryDisplay()): number {
@@ -219,7 +228,8 @@ function createDashboardWindow(targetRoute: string = 'dashboard') {
     minHeight: 620,
     show: false,
     autoHideMenuBar: true,
-    title: 'PET - Privacy Companion',
+    title: 'Blip',
+    icon: resolveBrandAssetPath('icon.ico'),
     backgroundColor: '#050507',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -256,7 +266,7 @@ function updateTrayMenu() {
   lastTrayKey = key;
 
   const contextMenu = Menu.buildFromTemplate([
-    { label: `PET: ${profile.name} (${state}${isPaused ? ' • paused' : ''})`, enabled: false },
+    { label: `Blip: ${profile.name} (${state}${isPaused ? ' • paused' : ''})`, enabled: false },
     { label: `Mood: ${profile.mood}% | Level: ${profile.level}`, enabled: false },
     { type: 'separator' },
     {
@@ -285,7 +295,7 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: 'Quit PET',
+      label: 'Quit Blip',
       click: () => app.quit()
     }
   ]);
@@ -294,15 +304,21 @@ function updateTrayMenu() {
 }
 
 function createTray() {
-  const icon = nativeImage.createFromBuffer(
-    Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAExJREFUOE9jZKAQMOLQ/x9NP1Uwx2iYgXgVDEwM////Z2BkZESWpEExkAcM7OzsGBbC5PHJAukm5iUGBgYmPBpGwwyECy4ZfHkMhTcAAL58G9V1V12YAAAAAElFTkSuQmCC',
-      'base64'
-    )
-  );
+  const trayPath = resolveBrandAssetPath('tray.png');
+  let icon = nativeImage.createFromPath(trayPath);
+  if (icon.isEmpty()) {
+    icon = nativeImage.createFromBuffer(
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAExJREFUOE9jZKAQMOLQ/x9NP1Uwx2iYgXgVDEwM////Z2BkZESWpEExkAcM7OzsGBbC5PHJAukm5iUGBgYmPBpGwwyECy4ZfHkMhTcAAL58G9V1V12YAAAAAElFTkSuQmCC',
+        'base64'
+      )
+    );
+  } else {
+    icon = icon.resize({ width: 16, height: 16 });
+  }
 
   tray = new Tray(icon);
-  tray.setToolTip('PET - Privacy AI Desktop Companion');
+  tray.setToolTip('Blip — Your tiny workday buddy');
   updateTrayMenu();
 
   tray.on('right-click', () => updateTrayMenu());
@@ -336,6 +352,7 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
   }
   if (updated.launchAtLogin !== prev.launchAtLogin) {
     try {
+      cleanupLegacyLoginItems(app);
       app.setLoginItemSettings({ openAtLogin: updated.launchAtLogin });
     } catch (err) {
       logger.warn('Failed to update launch-at-login:', err);
@@ -349,13 +366,29 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
   }
 }
 
+let earlyMigrationResult: ReturnType<typeof migrateLegacyUserData> | null = null;
+
 async function bootstrap() {
+  app.setAppUserModelId('com.blip.app');
+  app.setAboutPanelOptions({
+    applicationName: 'Blip',
+    applicationVersion: getAppVersionSafe(app.getVersion(), app.getAppPath()),
+    credits: 'Blip. Your tiny workday buddy.'
+  });
   const userDataDir = app.getPath('userData');
+  const migration = earlyMigrationResult || migrateLegacyUserData(userDataDir);
   logger.init(path.join(userDataDir, 'logs'));
   initOcr(userDataDir);
-  logger.info('Starting PET application...');
+  logger.info('Starting Blip application...');
+  if (migration.status === 'migrated') {
+    logger.info('[Migration] Copied legacy user data to new folder (backup kept):', {
+      copiedFiles: migration.copiedFiles
+    });
+  } else if (migration.status === 'failed') {
+    logger.warn('[Migration] Failed copying legacy user data:', migration.reason);
+  }
 
-  const dbPath = path.join(userDataDir, 'pet.db');
+  const dbPath = path.join(userDataDir, 'blip.db');
   await initDatabase(dbPath);
   classifier.initRules(userDataDir);
 
@@ -363,6 +396,7 @@ async function bootstrap() {
   petStateMachine.updateProfile({ petId: settings.petId, name: settings.petName });
 
   try {
+    cleanupLegacyLoginItems(app);
     app.setLoginItemSettings({ openAtLogin: Boolean(settings.launchAtLogin) });
   } catch {
     // Ignore
@@ -408,10 +442,13 @@ async function bootstrap() {
   summaryManager.checkCatchupOnLaunch().catch((e) => logger.warn('Catchup summary notice:', e));
 }
 
-const gotTheLock = app.requestSingleInstanceLock();
+const gotTheLock = app.requestSingleInstanceLock({ app: 'blip' });
 if (!gotTheLock) {
   app.quit();
 } else {
+  // Run userData + Local State copy before Chromium OSCrypt/whenReady initializes
+  earlyMigrationResult = migrateLegacyUserData(app.getPath('userData'));
+
   app.on('second-instance', () => {
     createDashboardWindow('dashboard');
   });

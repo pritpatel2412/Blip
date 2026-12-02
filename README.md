@@ -1,13 +1,15 @@
-# PET — Privacy-First Desktop AI Companion for Windows 11
+# Blip — Privacy-First Desktop AI Companion for Windows 11
 
-PET is a lightweight, privacy-first Windows 11 desktop companion built with **Electron, TypeScript, and React (Vite)**. It observes active window context, runs OCR locally in memory (never touching disk), and displays an animated pixel pet that reacts to your focus state. PET detects goal drift, tracks daily and weekly activity, and generates nightly reviews using **Groq**, with a fully offline fallback based on local rules and code-generated templates.
+> **Blip. Your tiny workday buddy.**
+
+Blip is a lightweight, privacy-first Windows 11 desktop companion built with **Electron, TypeScript, and React (Vite)**. It observes active window context, runs OCR locally in memory (never touching disk), and displays an animated pixel pet that reacts to your focus state. Blip detects goal drift, tracks daily and weekly activity, and generates nightly reviews using **Groq**, with a fully offline fallback based on local rules and code-generated templates.
 
 ---
 
 ## Key Features & Privacy Guarantees
 
 - **Zero Disk Screenshots.** Screen thumbnails (downscaled to a maximum width of 1280 px) are captured strictly in RAM, passed to local `tesseract.js` OCR, and dereferenced immediately. No screenshot file is ever written to disk or transmitted over the network.
-- **Local Privacy Redactor** (`src/main/privacy/redactor.ts`). Before any text leaves the machine, PET automatically masks:
+- **Local Privacy Redactor** (`src/main/privacy/redactor.ts`). Before any text leaves the machine, Blip automatically masks:
   - Email addresses (`[EMAIL]`)
   - Phone numbers (`[PHONE]`)
   - URLs with query strings (`[URL_REDACTED]`)
@@ -17,13 +19,13 @@ PET is a lightweight, privacy-first Windows 11 desktop companion built with **El
 - **Blocklist & Incognito Shield.** Password managers (1Password, Bitwarden, KeePass, etc.), banking terms, and private/incognito browsing windows are skipped completely — no screenshot, no OCR, no database entry.
 - **Encrypted Key Storage.** API keys are encrypted locally using Electron `safeStorage` (Windows DPAPI) — never stored in plain text, never logged, never bundled.
 - **Payload Inspection & Data Wipe.** Inspect the exact redacted JSON payload last sent to the LLM in Settings, or remove all local data at any time with **Delete all my data**.
-- **Full Offline Operation.** Without an API key, when a quota is reached, or when offline, PET continues to operate using local rules, the classification cache, and code-generated summary templates (`NullProvider`).
+- **Full Offline Operation.** Without an API key, when a quota is reached, or when offline, Blip continues to operate using local rules, the classification cache, and code-generated summary templates (`NullProvider`).
 
 ---
 
 ## Groq AI Configuration
 
-PET uses **Groq** (`https://api.groq.com/openai/v1/chat/completions`) by default:
+Blip uses **Groq** (`https://api.groq.com/openai/v1/chat/completions`) by default:
 
 - **Classification model:** `llama-3.1-8b-instant`
 - **Summary model:** `llama-3.3-70b-versatile`
@@ -62,7 +64,8 @@ Model availability is verified at startup via `GET /models`, with automatic fall
 - `src/db/` — SQLite persistence with schema migrations, 7-day OCR snippet auto-expiry, and encrypted settings
 - `src/ipc/` — IPC channels and handlers
 - `src/renderer/` — React + Vite UI (`PetOverlay.tsx`, `DashboardApp.tsx`, `Onboarding.tsx`, `SettingsView.tsx`)
-- `assets/pets/` — Transparent 128×128 pixel sprites plus `manifest.json` for five pets: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, and Boba
+- `assets/pets/` — Transparent 256×256 pixel sprites plus `manifest.json` for ten companions: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, Boba, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, and Sir Pickle the Knight
+- `assets/brand/` — Official Blip logo (`icon.ico`, tray icon, rounded & transparent PNG marks)
 
 ---
 
@@ -78,10 +81,10 @@ npm run build
 # Run all unit tests (classifier, redactor, Groq backoff & fallback chain, drift, pet state, summary)
 npm test
 
-# Launch the desktop app locally
+# Launch Blip locally
 npm start
 
-# Package unsigned Windows 11 NSIS installer (.exe in release/)
+# Package unsigned Windows 11 NSIS installer (release/Blip Setup <version>.exe)
 npm run dist
 ```
 

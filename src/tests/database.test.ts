@@ -17,8 +17,8 @@ describe('database engine (sql.js unified adapter)', () => {
   let dbPath: string;
 
   before(async () => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pet-db-test-'));
-    dbPath = path.join(tmpDir, 'pet-test.db');
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-db-test-'));
+    dbPath = path.join(tmpDir, 'blip-test.db');
     await initDatabase(dbPath);
   });
 
@@ -50,7 +50,7 @@ describe('database engine (sql.js unified adapter)', () => {
         `INSERT INTO segments (start_ts, end_ts, app, title, category, ocr_snippet)
          VALUES (?, ?, ?, ?, ?, ?)`
       )
-      .run(now - 5000, now, 'Code.exe', 'index.ts - Pet', 'coding', '');
+      .run(now - 5000, now, 'Code.exe', 'index.ts - Blip', 'coding', '');
 
     assert.ok(Number(insertRes.lastInsertRowid) > 0);
     assert.equal(insertRes.changes, 1);
@@ -70,7 +70,7 @@ describe('database engine (sql.js unified adapter)', () => {
     const db = getDb();
     const res = db
       .prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`)
-      .run('2026-12-01', 'Ship PET performance patch', '["coding"]', '["Code.exe"]');
+      .run('2026-12-01', 'Ship Blip performance patch', '["coding"]', '["Code.exe"]');
     assert.ok(Number(res.lastInsertRowid) > 0);
 
     await db.flush();
@@ -82,7 +82,7 @@ describe('database engine (sql.js unified adapter)', () => {
     const reloaded = getDb()
       .prepare<{ text: string }>(`SELECT text FROM goals WHERE id = ?`)
       .get(res.lastInsertRowid);
-    assert.equal(reloaded?.text, 'Ship PET performance patch');
+    assert.equal(reloaded?.text, 'Ship Blip performance patch');
   });
 
   it('cleanOldSnippets clears OCR snippets older than N days while preserving recent ones', () => {
@@ -128,8 +128,9 @@ describe('database engine (sql.js unified adapter)', () => {
     assert.equal(getSettings().driftThresholdMin, 22);
 
     getDb().prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`).run('api_key_groq', 'gsk_dummy');
-    wipeAllUserData();
-    await getDb().flush();
+
+    // Direct wipeAllUserData() must synchronously flush durability AND clear registered in-memory caches
+    await wipeAllUserData();
 
     const segmentsCount = getDb().prepare<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM segments`).get();
     assert.equal(segmentsCount?.cnt, 0);
@@ -139,5 +140,36 @@ describe('database engine (sql.js unified adapter)', () => {
 
     const petRow = getDb().prepare<{ level: number; mood: number; xp: number }>(`SELECT level, mood, xp FROM pet WHERE id = ?`).get('pet_default');
     assert.deepEqual(petRow, { level: 1, mood: 80, xp: 0 });
+
+    // Confirm reload from disk immediately after await wipeAllUserData() reflects the wipe cleanly
+    closeDatabase();
+    await initDatabase(dbPath);
+    const reloadedSegments = getDb().prepare<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM segments`).get();
+    assert.equal(reloadedSegments?.cnt, 0);
+  });
+
+  it('persists tail mutations synchronously on close even if async flush ran concurrently', async () => {
+    const db = getDb();
+    db.prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`).run(
+      '2026-12-02',
+      'First flush target',
+      '["coding"]',
+      '["Code"]'
+    );
+    const pendingFlush = db.flush();
+
+    // Mutate right after starting async flush and close immediately
+    db.prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`).run(
+      '2026-12-02',
+      'Tail mutation before quit',
+      '["coding"]',
+      '["Code"]'
+    );
+    closeDatabase();
+    await pendingFlush;
+
+    await initDatabase(dbPath);
+    const rows = getDb().prepare<{ text: string }>(`SELECT text FROM goals WHERE date = '2026-12-02'`).all();
+    assert.ok(rows.some((r) => r.text === 'Tail mutation before quit'));
   });
 });

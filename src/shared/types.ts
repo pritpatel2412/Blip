@@ -181,3 +181,9 @@ export interface KeyTestResult {
   message: string;
   models?: string[];
 }
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  tagline: string;
+}

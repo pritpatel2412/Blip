@@ -6,7 +6,7 @@ describe('Classifier Rules, Validation & Cache Keys', () => {
   const classifier = new Classifier();
 
   test('classifies coding apps, URLs, and tools by rule', () => {
-    const res1 = classifier.classifyByRule('Code', 'index.ts - pet-desktop');
+    const res1 = classifier.classifyByRule('Code', 'index.ts - blip');
     assert.ok(res1);
     assert.strictEqual(res1.category, 'coding');
 

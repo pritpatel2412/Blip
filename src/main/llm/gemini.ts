@@ -1,8 +1,9 @@
-import { LLMProvider, ChatOptions } from './provider';
+import { LLMProvider, ChatOptions, parseJsonResponse } from './provider';
 import { getApiKey } from '../../db/settings';
 import { getDb } from '../../db/database';
 import { payloadTracker } from '../privacy/payloadTracker';
 import { logger } from '../logger';
+import { getLocalDateString } from '../../shared/date';
 
 export interface GeminiConfig {
   apiKey?: string;
@@ -29,7 +30,7 @@ export class GeminiProvider implements LLMProvider {
   private trackUsage(tokens: number = 0) {
     try {
       const db = getDb();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateString();
       db.prepare(`
         INSERT INTO daily_usage (date, provider, request_count, token_count)
         VALUES (?, 'gemini', 1, ?)
@@ -79,7 +80,16 @@ export class GeminiProvider implements LLMProvider {
       payload.systemInstruction = { parts: [{ text: systemMsgs }] };
     }
 
+    const externalSignal = opts?.signal;
+    if (externalSignal?.aborted) {
+      throw new Error(`Gemini request timed out after ${timeoutMs}ms`);
+    }
+
     const controller = new AbortController();
+    const onParentAbort = () => controller.abort();
+    if (externalSignal) {
+      externalSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     if ((timer as any).unref) (timer as any).unref();
 
@@ -92,6 +102,7 @@ export class GeminiProvider implements LLMProvider {
       });
 
       clearTimeout(timer);
+      if (externalSignal) externalSignal.removeEventListener('abort', onParentAbort);
 
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
@@ -101,7 +112,9 @@ export class GeminiProvider implements LLMProvider {
       }
 
       const data: any = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const text = typeof data?.candidates?.[0]?.content?.parts?.[0]?.text === 'string'
+        ? data.candidates[0].content.parts[0].text
+        : '';
       const tokens = data?.usageMetadata?.totalTokenCount || 0;
       this.trackUsage(tokens);
 
@@ -113,10 +126,11 @@ export class GeminiProvider implements LLMProvider {
         responseSnippet: text.slice(0, 300)
       });
 
-      return JSON.parse(text);
+      return parseJsonResponse(text);
     } catch (err: any) {
       clearTimeout(timer);
-      if (err.name === 'AbortError') {
+      if (externalSignal) externalSignal.removeEventListener('abort', onParentAbort);
+      if (err.name === 'AbortError' || externalSignal?.aborted) {
         throw new Error(`Gemini request timed out after ${timeoutMs}ms`);
       }
       throw err;

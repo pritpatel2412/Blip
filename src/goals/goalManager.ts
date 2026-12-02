@@ -1,7 +1,8 @@
-import { getDb } from '../db/database';
+import { getDb, onDataWipe } from '../db/database';
 import { getSettings } from '../db/settings';
 import { logger } from '../main/logger';
 import { Goal, ActivityCategory, ActivitySegment } from '../shared/types';
+import { getLocalDateString } from '../shared/date';
 
 export interface FocusSession {
   isActive: boolean;
@@ -22,6 +23,10 @@ export class GoalManager {
 
   private todayGoalsCache: { date: string; goals: Goal[] } | null = null;
 
+  constructor() {
+    onDataWipe(() => this.clearCache());
+  }
+
   public clearCache(): void {
     this.todayGoalsCache = null;
   }
@@ -35,7 +40,7 @@ export class GoalManager {
   }
 
   public getTodayString(): string {
-    return new Date().toISOString().slice(0, 10);
+    return getLocalDateString();
   }
 
   public getTodayGoals(): Goal[] {

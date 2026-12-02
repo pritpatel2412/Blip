@@ -1,4 +1,5 @@
 import { desktopCapturer, powerMonitor } from 'electron';
+import path from 'path';
 import { getActiveWindow, WindowInfo, disposeActiveWin } from './activeWin';
 import { runOcr } from './ocrWorker';
 import { getSettings } from '../db/settings';
@@ -19,8 +20,10 @@ export type PauseListener = (isPaused: boolean) => void;
 
 export class CaptureManager {
   private timer: NodeJS.Timeout | null = null;
-  private isPaused: boolean = false;
+  private userPaused: boolean = false;
+  private suspendedBySystem: boolean = false;
   private isScreenLocked: boolean = false;
+  private isStopped: boolean = false;
   private lastCapturedWindow: WindowInfo | null = null;
   private lastScreenshotTime: number = 0;
   private ocrInFlight: boolean = false;
@@ -56,18 +59,28 @@ export class CaptureManager {
       });
 
       powerMonitor.on('suspend', () => {
-        this.isPaused = true;
-        this.finalizeCurrentSegment();
+        this.handleSystemSuspend();
       });
 
       powerMonitor.on('resume', () => {
-        this.isPaused = false;
-        this.consecutiveCaptureFailures = 0;
-        this.captureBackoffUntil = Date.now() + 2500;
+        this.handleSystemResume();
       });
     } catch (err) {
       logger.debug('[Capture] powerMonitor unavailable (headless/test):', err);
     }
+  }
+
+  public handleSystemSuspend(): void {
+    this.suspendedBySystem = true;
+    this.finalizeCurrentSegment();
+  }
+
+  public handleSystemResume(): void {
+    this.suspendedBySystem = false;
+    this.consecutiveCaptureFailures = 0;
+    this.captureBackoffUntil = Date.now() + 2500;
+    // Re-emit user pause state so tray/overlay remain accurate after wake
+    this.notifyPauseListeners(this.userPaused);
   }
 
   public subscribe(listener: SegmentListener) {
@@ -78,11 +91,7 @@ export class CaptureManager {
     this.pauseListeners.push(listener);
   }
 
-  public setPaused(paused: boolean) {
-    this.isPaused = paused;
-    if (paused) {
-      this.finalizeCurrentSegment();
-    }
+  private notifyPauseListeners(paused: boolean) {
     for (const listener of this.pauseListeners) {
       try {
         listener(paused);
@@ -92,8 +101,16 @@ export class CaptureManager {
     }
   }
 
+  public setPaused(paused: boolean) {
+    this.userPaused = paused;
+    if (paused) {
+      this.finalizeCurrentSegment();
+    }
+    this.notifyPauseListeners(paused);
+  }
+
   public getIsPaused(): boolean {
-    return this.isPaused;
+    return this.userPaused;
   }
 
   public getLastIdleSeconds(): number {
@@ -105,6 +122,7 @@ export class CaptureManager {
   }
 
   public start() {
+    this.isStopped = false;
     const settings = getSettings();
     const targetMs = Math.max(2, settings.captureIntervalSec || 5) * 1000;
     if (this.timer && this.intervalMs === targetMs) return;
@@ -118,6 +136,7 @@ export class CaptureManager {
   }
 
   public restart() {
+    this.ocrInFlight = false;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
@@ -126,6 +145,8 @@ export class CaptureManager {
   }
 
   public stop() {
+    this.isStopped = true;
+    this.ocrInFlight = false;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
@@ -192,8 +213,25 @@ export class CaptureManager {
     }
   }
 
+  public static isSystemLockOrUac(appName: string, processPath?: string): boolean {
+    const lowerApp = (appName || '').toLowerCase();
+    const exeBase = processPath
+      ? path.win32.basename(processPath, '.exe').toLowerCase()
+      : lowerApp;
+    return (
+      exeBase === 'lockapp' ||
+      exeBase === 'logonui' ||
+      exeBase === 'consent' ||
+      lowerApp === 'lockapp' ||
+      lowerApp === 'logonui' ||
+      lowerApp === 'consent' ||
+      lowerApp.includes('consent ui') ||
+      lowerApp.includes('windows default lock')
+    );
+  }
+
   private async tick() {
-    if (this.isPaused || this.isScreenLocked) {
+    if (this.isStopped || this.userPaused || this.suspendedBySystem || this.isScreenLocked) {
       return;
     }
 
@@ -224,13 +262,13 @@ export class CaptureManager {
     const windowUrl = windowInfo.url;
     this.lastIsFullscreen = Boolean(windowInfo.isFullscreen);
 
-    // Skip PET's own window, Windows lock/UAC prompts, & blocklisted windows completely
-    const lowerApp = appName.toLowerCase();
+    // Skip Blip's own window, Windows lock/UAC prompts, & blocklisted windows completely
+    const lowerTitle = windowTitle.toLowerCase().trim();
     if (
-      lowerApp === 'lockapp' ||
-      lowerApp === 'logonui' ||
-      lowerApp === 'consent' ||
-      windowTitle.toLowerCase().includes('pet - privacy companion') ||
+      CaptureManager.isSystemLockOrUac(appName, windowInfo.processPath) ||
+      lowerTitle === 'blip' ||
+      lowerTitle.startsWith('blip —') ||
+      lowerTitle.includes('pet - privacy companion') ||
       this.isBlocklisted(appName, windowTitle, windowUrl, settings.blocklist)
     ) {
       this.finalizeCurrentSegment();
@@ -267,17 +305,31 @@ export class CaptureManager {
       this.lastScreenshotTime = now;
       void (async () => {
         let imageBuffer: Buffer | null = null;
+        let ocrTimer: NodeJS.Timeout | undefined;
         try {
-          imageBuffer = await this.takeScreenshotThumbnail();
-          if (!imageBuffer) return;
-          const snippet = await runOcr(imageBuffer, settings.ocrMinIntervalSec || 30);
-          if (snippet && !targetSegment.ocr_snippet) {
+          const timeoutPromise = new Promise<null>((resolve) => {
+            ocrTimer = setTimeout(() => {
+              logger.warn('[Capture] Async OCR job timed out after 35s; releasing latch.');
+              resolve(null);
+            }, 35000);
+            if (ocrTimer.unref) ocrTimer.unref();
+          });
+
+          const job = (async () => {
+            imageBuffer = await this.takeScreenshotThumbnail();
+            if (!imageBuffer || this.isStopped) return null;
+            return await runOcr(imageBuffer, settings.ocrMinIntervalSec || 30);
+          })();
+
+          const snippet = await Promise.race([job, timeoutPromise]);
+          if (snippet && !this.isStopped && !targetSegment.ocr_snippet && targetSegment.id) {
             targetSegment.ocr_snippet = snippet;
-            this.updateDbSegment(targetSegment);
+            this.updateDbSegmentOcr(targetSegment.id, snippet);
           }
         } catch (err) {
           logger.debug('[Capture] Async OCR failed:', err);
         } finally {
+          if (ocrTimer) clearTimeout(ocrTimer);
           imageBuffer = null;
           this.ocrInFlight = false;
         }
@@ -365,6 +417,16 @@ export class CaptureManager {
       segment.id = res.lastInsertRowid;
     } catch (err) {
       logger.error('[Capture] Failed to insert segment:', err);
+    }
+  }
+
+  public updateDbSegmentOcr(segmentId: number, snippet: string) {
+    if (!segmentId) return;
+    try {
+      const db = getDb();
+      db.prepare('UPDATE segments SET ocr_snippet = ? WHERE id = ?').run(snippet, segmentId);
+    } catch (err) {
+      logger.error('[Capture] Failed to patch segment OCR:', err);
     }
   }
 

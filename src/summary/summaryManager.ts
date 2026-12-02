@@ -4,6 +4,7 @@ import { llmManager } from '../main/llm';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
 import { DailySummaryData, WeeklyReviewData } from '../shared/types';
+import { getLocalDateString, getPreviousLocalDateString } from '../shared/date';
 import { aggregateDaySegments, buildTemplateDailySummary } from './summaryAggregator';
 
 export class SummaryManager {
@@ -25,7 +26,7 @@ export class SummaryManager {
   }
 
   public async checkCatchupOnLaunch(nowMs: number = Date.now()): Promise<DailySummaryData | null> {
-    const yesterday = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const yesterday = getPreviousLocalDateString(nowMs);
     const db = getDb();
     const existing = db.prepare('SELECT date FROM daily_summaries WHERE date = ?').get(yesterday);
     if (!existing) {
@@ -52,7 +53,7 @@ export class SummaryManager {
 
     // Trigger at or after summaryTime if today hasn't been summarized yet
     if (nowMins >= targetMins) {
-      const today = now.toISOString().slice(0, 10);
+      const today = getLocalDateString(now);
       const db = getDb();
       const existing = db.prepare('SELECT date FROM daily_summaries WHERE date = ?').get(today);
       if (!existing) {
@@ -100,7 +101,7 @@ export class SummaryManager {
         notable_activity_labels: aggr.notable_labels
       };
 
-      const prompt = `You are PET, an encouraging privacy-first AI companion.
+      const prompt = `You are Blip ("Blip. Your tiny workday buddy."), an encouraging privacy-first AI companion.
 Analyze the user's daily activity aggregates and return a constructive summary.
 
 Rules:
@@ -119,7 +120,7 @@ ${JSON.stringify(promptData, null, 2)}`;
       const messages = [
         {
           role: 'system',
-          content: 'You are PET companion. Provide encouraging, analytical daily review in strict JSON format.'
+          content: 'You are Blip, a tiny workday buddy companion. Provide encouraging, analytical daily review in strict JSON format.'
         },
         {
           role: 'user',

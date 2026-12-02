@@ -8,6 +8,13 @@ let workerPromise: Promise<Worker> | null = null;
 let workerIdleTimer: NodeJS.Timeout | null = null;
 let lastOcrTime: number = 0;
 let tessCachePath: string | undefined;
+let workerFactoryForTest: (() => Promise<Pick<Worker, 'recognize' | 'terminate'>>) | null = null;
+
+export function setOcrWorkerFactoryForTest(
+  factory: (() => Promise<Pick<Worker, 'recognize' | 'terminate'>>) | null
+): void {
+  workerFactoryForTest = factory;
+}
 
 const WORKER_IDLE_TIMEOUT_MS = 15 * 60 * 1000; // Unload after 15 min idle to keep RAM bounded
 
@@ -19,17 +26,20 @@ export function initOcr(userDataDir: string): void {
   tessCachePath = dir;
 }
 
-async function getWorker(): Promise<Worker> {
+async function getWorker(): Promise<Pick<Worker, 'recognize' | 'terminate'>> {
   if (workerIdleTimer) {
     clearTimeout(workerIdleTimer);
     workerIdleTimer = null;
   }
   if (ocrWorker) return ocrWorker;
   if (!workerPromise) {
-    workerPromise = createWorker('eng', 1, {
-      ...(tessCachePath ? { cachePath: tessCachePath } : {}),
-      logger: () => {}
-    })
+    const createPromise = workerFactoryForTest
+      ? workerFactoryForTest()
+      : createWorker('eng', 1, {
+          ...(tessCachePath ? { cachePath: tessCachePath } : {}),
+          logger: () => {}
+        });
+    workerPromise = Promise.resolve(createPromise as Promise<Worker>)
       .then((w) => {
         ocrWorker = w;
         workerPromise = null;
@@ -37,6 +47,7 @@ async function getWorker(): Promise<Worker> {
       })
       .catch((err) => {
         workerPromise = null;
+        ocrWorker = null;
         throw err;
       });
   }
@@ -61,13 +72,16 @@ export async function runOcr(imageBuffer: Buffer, minIntervalSec: number = 30): 
   try {
     const worker = await getWorker();
     const ret = await worker.recognize(imageBuffer);
-    armIdleTimeout();
     return ret.data.text?.replace(/\s+/g, ' ').trim().slice(0, 1500) || '';
   } catch (err) {
-    logger.warn('[OCR] Recognition error:', err);
+    logger.warn('[OCR] Recognition error; resetting worker:', err);
+    await terminateOcr();
     return '';
   } finally {
     (imageBuffer as any) = null;
+    if (ocrWorker) {
+      armIdleTimeout();
+    }
   }
 }
 
@@ -76,6 +90,7 @@ export async function terminateOcr(): Promise<void> {
     clearTimeout(workerIdleTimer);
     workerIdleTimer = null;
   }
+  workerPromise = null;
   if (ocrWorker) {
     const w = ocrWorker;
     ocrWorker = null;

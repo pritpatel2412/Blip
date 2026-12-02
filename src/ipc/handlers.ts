@@ -5,10 +5,12 @@ import { captureManager } from '../capture/captureManager';
 import { goalManager } from '../goals/goalManager';
 import { summaryManager } from '../summary/summaryManager';
 import { classifier } from '../classify/classifier';
-import { clearSettingsCache, getSettings, saveSettings, setApiKey, hasApiKey } from '../db/settings';
+import { getSettings, saveSettings, setApiKey, hasApiKey } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { payloadTracker } from '../main/privacy/payloadTracker';
 import { wipeAllUserData, getDb } from '../db/database';
+import { getAppVersionSafe } from '../main/migration';
+import { getLocalDateString } from '../shared/date';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
 export interface HandlerCallbacks {
@@ -163,7 +165,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
       { label: '📊 Open Dashboard', click: () => openDashboard() },
       { label: '⚙ Settings', click: () => openSettings() },
       { type: 'separator' },
-      { label: 'Quit PET', click: () => app.quit() }
+      { label: 'Quit Blip', click: () => app.quit() }
     ]);
     menu.popup({ window: win || undefined });
   });
@@ -217,12 +219,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   // Summary handlers
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GET_DAILY, (_event, dateStr?: string) => {
-    const targetDate = dateStr || new Date().toISOString().slice(0, 10);
+    const targetDate = dateStr || getLocalDateString();
     return summaryManager.getDailySummary(targetDate);
   });
 
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GENERATE_DAILY, async (_event, dateStr?: string) => {
-    const targetDate = dateStr || new Date().toISOString().slice(0, 10);
+    const targetDate = dateStr || getLocalDateString();
     return await summaryManager.generateDailySummary(targetDate, false);
   });
 
@@ -232,7 +234,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   ipcMain.handle(IPC_CHANNELS.TIMELINE_GET_TODAY, () => {
     const db = getDb();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateString();
     const startOfDay = new Date(`${today}T00:00:00`).getTime();
     const endOfDay = new Date(`${today}T23:59:59.999`).getTime();
 
@@ -310,13 +312,11 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return payloadTracker.getLast();
   });
 
-  ipcMain.handle(IPC_CHANNELS.DB_WIPE_ALL_DATA, () => {
-    wipeAllUserData();
-    clearSettingsCache();
-    goalManager.clearCache();
-    petStateMachine.clearCache();
+  ipcMain.handle(IPC_CHANNELS.DB_WIPE_ALL_DATA, async () => {
+    await wipeAllUserData();
     payloadTracker.clear();
     petStateMachine.updateProfile({ level: 1, mood: 80, xp: 0 });
+    await getDb().flush();
     return true;
   });
 
@@ -337,6 +337,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
   ipcMain.on(IPC_CHANNELS.WINDOW_QUIT, () => {
     app.quit();
   });
+
+  ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, () => ({
+    name: 'Blip',
+    version: getAppVersionSafe(app.getVersion(), app.getAppPath()),
+    tagline: 'Blip. Your tiny workday buddy.'
+  }));
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {
     const win = BrowserWindow.fromWebContents(event.sender);

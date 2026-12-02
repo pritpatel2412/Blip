@@ -23,6 +23,7 @@ import {
   HourlyFocusPoint,
   CategoryBreakdownItem
 } from '../shared/types';
+import { getLocalDateString } from '../shared/date';
 
 interface DashboardProps {
   onOpenSettings: () => void;
@@ -42,7 +43,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
     hourlyFocus: HourlyFocusPoint[];
     categoryBreakdown: CategoryBreakdownItem[];
   }>({
-    date: new Date().toISOString().slice(0, 10),
+    date: getLocalDateString(),
     segments: [],
     focusScore: 0,
     activeMinutes: 0,
@@ -259,8 +260,15 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
           flexShrink: 0
         }}
       >
-        {/* Left: Companion Identity */}
+        {/* Left: Blip Brand & Companion Identity */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <img
+            src="./assets/brand/blip-logo.png"
+            alt="Blip"
+            title="Blip — Your tiny workday buddy"
+            style={{ width: 28, height: 28, borderRadius: 7, flexShrink: 0 }}
+          />
+          <div style={{ width: 1, height: 20, background: 'var(--hairline-soft)' }} />
           <div
             style={{
               width: 36,

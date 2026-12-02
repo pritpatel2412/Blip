@@ -1,8 +1,9 @@
-import { LLMProvider, ChatOptions } from './provider';
+import { LLMProvider, ChatOptions, parseJsonResponse } from './provider';
 import { getApiKey, getSettings } from '../../db/settings';
 import { getDb } from '../../db/database';
 import { payloadTracker } from '../privacy/payloadTracker';
 import { logger } from '../logger';
+import { getLocalDateString } from '../../shared/date';
 
 export interface GroqConfig {
   apiKey?: string;
@@ -14,35 +15,12 @@ export interface GroqConfig {
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// Non-chat, safety-classifier, audio, or agentic models that must never be picked for JSON generation
-const NON_CHAT_MODEL_RE = /(whisper|tts|orpheus|playai|guard|safeguard|prompt-guard|compound|allam|distil)/i;
+// Non-chat, safety-classifier, audio, or compound-tool models anchored cleanly (allows allam-2-7b & deepseek-r1-distill-*)
+const NON_CHAT_MODEL_RE = /(?:whisper|tts|orpheus|playai|llama-guard|prompt-guard|safeguard|groq\/compound|compound-beta|distil-whisper)/i;
 const modelsWithoutJsonMode = new Set<string>();
 
 export function isNonChatGroqModel(modelId: string): boolean {
   return NON_CHAT_MODEL_RE.test(modelId);
-}
-
-function parseJsonResponse(raw: string): any {
-  const trimmed = raw.trim();
-  if (!trimmed) return {};
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    // Strip ```json ... ``` fences or surrounding explanation prose when json_object mode is unavailable
-    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    if (fenced && fenced[1]) {
-      return JSON.parse(fenced[1].trim());
-    }
-    const objStart = trimmed.indexOf('{');
-    const arrStart = trimmed.indexOf('[');
-    const start =
-      objStart === -1 ? arrStart : arrStart === -1 ? objStart : Math.min(objStart, arrStart);
-    const end = Math.max(trimmed.lastIndexOf('}'), trimmed.lastIndexOf(']'));
-    if (start !== -1 && end > start) {
-      return JSON.parse(trimmed.slice(start, end + 1));
-    }
-    throw new Error(`Invalid JSON response from Groq: ${trimmed.slice(0, 120)}`);
-  }
 }
 
 export class GroqProvider implements LLMProvider {
@@ -114,7 +92,7 @@ export class GroqProvider implements LLMProvider {
     try {
       const db = getDb();
       const settings = getSettings();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateString();
       const row = db
         .prepare("SELECT request_count FROM daily_usage WHERE date = ? AND provider = 'groq'")
         .get(today);
@@ -133,7 +111,7 @@ export class GroqProvider implements LLMProvider {
   private trackUsage(tokens: number = 0) {
     try {
       const db = getDb();
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalDateString();
       db.prepare(`
         INSERT INTO daily_usage (date, provider, request_count, token_count)
         VALUES (?, 'groq', 1, ?)
@@ -160,6 +138,7 @@ export class GroqProvider implements LLMProvider {
 
     const isSummary = opts?.isSummary ?? false;
     const timeoutMs = opts?.timeoutMs || (isSummary ? 60000 : 20000);
+    const externalSignal = opts?.signal;
     const defaultModel = isSummary ? this.summaryModel : this.classifyModel;
     const requestedModel = opts?.model || defaultModel;
     const model = isNonChatGroqModel(requestedModel) ? defaultModel : requestedModel;
@@ -167,11 +146,37 @@ export class GroqProvider implements LLMProvider {
     let useJsonMode = !modelsWithoutJsonMode.has(model);
     let retriedWithoutJsonMode = false;
 
+    const sleepAbortable = async (ms: number) => {
+      if (externalSignal?.aborted) {
+        throw new Error(`Groq request aborted after ${timeoutMs}ms deadline`);
+      }
+      if (!externalSignal) {
+        await this.sleepFn(ms);
+        return;
+      }
+      await new Promise<void>((resolve, reject) => {
+        const onAbort = () => reject(new Error(`Groq request aborted after ${timeoutMs}ms deadline`));
+        externalSignal.addEventListener('abort', onAbort, { once: true });
+        this.sleepFn(ms)
+          .then(() => {
+            externalSignal.removeEventListener('abort', onAbort);
+            resolve();
+          })
+          .catch((e) => {
+            externalSignal.removeEventListener('abort', onAbort);
+            reject(e);
+          });
+      });
+    };
+
     let attempt = 0;
     const maxAttempts = 3;
     let baseDelayMs = 1000;
 
     while (attempt < maxAttempts) {
+      if (externalSignal?.aborted) {
+        throw new Error(`Groq request aborted after ${timeoutMs}ms deadline`);
+      }
       attempt++;
       const payload: Record<string, any> = {
         model,
@@ -183,6 +188,10 @@ export class GroqProvider implements LLMProvider {
       }
 
       const controller = new AbortController();
+      const onParentAbort = () => controller.abort();
+      if (externalSignal) {
+        externalSignal.addEventListener('abort', onParentAbort, { once: true });
+      }
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       if ((timer as any).unref) (timer as any).unref();
 
@@ -198,10 +207,11 @@ export class GroqProvider implements LLMProvider {
         });
 
         clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener('abort', onParentAbort);
 
         if (response.status === 429 || (response.status >= 500 && response.status < 600)) {
           const isRateLimit = response.status === 429;
-          if (attempt >= maxAttempts) {
+          if (attempt >= maxAttempts || externalSignal?.aborted) {
             const errBody = await response.text().catch(() => '');
             const err: any = new Error(
               `Groq HTTP ${response.status} (${isRateLimit ? 'Rate Limited' : 'Server Error'}): ${errBody}`
@@ -220,7 +230,7 @@ export class GroqProvider implements LLMProvider {
             }
           }
 
-          await this.sleepFn(waitMs);
+          await sleepAbortable(waitMs);
           baseDelayMs *= 2;
           continue;
         }
@@ -246,7 +256,9 @@ export class GroqProvider implements LLMProvider {
         }
 
         const data: any = await response.json();
-        const contentStr = data?.choices?.[0]?.message?.content || '{}';
+        const contentStr = typeof data?.choices?.[0]?.message?.content === 'string'
+          ? data.choices[0].message.content
+          : '';
         const totalTokens = data?.usage?.total_tokens || 0;
         this.trackUsage(totalTokens);
 
@@ -261,13 +273,14 @@ export class GroqProvider implements LLMProvider {
         return parseJsonResponse(contentStr);
       } catch (err: any) {
         clearTimeout(timer);
-        if (err.name === 'AbortError') {
+        if (externalSignal) externalSignal.removeEventListener('abort', onParentAbort);
+        if (err.name === 'AbortError' || externalSignal?.aborted) {
           throw new Error(`Groq request timed out after ${timeoutMs}ms`);
         }
         if (attempt >= maxAttempts || err.status === 400 || err.status === 401 || err.status === 403 || err.status === 404) {
           throw err;
         }
-        await this.sleepFn(baseDelayMs);
+        await sleepAbortable(baseDelayMs);
         baseDelayMs *= 2;
       }
     }
