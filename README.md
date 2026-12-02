@@ -1,107 +1,91 @@
-# Blip — Privacy-First Desktop AI Companion for Windows 11
+# Blip — Privacy-First Desktop Companion for Windows 11
 
 > **Blip. Your tiny workday buddy.**
 
-Blip is a lightweight, privacy-first Windows 11 desktop companion built with **Electron, TypeScript, and React (Vite)**. It observes active window context, runs OCR locally in memory (never touching disk), and displays an animated pixel pet that reacts to your focus state. Blip detects goal drift, tracks daily and weekly activity, and generates nightly reviews using **Groq**, with a fully offline fallback based on local rules and code-generated templates.
+Blip is a lightweight desktop companion built with **Electron, TypeScript, and React (Vite)**. A tiny pixel pet lives on your screen, follows your workday from local activity signals, keeps you on today's goal with gentle nudges — never a lecture — and writes an evidence-backed nightly reflection: what moved forward, what pulled your attention, and one small experiment for tomorrow.
+
+![Blip demo — the pixel pet's states and the daily timeline](docs/blip-readme.gif)
+
+*Mochi cycling through her states while the day's timeline assembles.*
 
 ---
 
-## Key Features & Privacy Guarantees
+## What Blip Does
 
-- **Zero Disk Screenshots.** Screen thumbnails (downscaled to a maximum width of 1280 px) are captured strictly in RAM, passed to local `tesseract.js` OCR, and dereferenced immediately. No screenshot file is ever written to disk or transmitted over the network.
-- **Local Privacy Redactor** (`src/main/privacy/redactor.ts`). Before any text leaves the machine, Blip automatically masks:
-  - Email addresses (`[EMAIL]`)
-  - Phone numbers (`[PHONE]`)
-  - URLs with query strings (`[URL_REDACTED]`)
-  - Numbers with 6 or more digits (`[NUMBER]`, e.g. OTPs, bank account fragments)
-  - API keys and tokens (`gsk_`, `sk-`, `AIza`, JWTs, hex/base64 strings of 32+ characters) (`[KEY_REDACTED]` / `[TOKEN_REDACTED]`)
-- **Titles-Only Mode.** When enabled in Settings, OCR is skipped entirely and only the app name and window title are processed.
-- **Blocklist & Incognito Shield.** Password managers (1Password, Bitwarden, KeePass, etc.), banking terms, and private/incognito browsing windows are skipped completely — no screenshot, no OCR, no database entry.
-- **Encrypted Key Storage.** API keys are encrypted locally using Electron `safeStorage` (Windows DPAPI) — never stored in plain text, never logged, never bundled.
-- **Payload Inspection & Data Wipe.** Inspect the exact redacted JSON payload last sent to the LLM in Settings, or remove all local data at any time with **Delete all my data**.
-- **Full Offline Operation.** Without an API key, when a quota is reached, or when offline, Blip continues to operate using local rules, the classification cache, and code-generated summary templates (`NullProvider`).
+- **A living pixel pet.** 10 companions, 8 states each (`idle`, `focused`, `distracted`, `alert`, `celebrate`, `sleepy`, `sleeping`, `thinking`), mood (0–100), XP, and 3 growth levels — all reacting to your real activity.
+- **Morning goals.** Set 1–3 goals with category chips and optional apps. Blip matches your activity against them and nudges you when you drift (default: after 10 minutes off-goal, at most 6 nudges a day, never during meetings or fullscreen).
+- **Focus sprints.** 25/50-minute sessions from the tray, the pet menu, or the dashboard.
+- **A real timeline.** Dashboard with today's Focus Score, active time, context switches, category breakdown, hourly cadence, and a live activity stream.
+- **Nightly reflection.** At 22:00 (configurable), Blip compiles your day into headline, daily wins, attention traps, and one experiment for tomorrow — with a warm note from your pet. Weekly review compares this week against last week, computed locally.
+- **Works fully offline.** Without an API key, everything runs on local rules, a classification cache, and code-generated templates.
 
----
+## Privacy Guarantees
 
-## Groq AI Configuration
+- **Zero screenshots on disk.** Screen thumbnails (downscaled to ≤900 px) are captured strictly in RAM, passed to local `tesseract.js` OCR, and dereferenced immediately. No screenshot file is ever written to disk or transmitted over the network. OCR text snippets are stored locally and auto-cleared after 7 days.
+- **Local privacy redactor** (`src/main/privacy/redactor.ts`). Before any text leaves the machine, Blip masks emails (`[EMAIL]`), phone numbers (`[PHONE]`), URLs with query strings (`[URL_REDACTED]`), 6+ digit numbers (`[NUMBER]`), and API keys/tokens (`[KEY_REDACTED]` / `[TOKEN_REDACTED]`).
+- **Titles-Only Mode.** Skip screenshots and OCR entirely — app name and window title only.
+- **Blocklist shield.** Password managers, banking terms, and private/incognito windows are skipped completely: no screenshot, no OCR, no database entry. (Editable, defaults shipped.)
+- **Encrypted key storage.** API keys are encrypted with Electron `safeStorage` (Windows DPAPI) — never plain text, never logged.
+- **Payload inspection & data wipe.** See the exact redacted JSON last sent to the LLM in Settings, or remove everything with **Delete all my data**.
+- **Pause anytime.** Global hotkey (`Ctrl+Alt+P`), tray menu, or dashboard — capture also auto-pauses on lock/suspend.
 
-Blip uses **Groq** (`https://api.groq.com/openai/v1/chat/completions`) by default:
+## What Is Sent When AI Is Enabled
 
-- **Classification model:** `llama-3.1-8b-instant`
-- **Summary model:** `llama-3.3-70b-versatile`
+Images are **never** sent. With an API key configured, only redacted text leaves the device:
 
-Model availability is verified at startup via `GET /models`, with automatic fallback to any available Llama model. Requests use exponential backoff, honor `Retry-After` on HTTP 429/5xx responses, and can optionally fall back to Gemini (`GeminiProvider`).
+- **Batch classification** (every 5 minutes, only windows local rules couldn't classify): app name, redacted window title, and up to 300 characters of redacted OCR text (omitted entirely in Titles-Only Mode).
+- **Nightly summary** (22:00 default, with catch-up on launch): daily aggregates only — active hours, category durations, top 5 apps, longest focus streak, context-switch count, goal completion, best/worst hour, and up to 10 redacted activity labels. Raw OCR is never sent.
 
-### Groq API Key Setup
+No API key? Nothing is sent at all.
 
-1. Open [console.groq.com/keys](https://console.groq.com/keys) and sign in (a free account is sufficient).
-2. Click **Create API Key** and copy the generated `gsk_...` key.
-3. Paste the key during **Onboarding**, or later under **Settings > AI Provider Chain & Credentials**, then click **Test key** to verify connectivity.
+## AI Providers
 
----
+Groq by default, Gemini optional, offline always:
 
-## Exactly What Data Is Sent When AI Is Enabled
+| Role | Default model |
+|---|---|
+| Classification | `llama-3.1-8b-instant` |
+| Nightly summary | `llama-3.3-70b-versatile` |
 
-- **Images:** Never sent.
-- **Batch Classification (every 5 minutes, unknown windows only):**
-  - App name (e.g. `chrome`)
-  - Window title (redacted)
-  - Up to 300 characters of redacted OCR text (omitted entirely in Titles-Only Mode)
-- **Nightly Summary (22:00 by default, or catch-up on launch):**
-  - Compiled daily aggregates only: active hours, category durations, top 5 app names, longest focus streak, context-switch count, goal completion percentage, best/worst hour, and up to 10 notable redacted activity labels.
-  - Raw OCR text is never sent.
+Model availability is verified at startup with automatic fallback to any available Llama model. Requests use exponential backoff, honor `Retry-After` on 429/5xx, and fall back through the provider order (Groq → Gemini → offline rules) configured in **Settings → AI Provider & Credentials**. Daily request limits and usage stats are tracked locally.
 
----
+**Setup:** create a free key at [console.groq.com/keys](https://console.groq.com/keys) and paste it during onboarding, or later under Settings, then click **Test key**.
+
+## Controls
+
+- **Right-click the pet:** Pause/Resume, 25m/50m Focus Sprint, Open Dashboard, Settings, Quit
+- **Double-click the pet or tray icon:** open the Dashboard
+- **Drag the pet:** move it anywhere; the position is persisted
+- **Tap the pet:** mood +1 · **Triple-tap:** celebrate · **Global hotkey `Ctrl+Alt+P`:** pause/resume
 
 ## Architecture (`src/`)
 
-- `src/main/` — Electron main process, tray icon, global pause hotkey (`Ctrl+Alt+P`), rotating logger, and the LLM layer (`LLMProvider`, `GroqProvider`, `GeminiProvider`, `NullProvider`, `LLMManager`), plus privacy components (`redactor.ts`, `payloadTracker.ts`)
-- `src/capture/` — 5-second active-window loop (`activeWin.ts`), idle/lock detection, in-memory `desktopCapturer`, and `tesseract.js` OCR (`ocrWorker.ts`)
-- `src/classify/` — Editable `rules.json` (app/title/URL rules), normalized classification cache, 5-minute single-request LLM batching, and hourly focus scoring
-- `src/goals/` — Daily goals (1–3), 25/50-minute focus sprints, and configurable drift detection
-- `src/pet/` — 8-state machine (`idle`, `focused`, `distracted`, `sleepy`, `celebrate`, `alert`, `sleeping`, `thinking`), mood (0–100), 3 growth levels, and nudge templates
-- `src/summary/` — Daily aggregates, strict-JSON LLM summaries with code-template fallback, catch-up on wake/launch, and weekly review comparison
-- `src/db/` — SQLite persistence with schema migrations, 7-day OCR snippet auto-expiry, and encrypted settings
-- `src/ipc/` — IPC channels and handlers
-- `src/renderer/` — React + Vite UI (`PetOverlay.tsx`, `DashboardApp.tsx`, `Onboarding.tsx`, `SettingsView.tsx`)
-- `assets/pets/` — Transparent 256×256 pixel sprites plus `manifest.json` for ten companions: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, Boba, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, and Sir Pickle the Knight
-- `assets/brand/` — Official Blip logo (`icon.ico`, tray icon, rounded & transparent PNG marks)
-
----
+- `main/` — Electron main process, tray, global hotkey, rotating logger, LLM layer (`GroqProvider`, `GeminiProvider`, `NullProvider`, `LLMManager`), privacy components
+- `capture/` — active-window loop, idle/lock detection, in-memory `desktopCapturer`, `tesseract.js` OCR worker
+- `classify/` — editable `rules.json`, classification cache, 5-minute LLM batching, hourly focus scoring
+- `goals/` — daily goals, focus sprints, drift detection
+- `pet/` — 8-state machine, mood/XP/levels, nudge templates
+- `summary/` — daily aggregates, strict-JSON LLM summaries with offline fallback, weekly review
+- `db/` — SQLite persistence, schema migrations, 7-day snippet auto-expiry, encrypted settings
+- `renderer/` — React UI (`PetOverlay`, `DashboardApp`, `Onboarding`, `SettingsView`)
+- `assets/pets/` — 256×256 pixel sprites for ten companions: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, Boba, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, Sir Pickle the Knight
+- `assets/brand/` — official Blip logo, tray icon, and installer marks
 
 ## Development, Testing & Packaging
 
 ```bash
-# Install dependencies
-npm install
-
-# Build renderer (Vite) + Electron main/tests (TypeScript)
-npm run build
-
-# Run all unit tests (classifier, redactor, Groq backoff & fallback chain, drift, pet state, summary)
-npm test
-
-# Launch Blip locally
-npm start
-
-# Package unsigned Windows 11 NSIS installer (release/Blip Setup <version>.exe)
-npm run dist
+npm install          # dependencies
+npm run build        # renderer (Vite) + Electron main (TypeScript)
+npm test             # classifier, redactor, Groq fallback chain, drift, pet state, summary
+npm start            # run Blip locally
+npm run dist         # unsigned Windows NSIS installer -> release/Blip Setup <version>.exe
 ```
-
-### Controls
-
-- **Right-click the pixel pet:** native menu (Pause/Resume, 25m/50m Focus Sprint, Open Dashboard, Settings, Quit)
-- **Double-click the pixel pet or tray icon:** open Dashboard
-- **Drag the pixel pet:** move it anywhere on screen (position is persisted)
-- **Global hotkey (`Ctrl+Alt+P`):** instantly pause/resume capture
-
----
 
 ## Acceptance Criteria
 
 - [x] Runs within a 5% average CPU and 400 MB RAM budget.
-- [x] No screenshot file ever exists on disk (captured strictly in memory for OCR and discarded).
-- [x] Operates fully offline without an API key (`NullProvider` uses rules and code-generated summary templates).
-- [x] Pet transitions cleanly across `idle`, `focused`, `distracted`, `sleepy`, `sleeping`, `celebrate`, `alert`, and `thinking`.
-- [x] Nightly summary generates at the scheduled time and catches up automatically on the next launch if the PC was off or asleep.
+- [x] No screenshot file ever exists on disk — captured in memory for OCR, then discarded.
+- [x] Operates fully offline without an API key (`NullProvider`: local rules + code-generated templates).
+- [x] Pet transitions cleanly across all 8 states.
+- [x] Nightly summary generates on schedule and catches up after sleep/off time.
 - [x] Pause hotkey/menu, blocklist filtering, privacy redactor, payload inspection, and data wipe all work end to end.
