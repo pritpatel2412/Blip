@@ -2,6 +2,8 @@
   "name": "blip",
   "version": "1.0.0",
   "description": "Blip. Your tiny workday buddy.",
+  "author": "Prit Patel",
+  "license": "MIT",
   "main": "dist-electron/main/index.js",
   "scripts": {
     "dev": "vite",

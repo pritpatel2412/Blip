@@ -89,3 +89,10 @@ npm run dist         # unsigned Windows NSIS installer -> release/Blip Setup <ve
 - [x] Pet transitions cleanly across all 8 states.
 - [x] Nightly summary generates on schedule and catches up after sleep/off time.
 - [x] Pause hotkey/menu, blocklist filtering, privacy redactor, payload inspection, and data wipe all work end to end.
+
+## License & Code Signing Policy
+
+Blip is open-source software licensed under the [MIT License](LICENSE).
+
+Free code signing provided by [SignPath.io](https://signpath.io), using a certificate by [SignPath Foundation](https://signpath.org). Release binaries are built exclusively on GitHub-hosted runners (`windows-latest`) from this public repository, and will not transfer any unauthorized or proprietary code.
+
