@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert';
-import { GroqProvider } from '../main/llm/groq';
+import { GroqProvider, isNonChatGroqModel } from '../main/llm/groq';
+import { parseJsonResponse } from '../main/llm/provider';
 import { NullProvider } from '../main/llm/null';
 import { LLMManager } from '../main/llm';
 import { LLMProvider } from '../main/llm/provider';
@@ -198,5 +199,61 @@ describe('LLM Groq Provider, 429 Backoff & Fallback Chain', () => {
 
     const res = await manager.chatJSON([{ role: 'user', content: 'hello' }]);
     assert.strictEqual(res, null);
+  });
+
+  test('#10 allows valid models like allam-2-7b and deepseek-r1-distill-llama-70b while blocking guards/audio', () => {
+    assert.strictEqual(isNonChatGroqModel('allam-2-7b'), false);
+    assert.strictEqual(isNonChatGroqModel('deepseek-r1-distill-llama-70b'), false);
+    assert.strictEqual(isNonChatGroqModel('meta-llama/llama-prompt-guard-2-22m'), true);
+    assert.strictEqual(isNonChatGroqModel('distil-whisper-large-v3-en'), true);
+    assert.strictEqual(isNonChatGroqModel('groq/compound'), true);
+  });
+
+  test('#9 depth-aware parseJsonResponse handles trailing brackets and rejects whitespace', () => {
+    assert.deepStrictEqual(
+      parseJsonResponse('Here is your result: {"nudge": "Focus up!"} (see [1] for details)'),
+      { nudge: 'Focus up!' }
+    );
+    assert.throws(() => parseJsonResponse('   \n  '));
+  });
+
+  test('#8 external AbortSignal stops retries and fallback chain immediately on deadline', async () => {
+    let groqAttempts = 0;
+    let geminiCalled = false;
+    const deadline = new AbortController();
+
+    const groq = new GroqProvider({
+      apiKey: 'test_key',
+      fetchFn: async () => {
+        groqAttempts++;
+        deadline.abort();
+        return new Response('Rate limited', { status: 429 });
+      },
+      sleepFn: async (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    });
+
+    const gemini: LLMProvider = {
+      name: 'gemini',
+      async chatJSON() {
+        geminiCalled = true;
+        return { nudge: 'late' };
+      }
+    };
+
+    const manager = new LLMManager({
+      groq,
+      gemini,
+      nullProvider: new NullProvider(),
+      getOrderFn: () => ['groq', 'gemini', 'null'],
+      hasKeyFn: () => true
+    });
+
+    const res = await manager.chatJSON([{ role: 'user', content: 'nudge' }], null, {
+      timeoutMs: 3000,
+      signal: deadline.signal
+    });
+    assert.strictEqual(res, null);
+    assert.strictEqual(groqAttempts, 1);
+    assert.strictEqual(geminiCalled, false);
   });
 });

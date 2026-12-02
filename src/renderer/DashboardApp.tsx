@@ -23,6 +23,7 @@ import {
   HourlyFocusPoint,
   CategoryBreakdownItem
 } from '../shared/types';
+import { getLocalDateString } from '../shared/date';
 
 interface DashboardProps {
   onOpenSettings: () => void;
@@ -42,7 +43,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
     hourlyFocus: HourlyFocusPoint[];
     categoryBreakdown: CategoryBreakdownItem[];
   }>({
-    date: new Date().toISOString().slice(0, 10),
+    date: getLocalDateString(),
     segments: [],
     focusScore: 0,
     activeMinutes: 0,

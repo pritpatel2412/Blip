@@ -10,6 +10,7 @@ import { llmManager } from '../main/llm';
 import { payloadTracker } from '../main/privacy/payloadTracker';
 import { wipeAllUserData, getDb } from '../db/database';
 import { getAppVersionSafe } from '../main/migration';
+import { getLocalDateString } from '../shared/date';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
 export interface HandlerCallbacks {
@@ -218,12 +219,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   // Summary handlers
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GET_DAILY, (_event, dateStr?: string) => {
-    const targetDate = dateStr || new Date().toISOString().slice(0, 10);
+    const targetDate = dateStr || getLocalDateString();
     return summaryManager.getDailySummary(targetDate);
   });
 
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GENERATE_DAILY, async (_event, dateStr?: string) => {
-    const targetDate = dateStr || new Date().toISOString().slice(0, 10);
+    const targetDate = dateStr || getLocalDateString();
     return await summaryManager.generateDailySummary(targetDate, false);
   });
 
@@ -233,7 +234,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   ipcMain.handle(IPC_CHANNELS.TIMELINE_GET_TODAY, () => {
     const db = getDb();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateString();
     const startOfDay = new Date(`${today}T00:00:00`).getTime();
     const endOfDay = new Date(`${today}T23:59:59.999`).getTime();
 

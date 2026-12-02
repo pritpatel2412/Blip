@@ -36,7 +36,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "signExecutable": false
@@ -53,7 +55,6 @@
   },
   "dependencies": {
     "active-win": "^8.2.1",
-    "better-sqlite3": "^13.2.0",
     "lucide-react": "^1.84.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -61,7 +62,6 @@
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
-    "@electron/rebuild": "^4.2.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

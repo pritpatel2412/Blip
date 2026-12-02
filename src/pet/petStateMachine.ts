@@ -4,6 +4,7 @@ import { getSettings } from '../db/settings';
 import { getRandomNudgeTemplate } from './nudgeTemplates';
 import { llmManager } from '../main/llm';
 import { logger } from '../main/logger';
+import { getLocalDateString } from '../shared/date';
 
 export interface ActivitySummarySnapshot {
   app: string;
@@ -351,7 +352,7 @@ export class PetStateMachine {
   ): Promise<boolean> {
     const settings = getSettings();
     const now = Date.now();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateString(now);
 
     if (this.dailyNudgesDate !== today) {
       this.dailyNudgesDate = today;
@@ -377,7 +378,10 @@ export class PetStateMachine {
     const template = getRandomNudgeTemplate();
     let nudgeMessage = template;
 
-    // Rely directly on GroqProvider's AbortController timeoutMs (3s) so aborted requests never leak
+    // Enforce a hard 3s total budget across retries + fallback providers
+    const nudgeAbort = new AbortController();
+    const deadlineTimer = setTimeout(() => nudgeAbort.abort(), 3000);
+    if ((deadlineTimer as any).unref) (deadlineTimer as any).unref();
     try {
       const res: any = await llmManager.chatJSON(
         [
@@ -392,7 +396,7 @@ export class PetStateMachine {
           }
         ],
         null,
-        { model: settings.classifyModel, timeoutMs: 3000, payloadType: 'nudge' }
+        { model: settings.classifyModel, timeoutMs: 3000, signal: nudgeAbort.signal, payloadType: 'nudge' }
       );
       if (res && typeof res.nudge === 'string' && res.nudge.trim()) {
         nudgeMessage = res.nudge.trim();
@@ -400,6 +404,8 @@ export class PetStateMachine {
     } catch (err) {
       logger.debug('[Pet] Nudge LLM rephrase timed out or skipped; using template:', err);
       nudgeMessage = template;
+    } finally {
+      clearTimeout(deadlineTimer);
     }
 
     this.transitionTo('alert');

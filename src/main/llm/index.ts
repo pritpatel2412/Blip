@@ -7,6 +7,7 @@ import { getDb } from '../../db/database';
 import { redactText } from '../privacy/redactor';
 import { logger } from '../logger';
 import { DailyUsageStat, LLMProviderName } from '../../shared/types';
+import { getLocalDateString } from '../../shared/date';
 
 export interface LLMManagerConfig {
   groq?: LLMProvider;
@@ -100,7 +101,7 @@ export class LLMManager {
   getDailyUsage(dateStr?: string): DailyUsageStat[] {
     try {
       const db = getDb();
-      const targetDate = dateStr || new Date().toISOString().slice(0, 10);
+      const targetDate = dateStr || getLocalDateString();
       return db
         .prepare('SELECT date, provider, request_count, token_count FROM daily_usage WHERE date = ?')
         .all(targetDate) as DailyUsageStat[];
@@ -129,6 +130,9 @@ export class LLMManager {
       this.hasKeyFn ? this.hasKeyFn(name) : hasApiKey(name);
 
     for (const name of order) {
+      if (opts?.signal?.aborted) {
+        break;
+      }
       if (name === 'null') {
         return null;
       }

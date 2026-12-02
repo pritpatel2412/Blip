@@ -2,11 +2,12 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert';
 import { initDatabase, closeDatabase, getDb } from '../db/database';
 import { aggregateDaySegments, buildTemplateDailySummary } from '../summary/summaryAggregator';
+import { getLocalDateString, getPreviousLocalDateString } from '../shared/date';
 
 describe('Summary Aggregation & Template Generation', () => {
   before(async () => {
     const db = await initDatabase(':memory:');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateString();
     const start = new Date(`${today}T09:00:00`).getTime();
 
     // Insert mock activity segments
@@ -31,7 +32,7 @@ describe('Summary Aggregation & Template Generation', () => {
   });
 
   test('aggregates segments for the day', () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateString();
     const aggr = aggregateDaySegments(today);
 
     assert.strictEqual(aggr.date, today);
@@ -43,7 +44,7 @@ describe('Summary Aggregation & Template Generation', () => {
   });
 
   test('builds valid template summary fallback', () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getLocalDateString();
     const aggr = aggregateDaySegments(today);
     const summary = buildTemplateDailySummary(aggr, false);
 
@@ -52,5 +53,11 @@ describe('Summary Aggregation & Template Generation', () => {
     assert.strictEqual(summary.time_sinks.length, 2);
     assert.ok(summary.one_experiment_for_tomorrow);
     assert.ok(summary.pet_message);
+  });
+
+  test('#5 getLocalDateString and getPreviousLocalDateString format local calendar days', () => {
+    const localLateNight = new Date(2026, 11, 1, 23, 55, 0);
+    assert.strictEqual(getLocalDateString(localLateNight), '2026-12-01');
+    assert.strictEqual(getPreviousLocalDateString(localLateNight.getTime()), '2026-11-30');
   });
 });
