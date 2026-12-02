@@ -39,30 +39,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         <div className="web-container">
           <div style={{ maxWidth: 820 }}>
             <div
+              className="caption-text tnum"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 8,
-                padding: '6px 14px',
-                borderRadius: 'var(--rounded-pill)',
-                background: 'var(--surface-1)',
-                border: '1px solid var(--hairline)',
+                gap: 10,
                 fontSize: 12,
                 fontWeight: 500,
+                letterSpacing: '0.02em',
                 color: 'var(--ink-muted)',
-                marginBottom: 24
+                marginBottom: 18
               }}
             >
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  background: 'var(--semantic-success)',
-                  display: 'inline-block'
-                }}
-              />
-              Windows 11 · v1.0.0 · 100% Privacy-First · ₹0 Forever
+              <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>v1.0.0</span>
+              <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
+              <span>Windows 11 (x64)</span>
+              <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
+              <span>Open Source</span>
             </div>
 
             <h1 className="display-hero" style={{ marginBottom: 22 }}>
