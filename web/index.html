@@ -3,12 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Blip — Your tiny workday buddy</title>
+    <meta name="theme-color" content="#050507" />
+    <meta name="application-name" content="Blip" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <!--SEO_HEAD-->
+    <title>Blip — Privacy-First AI Focus Companion &amp; Taskbar Pet for Windows 11</title>
     <meta
       name="description"
-      content="Blip is a privacy-first desktop AI companion for Windows 11 that sits on your taskbar, guards your focus, and writes your nightly summary — locally and free."
+      content="Blip is a free, open-source AI focus companion for Windows 11. Keep one of 10 pixel buddies on your taskbar, track goals with RAM-only OCR, and get nightly summaries."
     />
+    <!--/SEO_HEAD-->
     <link rel="icon" type="image/png" href="/assets/brand/blip-logo.png" />
+    <link rel="apple-touch-icon" href="/assets/brand/blip-logo.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,7 +27,7 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" data-ssr-route="__SSR_ROUTE__"><!--SSR_APP--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

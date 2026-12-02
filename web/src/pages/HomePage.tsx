@@ -18,6 +18,7 @@ import {
   RELEASES_LATEST_URL,
   GITHUB_REPO_URL
 } from '../data/companions';
+import { COMPARISON_ROWS, FAQ_ITEMS } from '../data/seo';
 import { WebRoute } from '../components/Navbar';
 
 interface HomePageProps {
@@ -193,7 +194,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-end', height: 124 }}>
                   <img
                     src={`/assets/pets/${activeCompanion.id}/${activePose}.png`}
-                    alt={`${activeCompanion.title} ${activePose}`}
+                    alt={`${activeCompanion.title} in ${activePose} pose on Windows 11 taskbar`}
+                    width={120}
+                    height={120}
                     className={activePose === 'idle' || activePose === 'celebrate' ? 'pet-float' : ''}
                     style={{ width: 120, height: 120, objectFit: 'contain' }}
                   />
@@ -216,7 +219,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <img
                       src="/assets/brand/blip-logo.png"
-                      alt="Blip"
+                      alt="Blip logo"
+                      width={16}
+                      height={16}
                       style={{ width: 16, height: 16, borderRadius: 4 }}
                     />
                     <span>Windows 11 Taskbar · Docked</span>
@@ -327,7 +332,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 >
                   <img
                     src={`/assets/pets/${pet.id}/idle.png`}
-                    alt={pet.title}
+                    alt={`${pet.title} — Windows taskbar companion`}
+                    width={72}
+                    height={72}
+                    loading="lazy"
                     style={{ width: 72, height: 72, objectFit: 'contain' }}
                   />
                   <div style={{ fontWeight: 600, fontSize: 14 }}>{pet.name}</div>
@@ -337,6 +345,68 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 </button>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* COMPARISON MATRIX (AEO & GEO ENTITY TABLE) */}
+      <section aria-labelledby="compare-heading" style={{ padding: '24px 0 48px' }}>
+        <div className="web-container">
+          <div style={{ marginBottom: 22 }}>
+            <h2 id="compare-heading" className="display-xl" style={{ marginBottom: 8 }}>
+              Blip vs. Cloud Time Trackers.
+            </h2>
+            <p className="caption-text" style={{ fontSize: 14 }}>
+              Why developers, writers, and students pick local RAM-only focus tracking over subscription SaaS monitors.
+            </p>
+          </div>
+          <div className="comparison-table-wrap">
+            <table className="comparison-table">
+              <thead>
+                <tr>
+                  <th scope="col">Capability</th>
+                  <th scope="col" style={{ color: 'var(--ink)' }}>
+                    Blip (Windows 11)
+                  </th>
+                  <th scope="col">Typical Cloud Trackers</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON_ROWS.map((row) => (
+                  <tr key={row.feature}>
+                    <th scope="row">{row.feature}</th>
+                    <td style={{ color: 'rgba(255,255,255,0.92)' }}>{row.blip}</td>
+                    <td style={{ color: 'var(--ink-muted)' }}>{row.cloudTrackers}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* DIRECT ANSWERS / FAQ (AEO & GEO) */}
+      <section aria-labelledby="faq-heading" style={{ padding: '24px 0 48px' }}>
+        <div className="web-container">
+          <div style={{ marginBottom: 22 }}>
+            <h2 id="faq-heading" className="display-xl" style={{ marginBottom: 8 }}>
+              Frequently asked questions.
+            </h2>
+            <p className="caption-text" style={{ fontSize: 14 }}>
+              Clear answers about local OCR, privacy guarantees, AI keys, and Windows 11 system overhead.
+            </p>
+          </div>
+          <div className="two-col-grid">
+            {FAQ_ITEMS.map((item) => (
+              <article key={item.question} className="framer-card">
+                <h3 className="headline-sm" style={{ marginBottom: 8 }}>
+                  {item.question}
+                </h3>
+                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.78)' }}>
+                  {item.answer}
+                </p>
+              </article>
+            ))}
           </div>
         </div>
       </section>

@@ -1,11 +1,32 @@
 import React from 'react';
 import { ShieldCheck, Lock, EyeOff, Trash2 } from 'lucide-react';
 import { GITHUB_REPO_URL } from '../data/companions';
+import type { WebRoute } from '../components/Navbar';
 
-export const PrivacyPage: React.FC = () => {
+interface PrivacyPageProps {
+  onNavigate?: (route: WebRoute) => void;
+}
+
+export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onNavigate }) => {
   return (
     <main style={{ padding: '56px 0 32px' }}>
       <div className="web-container" style={{ maxWidth: 820 }}>
+        <nav aria-label="Breadcrumb" className="breadcrumb-nav">
+          <a
+            href="/"
+            onClick={(e) => {
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('/');
+              }
+            }}
+            className="framer-link"
+          >
+            Overview
+          </a>
+          <span aria-hidden="true">/</span>
+          <span style={{ color: 'var(--ink)' }}>Privacy Policy</span>
+        </nav>
         <div className="framer-spotlight-violet" style={{ marginBottom: 28 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
             <ShieldCheck size={15} /> PRIVACY POLICY

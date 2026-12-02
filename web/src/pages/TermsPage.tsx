@@ -11,6 +11,20 @@ export const TermsPage: React.FC<TermsPageProps> = ({ onNavigate }) => {
   return (
     <main style={{ padding: '56px 0 32px' }}>
       <div className="web-container" style={{ maxWidth: 820 }}>
+        <nav aria-label="Breadcrumb" className="breadcrumb-nav">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/');
+            }}
+            className="framer-link"
+          >
+            Overview
+          </a>
+          <span aria-hidden="true">/</span>
+          <span style={{ color: 'var(--ink)' }}>Terms of Service</span>
+        </nav>
         <div className="framer-spotlight-orange" style={{ marginBottom: 28 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 600, marginBottom: 8 }}>
             <FileText size={15} /> TERMS OF SERVICE

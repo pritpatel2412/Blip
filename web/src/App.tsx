@@ -5,8 +5,9 @@ import { HomePage } from './pages/HomePage';
 import { DownloadPage } from './pages/DownloadPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
+import { ROUTE_SEO, buildJsonLd, normalizeSiteUrl } from './data/seo';
 
-function parseRoute(pathname: string): WebRoute {
+export function parseRoute(pathname: string): WebRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/download') return '/download';
   if (clean === '/privacy') return '/privacy';
@@ -14,14 +15,74 @@ function parseRoute(pathname: string): WebRoute {
   return '/';
 }
 
-export const App: React.FC = () => {
-  const [route, setRoute] = useState<WebRoute>(() => parseRoute(window.location.pathname));
+function upsertMeta(selector: string, attrs: Record<string, string>, content: string) {
+  let el = document.head.querySelector<HTMLMetaElement>(selector);
+  if (!el) {
+    el = document.createElement('meta');
+    Object.entries(attrs).forEach(([k, v]) => el!.setAttribute(k, v));
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
+interface AppProps {
+  initialRoute?: WebRoute;
+  siteUrl?: string;
+}
+
+export const App: React.FC<AppProps> = ({ initialRoute, siteUrl }) => {
+  const [route, setRoute] = useState<WebRoute>(() => {
+    if (initialRoute) return initialRoute;
+    if (typeof window !== 'undefined') return parseRoute(window.location.pathname);
+    return '/';
+  });
 
   useEffect(() => {
     const onPopState = () => setRoute(parseRoute(window.location.pathname));
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    const seo = ROUTE_SEO[route];
+    const origin =
+      typeof window !== 'undefined' && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : normalizeSiteUrl(siteUrl);
+    const canonicalUrl = route === '/' ? `${origin}/` : `${origin}${route}`;
+    const ogImage = `${origin}/assets/brand/blip-logo.png`;
+
+    document.title = seo.title;
+    upsertMeta('meta[name="description"]', { name: 'description' }, seo.description);
+    upsertMeta('meta[name="keywords"]', { name: 'keywords' }, seo.keywords);
+    upsertMeta('meta[property="og:type"]', { property: 'og:type' }, seo.ogType);
+    upsertMeta('meta[property="og:site_name"]', { property: 'og:site_name' }, 'Blip');
+    upsertMeta('meta[property="og:title"]', { property: 'og:title' }, seo.title);
+    upsertMeta('meta[property="og:description"]', { property: 'og:description' }, seo.description);
+    upsertMeta('meta[property="og:url"]', { property: 'og:url' }, canonicalUrl);
+    upsertMeta('meta[property="og:image"]', { property: 'og:image' }, ogImage);
+    upsertMeta('meta[name="twitter:card"]', { name: 'twitter:card' }, 'summary_large_image');
+    upsertMeta('meta[name="twitter:title"]', { name: 'twitter:title' }, seo.title);
+    upsertMeta('meta[name="twitter:description"]', { name: 'twitter:description' }, seo.description);
+    upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image' }, ogImage);
+
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl;
+
+    let ld = document.head.querySelector<HTMLScriptElement>('script#blip-jsonld');
+    if (!ld) {
+      ld = document.createElement('script');
+      ld.id = 'blip-jsonld';
+      ld.type = 'application/ld+json';
+      document.head.appendChild(ld);
+    }
+    ld.textContent = JSON.stringify(buildJsonLd(route, origin));
+  }, [route, siteUrl]);
 
   const navigate = (next: WebRoute) => {
     if (next !== route) {
@@ -37,7 +98,7 @@ export const App: React.FC = () => {
       <div style={{ flex: 1 }}>
         {route === '/' && <HomePage onNavigate={navigate} />}
         {route === '/download' && <DownloadPage onNavigate={navigate} />}
-        {route === '/privacy' && <PrivacyPage />}
+        {route === '/privacy' && <PrivacyPage onNavigate={navigate} />}
         {route === '/terms' && <TermsPage onNavigate={navigate} />}
       </div>
       <Footer onNavigate={navigate} />

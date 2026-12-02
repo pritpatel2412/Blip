@@ -21,6 +21,20 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
   return (
     <main style={{ padding: '56px 0 32px' }}>
       <div className="web-container" style={{ maxWidth: 880 }}>
+        <nav aria-label="Breadcrumb" className="breadcrumb-nav">
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/');
+            }}
+            className="framer-link"
+          >
+            Overview
+          </a>
+          <span aria-hidden="true">/</span>
+          <span style={{ color: 'var(--ink)' }}>Download</span>
+        </nav>
         <div className="framer-spotlight-violet" style={{ marginBottom: 24 }}>
           <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
             WINDOWS 11 (x64) · RELEASE v1.0.0

@@ -40,7 +40,9 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <img
             src="/assets/brand/blip-logo.png"
-            alt="Blip"
+            alt="Blip official logo"
+            width={28}
+            height={28}
             style={{ width: 28, height: 28, borderRadius: 8 }}
           />
           <div>

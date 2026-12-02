@@ -63,14 +63,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
         >
           <img
             src="/assets/brand/blip-logo.png"
-            alt="Blip logo"
+            alt="Blip official logo"
+            width={30}
+            height={30}
             style={{ width: 30, height: 30, borderRadius: 8 }}
           />
           <span style={{ fontWeight: 700, fontSize: 16, letterSpacing: '-0.025em' }}>Blip</span>
         </a>
 
         {/* Navigation Links */}
-        <nav className="nav-links-desktop" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <nav aria-label="Primary navigation" className="nav-links-desktop" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <a href="/" onClick={(e) => handleNav(e, '/')} style={navLinkStyle(currentRoute === '/')}>
             Overview
           </a>
@@ -98,7 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
         </nav>
 
         {/* Primary White Pill CTA */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div className="header-cta-desktop" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a
             href={DIRECT_INSTALLER_URL}
             className="btn-primary"
