@@ -64,7 +64,8 @@ Model availability is verified at startup via `GET /models`, with automatic fall
 - `src/db/` — SQLite persistence with schema migrations, 7-day OCR snippet auto-expiry, and encrypted settings
 - `src/ipc/` — IPC channels and handlers
 - `src/renderer/` — React + Vite UI (`PetOverlay.tsx`, `DashboardApp.tsx`, `Onboarding.tsx`, `SettingsView.tsx`)
-- `assets/pets/` — Transparent 128×128 pixel sprites plus `manifest.json` for five pets: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, and Boba
+- `assets/pets/` — Transparent 256×256 pixel sprites plus `manifest.json` for ten companions: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, Boba, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, and Sir Pickle the Knight
+- `assets/brand/` — Official Blip logo (`icon.ico`, tray icon, rounded & transparent PNG marks)
 
 ---
 

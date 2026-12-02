@@ -35,5 +35,35 @@ export const PET_CATALOG: PetCatalogItem[] = [
     defaultName: 'Minty',
     title: 'Minty the Dragon',
     description: 'Studious mint dragon with glasses'
+  },
+  {
+    id: 'eyeball',
+    defaultName: 'Blinky',
+    title: 'Blinky the Angel Eye',
+    description: 'Winged angel eye cheering with sparkles'
+  },
+  {
+    id: 'raccoon',
+    defaultName: 'Bandit',
+    title: 'Bandit the Raccoon',
+    description: 'Trash-lid raccoon guarding your gold star'
+  },
+  {
+    id: 'tardigrade',
+    defaultName: 'Cosmo',
+    title: 'Cosmo the Space Bear',
+    description: 'Astro tardigrade exploring deep focus'
+  },
+  {
+    id: 'mushroom',
+    defaultName: 'Spore',
+    title: 'Spore the Glowshroom',
+    description: 'Neon mushroom grooving through sprints'
+  },
+  {
+    id: 'pickle',
+    defaultName: 'Sir Pickle',
+    title: 'Sir Pickle the Knight',
+    description: 'Armored pickle knight defending focus'
   }
 ];

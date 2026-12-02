@@ -109,11 +109,24 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
         className="framer-card-featured"
         style={{
           width: '100%',
-          maxWidth: 680,
-          padding: 32,
+          maxWidth: 740,
+          padding: 30,
           borderRadius: 'var(--rounded-xxl)'
         }}
       >
+        {/* Official Brand Mark */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+          <img
+            src="./assets/brand/blip-logo.png"
+            alt="Blip"
+            style={{ width: 32, height: 32, borderRadius: 8 }}
+          />
+          <span style={{ fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>Blip</span>
+          <span className="caption-text" style={{ fontSize: 12 }}>
+            · Your tiny workday buddy
+          </span>
+        </div>
+
         {/* Step Indicator Pills */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 26 }}>
           {['1. Privacy', '2. Companion', '3. Groq AI', '4. Blocklist'].map((label, idx) => {
@@ -217,7 +230,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
               Sits flush on your Windows taskbar, reacts to your focus, and grows through 3 levels.
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, margin: '20px 0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, margin: '18px 0' }}>
               {PET_CATALOG.map((pet) => {
                 const isSelected = selectedPet === pet.id;
                 return (
@@ -234,7 +247,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      padding: 14,
+                      padding: '12px 8px',
                       borderRadius: 'var(--rounded-lg)',
                       cursor: 'pointer',
                       background: isSelected ? 'var(--surface-2)' : 'var(--canvas)',
@@ -246,10 +259,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                     <img
                       src={`./assets/pets/${pet.id}/idle.png`}
                       alt={pet.title}
-                      style={{ width: 68, height: 68, imageRendering: 'auto' }}
+                      style={{ width: 52, height: 52, imageRendering: 'auto' }}
                     />
-                    <div style={{ fontSize: 13, fontWeight: 600, marginTop: 8, textAlign: 'center' }}>{pet.title}</div>
-                    <div className="caption-text" style={{ fontSize: 11, textAlign: 'center', marginTop: 2 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, marginTop: 8, textAlign: 'center' }}>{pet.defaultName}</div>
+                    <div className="caption-text" style={{ fontSize: 10, textAlign: 'center', marginTop: 2, lineHeight: 1.3 }}>
                       {pet.description}
                     </div>
                   </div>

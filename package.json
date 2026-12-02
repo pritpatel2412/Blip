@@ -32,6 +32,7 @@
     ],
     "win": {
       "executableName": "Blip",
+      "icon": "assets/brand/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -43,6 +44,9 @@
     "nsis": {
       "artifactName": "Blip Setup ${version}.${ext}",
       "shortcutName": "Blip",
+      "installerIcon": "assets/brand/icon.ico",
+      "uninstallerIcon": "assets/brand/icon.ico",
+      "installerHeaderIcon": "assets/brand/icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

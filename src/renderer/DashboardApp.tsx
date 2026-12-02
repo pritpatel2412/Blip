@@ -259,8 +259,15 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
           flexShrink: 0
         }}
       >
-        {/* Left: Companion Identity */}
+        {/* Left: Blip Brand & Companion Identity */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <img
+            src="./assets/brand/blip-logo.png"
+            alt="Blip"
+            title="Blip — Your tiny workday buddy"
+            style={{ width: 28, height: 28, borderRadius: 7, flexShrink: 0 }}
+          />
+          <div style={{ width: 1, height: 20, background: 'var(--hairline-soft)' }} />
           <div
             style={{
               width: 36,

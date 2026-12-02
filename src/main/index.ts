@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Tray, Menu, nativeImage, globalShortcut, screen } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import { initDatabase, closeDatabase } from '../db/database';
 import { getSettings, saveSettings } from '../db/settings';
@@ -29,6 +30,13 @@ const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 
 function getDistHtmlPath(): string {
   return path.join(__dirname, '../../dist/index.html');
+}
+
+function resolveBrandAssetPath(fileName: string): string {
+  const candidate = path.join(__dirname, '../../assets/brand', fileName);
+  if (fs.existsSync(candidate)) return candidate;
+  const unpacked = candidate.replace('app.asar', 'app.asar.unpacked');
+  return fs.existsSync(unpacked) ? unpacked : candidate;
 }
 
 function getTaskbarDockY(display = screen.getPrimaryDisplay()): number {
@@ -221,6 +229,7 @@ function createDashboardWindow(targetRoute: string = 'dashboard') {
     show: false,
     autoHideMenuBar: true,
     title: 'Blip',
+    icon: resolveBrandAssetPath('icon.ico'),
     backgroundColor: '#050507',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -294,14 +303,19 @@ function updateTrayMenu() {
   tray.setContextMenu(contextMenu);
 }
 
-// TODO(user): Replace temporary tray/installer icon assets with the final Blip logo
 function createTray() {
-  const icon = nativeImage.createFromBuffer(
-    Buffer.from(
-      'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAExJREFUOE9jZKAQMOLQ/x9NP1Uwx2iYgXgVDEwM////Z2BkZESWpEExkAcM7OzsGBbC5PHJAukm5iUGBgYmPBpGwwyECy4ZfHkMhTcAAL58G9V1V12YAAAAAElFTkSuQmCC',
-      'base64'
-    )
-  );
+  const trayPath = resolveBrandAssetPath('tray.png');
+  let icon = nativeImage.createFromPath(trayPath);
+  if (icon.isEmpty()) {
+    icon = nativeImage.createFromBuffer(
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAAXNSR0IArs4c6QAAAExJREFUOE9jZKAQMOLQ/x9NP1Uwx2iYgXgVDEwM////Z2BkZESWpEExkAcM7OzsGBbC5PHJAukm5iUGBgYmPBpGwwyECy4ZfHkMhTcAAL58G9V1V12YAAAAAElFTkSuQmCC',
+        'base64'
+      )
+    );
+  } else {
+    icon = icon.resize({ width: 16, height: 16 });
+  }
 
   tray = new Tray(icon);
   tray.setToolTip('Blip — Your tiny workday buddy');

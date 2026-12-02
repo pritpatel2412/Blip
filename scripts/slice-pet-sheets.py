@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 from collections import deque
 from PIL import Image
 
@@ -33,6 +34,36 @@ SHEETS = [
         "id": "dragon",
         "name": "Minty the Dragon",
         "description": "Studious mint dragon with round reading glasses"
+    },
+    {
+        "file": "eyeball-sheet.png",
+        "id": "eyeball",
+        "name": "Blinky the Angel Eye",
+        "description": "Winged angel eye keeping watch with sparkles"
+    },
+    {
+        "file": "raccoon-sheet.png",
+        "id": "raccoon",
+        "name": "Bandit the Raccoon",
+        "description": "Cozy trash-lid raccoon guarding your golden star"
+    },
+    {
+        "file": "tardigrade-sheet.png",
+        "id": "tardigrade",
+        "name": "Cosmo the Space Bear",
+        "description": "Astro tardigrade exploring deep focus"
+    },
+    {
+        "file": "mushroom-sheet.png",
+        "id": "mushroom",
+        "name": "Spore the Glowshroom",
+        "description": "Neon forest mushroom grooving through tasks"
+    },
+    {
+        "file": "pickle-sheet.png",
+        "id": "pickle",
+        "name": "Sir Pickle the Knight",
+        "description": "Tiny armored pickle knight defending your focus streak"
     }
 ]
 
@@ -112,10 +143,10 @@ def fit_to_square(img: Image.Image, target_size: int = 256, pad_x: int = 10, bot
 
 root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 pets_dir = os.path.join(root, "assets", "pets")
+public_pets_dir = os.path.join(root, "src", "renderer", "public", "assets", "pets")
 # Remove old placeholder dog folder if unused or replace cleanly
 old_dog = os.path.join(pets_dir, "dog")
 if os.path.exists(old_dog):
-    import shutil
     shutil.rmtree(old_dog)
 
 sheets_dir = os.path.join(root, "assets", "source-sheets")
@@ -128,7 +159,9 @@ for sheet in SHEETS:
     cell_h = h // 2
 
     out_dir = os.path.join(pets_dir, sheet["id"])
+    pub_dir = os.path.join(public_pets_dir, sheet["id"])
     os.makedirs(out_dir, exist_ok=True)
+    os.makedirs(pub_dir, exist_ok=True)
 
     canvas_size = 256
     manifest = {
@@ -138,8 +171,9 @@ for sheet in SHEETS:
         "canvasSize": canvas_size,
         "states": {s: f"{s}.png" for s in STATES}
     }
-    with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, indent=2)
+    for target_dir in (out_dir, pub_dir):
+        with open(os.path.join(target_dir, "manifest.json"), "w", encoding="utf-8") as f:
+            json.dump(manifest, f, indent=2)
 
     for idx, state in enumerate(STATES):
         row = idx // 4
@@ -149,5 +183,6 @@ for sheet in SHEETS:
         transparent = remove_outer_white_bg(cell)
         final_sprite = fit_to_square(transparent, canvas_size, pad_x=10, bottom_pad=0)
         final_sprite.save(os.path.join(out_dir, f"{state}.png"), "PNG")
+        final_sprite.save(os.path.join(pub_dir, f"{state}.png"), "PNG")
 
-    print(f"Sliced 8 states for {sheet['id']} -> {out_dir}")
+    print(f"Sliced 8 states for {sheet['id']} -> {out_dir} & {pub_dir}")

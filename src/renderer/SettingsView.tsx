@@ -168,13 +168,20 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
 
       <main style={{ flex: 1, overflowY: 'auto', padding: '28px 30px' }}>
         <div style={{ maxWidth: 780, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div>
-            <h1 className="display-md" style={{ fontSize: 34 }}>
-              Configure Blip
-            </h1>
-            <p className="caption-text" style={{ marginTop: 4 }}>
-              Manage local privacy controls, Groq credentials, timing thresholds, and your desktop companion.
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <img
+              src="./assets/brand/blip-logo.png"
+              alt="Blip"
+              style={{ width: 38, height: 38, borderRadius: 10, flexShrink: 0 }}
+            />
+            <div>
+              <h1 className="display-md" style={{ fontSize: 34 }}>
+                Configure Blip
+              </h1>
+              <p className="caption-text" style={{ marginTop: 4 }}>
+                Manage local privacy controls, Groq credentials, timing thresholds, and your desktop companion.
+              </p>
+            </div>
           </div>
 
           {/* SECTION 1: PRIVACY */}
@@ -467,17 +474,41 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 <label className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
                   Pet Character
                 </label>
-                <select
-                  className="framer-input"
-                  value={settings.petId}
-                  onChange={(e) => handleSave({ petId: e.target.value })}
-                >
-                  {PET_CATALOG.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <img
+                    src={`./assets/pets/${settings.petId}/idle.png`}
+                    alt={settings.petId}
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 'var(--rounded-md)',
+                      background: 'var(--canvas)',
+                      border: '1px solid var(--hairline-soft)',
+                      padding: 3,
+                      flexShrink: 0
+                    }}
+                  />
+                  <select
+                    className="framer-input"
+                    value={settings.petId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      const prevDefault = PET_CATALOG.find((p) => p.id === settings.petId)?.defaultName;
+                      const nextDefault = PET_CATALOG.find((p) => p.id === nextId)?.defaultName;
+                      if (nextDefault && (!settings.petName.trim() || settings.petName === prevDefault)) {
+                        handleSave({ petId: nextId, petName: nextDefault });
+                      } else {
+                        handleSave({ petId: nextId });
+                      }
+                    }}
+                  >
+                    {PET_CATALOG.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -642,14 +673,20 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
           </div>
 
           {/* SECTION 5: ABOUT BLIP */}
-          {/* TODO(user): Replace temporary app icon/logo with the new Blip logo later */}
           <div className="framer-card" style={{ padding: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-              <div>
-                <h3 className="headline-sm" style={{ marginBottom: 4 }}>
-                  About {appInfo.name}
-                </h3>
-                <p className="caption-text">{appInfo.tagline}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <img
+                  src="./assets/brand/blip-logo.png"
+                  alt="Blip"
+                  style={{ width: 38, height: 38, borderRadius: 10, flexShrink: 0 }}
+                />
+                <div>
+                  <h3 className="headline-sm" style={{ marginBottom: 4 }}>
+                    About {appInfo.name}
+                  </h3>
+                  <p className="caption-text">{appInfo.tagline}</p>
+                </div>
               </div>
               <span
                 className="tnum"
