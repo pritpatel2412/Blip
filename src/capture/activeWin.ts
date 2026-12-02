@@ -6,6 +6,7 @@ export interface WindowInfo {
   app: string;
   title: string;
   url?: string;
+  processPath?: string;
   isFullscreen?: boolean;
 }
 
@@ -63,9 +64,15 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         }
     }
 
+    $procPath = ""
+    if ($p) {
+        try { $procPath = $p.MainModule.FileName } catch { $procPath = "" }
+    }
+
     $obj = [PSCustomObject]@{
         title = $sb.ToString()
         app = if ($p) { $p.ProcessName } else { "" }
+        processPath = $procPath
         isFullscreen = $isFull
     }
     [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
@@ -101,6 +108,7 @@ function ensurePsHelper(): boolean {
             resolve({
               app: parsed.app || 'unknown',
               title: parsed.title || '',
+              processPath: parsed.processPath || undefined,
               isFullscreen: Boolean(parsed.isFullscreen)
             });
           } else {
@@ -167,6 +175,7 @@ export async function getActiveWindow(): Promise<WindowInfo | null> {
           app: result.owner?.name || 'unknown',
           title: result.title || '',
           url: result.url,
+          processPath: result.owner?.path,
           isFullscreen: false
         };
       }
