@@ -116,7 +116,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
           </pre>
         </div>
 
-        {/* Unsigned Installer Advisory */}
+        {/* Code Signing & SmartScreen Advisory */}
         <div
           className="framer-card"
           style={{
@@ -127,11 +127,24 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
           }}
         >
           <AlertCircle size={18} color="#fb923c" style={{ flexShrink: 0, marginTop: 2 }} />
-          <div className="caption-text" style={{ fontSize: 13 }}>
-            <strong style={{ color: 'var(--ink)' }}>Windows SmartScreen / Application Control note:</strong> Community
-            builds of Blip are currently unsigned. If Windows blocks running the standalone{' '}
-            <code style={{ color: 'var(--ink)' }}>.exe</code>, click <em>More info → Run anyway</em> or launch
-            from source with <code style={{ color: 'var(--ink)' }}>npm start</code>.
+          <div className="caption-text" style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div>
+              <strong style={{ color: 'var(--ink)' }}>Code Signing Policy:</strong> Free code signing provided by{' '}
+              <a href="https://signpath.io" target="_blank" rel="noreferrer" className="framer-link">
+                SignPath.io
+              </a>
+              , using a certificate by{' '}
+              <a href="https://signpath.org" target="_blank" rel="noreferrer" className="framer-link">
+                SignPath Foundation
+              </a>
+              .
+            </div>
+            <div>
+              <strong style={{ color: 'var(--ink)' }}>Windows SmartScreen / Application Control note:</strong> Earlier
+              community builds may be unsigned. If Windows blocks running an unsigned{' '}
+              <code style={{ color: 'var(--ink)' }}>.exe</code>, launch directly from source with{' '}
+              <code style={{ color: 'var(--ink)' }}>npm start</code>.
+            </div>
           </div>
         </div>
       </div>
