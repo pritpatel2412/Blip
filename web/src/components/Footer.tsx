@@ -1,0 +1,74 @@
+import React from 'react';
+import { GITHUB_REPO_URL } from '../data/companions';
+import { WebRoute } from './Navbar';
+
+interface FooterProps {
+  onNavigate: (route: WebRoute) => void;
+}
+
+export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+  const linkStyle: React.CSSProperties = {
+    color: 'var(--ink-muted)',
+    textDecoration: 'none',
+    fontSize: 13,
+    fontWeight: 500
+  };
+
+  const handle = (e: React.MouseEvent, route: WebRoute) => {
+    e.preventDefault();
+    onNavigate(route);
+  };
+
+  return (
+    <footer
+      style={{
+        borderTop: '1px solid var(--hairline-soft)',
+        padding: '40px 0 48px',
+        marginTop: 64
+      }}
+    >
+      <div
+        className="web-container"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 20
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <img
+            src="/assets/brand/blip-logo.png"
+            alt="Blip"
+            style={{ width: 28, height: 28, borderRadius: 8 }}
+          />
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 14, letterSpacing: '-0.02em' }}>Blip</div>
+            <div className="caption-text" style={{ fontSize: 12 }}>
+              Blip. Your tiny workday buddy.
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20 }}>
+          <a href="/" onClick={(e) => handle(e, '/')} style={linkStyle}>
+            Overview
+          </a>
+          <a href="/download" onClick={(e) => handle(e, '/download')} style={linkStyle}>
+            Download
+          </a>
+          <a href="/privacy" onClick={(e) => handle(e, '/privacy')} style={linkStyle}>
+            Privacy Policy
+          </a>
+          <a href="/terms" onClick={(e) => handle(e, '/terms')} style={linkStyle}>
+            Terms of Service
+          </a>
+          <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" style={linkStyle}>
+            GitHub
+          </a>
+        </div>
+      </div>
+    </footer>
+  );
+};

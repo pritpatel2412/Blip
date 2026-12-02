@@ -1,0 +1,16 @@
+{
+  "id": "tardigrade",
+  "name": "Cosmo the Space Bear",
+  "description": "Astro tardigrade exploring deep focus",
+  "canvasSize": 256,
+  "states": {
+    "idle": "idle.png",
+    "focused": "focused.png",
+    "distracted": "distracted.png",
+    "sleepy": "sleepy.png",
+    "celebrate": "celebrate.png",
+    "alert": "alert.png",
+    "sleeping": "sleeping.png",
+    "thinking": "thinking.png"
+  }
+}

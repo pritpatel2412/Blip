@@ -1,0 +1,16 @@
+{
+  "id": "cat",
+  "name": "Mochi the Cat",
+  "description": "Cozy white kitty with headphones and sparkles",
+  "canvasSize": 256,
+  "states": {
+    "idle": "idle.png",
+    "focused": "focused.png",
+    "distracted": "distracted.png",
+    "sleepy": "sleepy.png",
+    "celebrate": "celebrate.png",
+    "alert": "alert.png",
+    "sleeping": "sleeping.png",
+    "thinking": "thinking.png"
+  }
+}

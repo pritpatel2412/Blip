@@ -1,0 +1,126 @@
+import React, { useState } from 'react';
+import { Download, Terminal, Shield, Check, Copy, ExternalLink, AlertCircle } from 'lucide-react';
+import { DIRECT_INSTALLER_URL, RELEASES_LATEST_URL, GITHUB_REPO_URL } from '../data/companions';
+import { WebRoute } from '../components/Navbar';
+
+interface DownloadPageProps {
+  onNavigate: (route: WebRoute) => void;
+}
+
+export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
+  const [copied, setCopied] = useState(false);
+
+  const sourceCmd = `git clone ${GITHUB_REPO_URL}.git\ncd Blip\nnpm install\nnpm start`;
+
+  const copyCommand = () => {
+    navigator.clipboard?.writeText(sourceCmd);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <main style={{ padding: '56px 0 32px' }}>
+      <div className="web-container" style={{ maxWidth: 880 }}>
+        <div className="framer-spotlight-violet" style={{ marginBottom: 24 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
+            WINDOWS 11 (x64) · RELEASE v1.0.0
+          </div>
+          <h1 className="display-xl" style={{ marginBottom: 12 }}>
+            Download Blip.
+          </h1>
+          <p className="body-text" style={{ maxWidth: 620, marginBottom: 24 }}>
+            Install Blip with the Windows NSIS setup executable or run directly from open source in under a
+            minute. Zero paid subscriptions, zero tracking.
+          </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <a href={DIRECT_INSTALLER_URL} className="btn-primary">
+              <Download size={16} /> Download Blip Setup 1.0.0.exe
+            </a>
+            <a href={RELEASES_LATEST_URL} target="_blank" rel="noreferrer" className="btn-translucent">
+              View Release Notes <ExternalLink size={14} />
+            </a>
+          </div>
+        </div>
+
+        {/* System Requirements & Privacy Note */}
+        <div className="two-col-grid" style={{ marginBottom: 24 }}>
+          <div className="framer-card">
+            <h2 className="headline-sm" style={{ marginBottom: 12 }}>
+              System Requirements
+            </h2>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: 'var(--ink-muted)' }}>
+              <li>• <strong style={{ color: 'var(--ink)' }}>OS:</strong> Windows 11 (64-bit)</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>Memory:</strong> 400 MB budget (8+ GB system RAM recommended)</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>CPU:</strong> &lt; 5% average background usage</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>AI Key:</strong> Optional free Groq or Gemini key (offline rules included)</li>
+            </ul>
+          </div>
+
+          <div className="framer-card">
+            <h2 className="headline-sm" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Shield size={16} color="var(--semantic-success)" /> Local Data Guarantee
+            </h2>
+            <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 14 }}>
+              All screenshots stay strictly in RAM for OCR and are deleted immediately. API keys are encrypted
+              using Windows DPAPI (<code style={{ color: 'var(--ink)' }}>safeStorage</code>).
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('/privacy')}
+              className="framer-link"
+              style={{ background: 'none', border: 'none', fontSize: 13 }}
+            >
+              Read full Privacy Policy →
+            </button>
+          </div>
+        </div>
+
+        {/* Run from Source */}
+        <div className="framer-card" style={{ marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <h2 className="headline-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Terminal size={16} /> Or run straight from source
+            </h2>
+            <button type="button" onClick={copyCommand} className="btn-secondary" style={{ padding: '7px 14px', fontSize: 12 }}>
+              {copied ? <Check size={13} color="var(--semantic-success)" /> : <Copy size={13} />}
+              {copied ? 'Copied' : 'Copy commands'}
+            </button>
+          </div>
+          <pre
+            style={{
+              background: 'var(--canvas)',
+              border: '1px solid var(--hairline-soft)',
+              borderRadius: 'var(--rounded-md)',
+              padding: 16,
+              fontSize: 13,
+              lineHeight: 1.6,
+              color: 'var(--ink)',
+              overflowX: 'auto'
+            }}
+          >
+            {sourceCmd}
+          </pre>
+        </div>
+
+        {/* Unsigned Installer Advisory */}
+        <div
+          className="framer-card"
+          style={{
+            border: '1px solid rgba(251, 146, 60, 0.25)',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: 12
+          }}
+        >
+          <AlertCircle size={18} color="#fb923c" style={{ flexShrink: 0, marginTop: 2 }} />
+          <div className="caption-text" style={{ fontSize: 13 }}>
+            <strong style={{ color: 'var(--ink)' }}>Windows SmartScreen / Application Control note:</strong> Community
+            builds of Blip are currently unsigned. If Windows blocks running the standalone{' '}
+            <code style={{ color: 'var(--ink)' }}>.exe</code>, click <em>More info → Run anyway</em> or launch
+            from source with <code style={{ color: 'var(--ink)' }}>npm start</code>.
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+};
