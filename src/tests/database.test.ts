@@ -128,8 +128,9 @@ describe('database engine (sql.js unified adapter)', () => {
     assert.equal(getSettings().driftThresholdMin, 22);
 
     getDb().prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)`).run('api_key_groq', 'gsk_dummy');
-    wipeAllUserData();
-    await getDb().flush();
+
+    // Direct wipeAllUserData() must synchronously flush durability AND clear registered in-memory caches
+    await wipeAllUserData();
 
     const segmentsCount = getDb().prepare<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM segments`).get();
     assert.equal(segmentsCount?.cnt, 0);
@@ -139,5 +140,36 @@ describe('database engine (sql.js unified adapter)', () => {
 
     const petRow = getDb().prepare<{ level: number; mood: number; xp: number }>(`SELECT level, mood, xp FROM pet WHERE id = ?`).get('pet_default');
     assert.deepEqual(petRow, { level: 1, mood: 80, xp: 0 });
+
+    // Confirm reload from disk immediately after await wipeAllUserData() reflects the wipe cleanly
+    closeDatabase();
+    await initDatabase(dbPath);
+    const reloadedSegments = getDb().prepare<{ cnt: number }>(`SELECT COUNT(*) as cnt FROM segments`).get();
+    assert.equal(reloadedSegments?.cnt, 0);
+  });
+
+  it('persists tail mutations synchronously on close even if async flush ran concurrently', async () => {
+    const db = getDb();
+    db.prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`).run(
+      '2026-12-02',
+      'First flush target',
+      '["coding"]',
+      '["Code"]'
+    );
+    const pendingFlush = db.flush();
+
+    // Mutate right after starting async flush and close immediately
+    db.prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`).run(
+      '2026-12-02',
+      'Tail mutation before quit',
+      '["coding"]',
+      '["Code"]'
+    );
+    closeDatabase();
+    await pendingFlush;
+
+    await initDatabase(dbPath);
+    const rows = getDb().prepare<{ text: string }>(`SELECT text FROM goals WHERE date = '2026-12-02'`).all();
+    assert.ok(rows.some((r) => r.text === 'Tail mutation before quit'));
   });
 });

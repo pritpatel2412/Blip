@@ -5,7 +5,7 @@ import { captureManager } from '../capture/captureManager';
 import { goalManager } from '../goals/goalManager';
 import { summaryManager } from '../summary/summaryManager';
 import { classifier } from '../classify/classifier';
-import { clearSettingsCache, getSettings, saveSettings, setApiKey, hasApiKey } from '../db/settings';
+import { getSettings, saveSettings, setApiKey, hasApiKey } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { payloadTracker } from '../main/privacy/payloadTracker';
 import { wipeAllUserData, getDb } from '../db/database';
@@ -311,13 +311,11 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     return payloadTracker.getLast();
   });
 
-  ipcMain.handle(IPC_CHANNELS.DB_WIPE_ALL_DATA, () => {
-    wipeAllUserData();
-    clearSettingsCache();
-    goalManager.clearCache();
-    petStateMachine.clearCache();
+  ipcMain.handle(IPC_CHANNELS.DB_WIPE_ALL_DATA, async () => {
+    await wipeAllUserData();
     payloadTracker.clear();
     petStateMachine.updateProfile({ level: 1, mood: 80, xp: 0 });
+    await getDb().flush();
     return true;
   });
 

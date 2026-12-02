@@ -1,5 +1,5 @@
 import { PetState, PetProfile, ActivityCategory, ActivitySegment } from '../shared/types';
-import { getDb } from '../db/database';
+import { getDb, onDataWipe } from '../db/database';
 import { getSettings } from '../db/settings';
 import { getRandomNudgeTemplate } from './nudgeTemplates';
 import { llmManager } from '../main/llm';
@@ -42,6 +42,7 @@ export class PetStateMachine {
   private currentActivity?: ActivitySummarySnapshot;
 
   constructor() {
+    onDataWipe(() => this.clearCache());
     this.refreshProfile();
   }
 

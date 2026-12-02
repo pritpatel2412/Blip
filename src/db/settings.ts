@@ -1,4 +1,4 @@
-import { getDb } from './database';
+import { getDb, onDataWipe } from './database';
 import { AppSettings } from '../shared/types';
 import { logger } from '../main/logger';
 import { isNonChatGroqModel } from '../main/llm/groq';
@@ -56,6 +56,8 @@ let settingsCache: AppSettings | null = null;
 export function clearSettingsCache(): void {
   settingsCache = null;
 }
+
+onDataWipe(clearSettingsCache);
 
 export function getSettings(): AppSettings {
   if (settingsCache) return settingsCache;

@@ -20,7 +20,7 @@ class SafeLogger {
     let safeMeta = '';
     if (meta !== undefined) {
       if (meta instanceof Error) {
-        safeMeta = ` | ${meta.message}`;
+        safeMeta = ` | ${(meta.stack || meta.message).slice(0, 1000)}`;
       } else if (typeof meta === 'object' && meta !== null) {
         const copy = { ...meta };
         delete copy.ocr_snippet;

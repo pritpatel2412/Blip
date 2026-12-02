@@ -1,4 +1,4 @@
-import { getDb } from '../db/database';
+import { getDb, onDataWipe } from '../db/database';
 import { getSettings } from '../db/settings';
 import { logger } from '../main/logger';
 import { Goal, ActivityCategory, ActivitySegment } from '../shared/types';
@@ -21,6 +21,10 @@ export class GoalManager {
   private lastNudgeTriggerTime: number = 0;
 
   private todayGoalsCache: { date: string; goals: Goal[] } | null = null;
+
+  constructor() {
+    onDataWipe(() => this.clearCache());
+  }
 
   public clearCache(): void {
     this.todayGoalsCache = null;
