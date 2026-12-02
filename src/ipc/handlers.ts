@@ -9,6 +9,7 @@ import { clearSettingsCache, getSettings, saveSettings, setApiKey, hasApiKey } f
 import { llmManager } from '../main/llm';
 import { payloadTracker } from '../main/privacy/payloadTracker';
 import { wipeAllUserData, getDb } from '../db/database';
+import { getAppVersionSafe } from '../main/migration';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
 export interface HandlerCallbacks {
@@ -340,7 +341,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, () => ({
     name: 'Blip',
-    version: app.getVersion(),
+    version: getAppVersionSafe(app.getVersion(), app.getAppPath()),
     tagline: 'Blip. Your tiny workday buddy.'
   }));
 

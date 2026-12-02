@@ -47,6 +47,7 @@ describe('Phase 2 data safety & migration', () => {
     closeDatabase();
 
     fs.writeFileSync(path.join(legacyDir, 'rules.json'), JSON.stringify([{ category: 'coding', apps: ['vim'] }]), 'utf-8');
+    fs.writeFileSync(path.join(legacyDir, 'Local State'), '{"os_crypt":{"encrypted_key":"v10test"}}', 'utf-8');
     fs.writeFileSync(path.join(legacyDir, 'logs', 'pet-app.log'), '[INFO] Legacy log line\n', 'utf-8');
 
     // Run migration
@@ -54,6 +55,7 @@ describe('Phase 2 data safety & migration', () => {
     assert.equal(res1.status, 'migrated');
     assert.ok(res1.copiedFiles.includes('blip.db'));
     assert.ok(res1.copiedFiles.includes('rules.json'));
+    assert.ok(res1.copiedFiles.includes('Local State'));
     assert.ok(fs.existsSync(path.join(newDir, '.migration-v1-done')));
 
     // Legacy folder MUST stay intact as backup

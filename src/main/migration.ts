@@ -81,7 +81,9 @@ export function migrateLegacyUserData(newUserDataDir: string, legacyUserDataDir?
       { from: 'pet.db', to: 'blip.db' },
       { from: 'pet.db-wal', to: 'blip.db-wal' },
       { from: 'pet.db-shm', to: 'blip.db-shm' },
-      { from: 'rules.json', to: 'rules.json' }
+      { from: 'rules.json', to: 'rules.json' },
+      // Preserve Chromium OSCrypt key so Electron safeStorage keeps decrypting saved API keys
+      { from: 'Local State', to: 'Local State' }
     ];
 
     for (const item of fileMap) {
@@ -150,4 +152,22 @@ export function cleanupLegacyLoginItems(appLike: { setLoginItemSettings: (opts: 
       // Ignore if no legacy entry existed or platform rejects option
     }
   }
+}
+
+export function getAppVersionSafe(electronVersion: string, appPath: string): string {
+  if (electronVersion && electronVersion !== process.versions.electron) {
+    return electronVersion;
+  }
+  for (const base of [appPath, path.resolve(__dirname, '../..')]) {
+    try {
+      const pkgPath = path.join(base, 'package.json');
+      if (fs.existsSync(pkgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+        if (parsed?.name === 'blip' && parsed?.version) return String(parsed.version);
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return electronVersion || '1.0.0';
 }

@@ -11,7 +11,7 @@ import { petStateMachine } from '../pet/petStateMachine';
 import { goalManager } from '../goals/goalManager';
 import { llmManager } from './llm';
 import { initOcr, terminateOcr } from '../capture/ocrWorker';
-import { migrateLegacyUserData, cleanupLegacyLoginItems } from './migration';
+import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { AppSettings } from '../shared/types';
 
 // Keep V8 heap bounded so total app RAM stays well below 400 MB
@@ -352,15 +352,17 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
   }
 }
 
+let earlyMigrationResult: ReturnType<typeof migrateLegacyUserData> | null = null;
+
 async function bootstrap() {
   app.setAppUserModelId('com.blip.app');
   app.setAboutPanelOptions({
     applicationName: 'Blip',
-    applicationVersion: app.getVersion(),
+    applicationVersion: getAppVersionSafe(app.getVersion(), app.getAppPath()),
     credits: 'Blip. Your tiny workday buddy.'
   });
   const userDataDir = app.getPath('userData');
-  const migration = migrateLegacyUserData(userDataDir);
+  const migration = earlyMigrationResult || migrateLegacyUserData(userDataDir);
   logger.init(path.join(userDataDir, 'logs'));
   initOcr(userDataDir);
   logger.info('Starting Blip application...');
@@ -426,10 +428,13 @@ async function bootstrap() {
   summaryManager.checkCatchupOnLaunch().catch((e) => logger.warn('Catchup summary notice:', e));
 }
 
-const gotTheLock = app.requestSingleInstanceLock();
+const gotTheLock = app.requestSingleInstanceLock({ app: 'blip' });
 if (!gotTheLock) {
   app.quit();
 } else {
+  // Run userData + Local State copy before Chromium OSCrypt/whenReady initializes
+  earlyMigrationResult = migrateLegacyUserData(app.getPath('userData'));
+
   app.on('second-instance', () => {
     createDashboardWindow('dashboard');
   });

@@ -38,7 +38,7 @@
           "arch": ["x64"]
         }
       ],
-      "signAndEditExecutable": false
+      "signExecutable": false
     },
     "nsis": {
       "artifactName": "Blip Setup ${version}.${ext}",
