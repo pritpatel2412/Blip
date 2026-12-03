@@ -28,6 +28,9 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Run perf smoke benchmark (fails on regression)
+        run: npm run perf:bench
+
       - name: Build Windows NSIS installer
         run: npm run dist -- --publish never
 

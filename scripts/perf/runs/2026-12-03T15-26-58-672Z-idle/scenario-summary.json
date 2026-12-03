@@ -1,0 +1,36 @@
+{
+  "name": "idle",
+  "startedAt": "2026-12-03T15:26:59.601Z",
+  "durationMin": 8,
+  "machine": {
+    "cpuAvgPct": -19.06,
+    "cpuMaxPct": 12.26,
+    "ramAvgMB": 516.2,
+    "ramMaxMB": 653.3,
+    "samples": 33
+  },
+  "appMetricsSamples": 19,
+  "p95s": {
+    "start-main": 0,
+    "db-ready": 0,
+    "overlay-ready": 0,
+    "tick-window-read": 34,
+    "tick-total": 309,
+    "ocr": 8448,
+    "longtask": 595,
+    "db-persist": 78,
+    "dashboard-data-ready": 48
+  },
+  "eventCounts": {
+    "start-main": 1,
+    "db-ready": 1,
+    "overlay-ready": 1,
+    "tick-window-read": 96,
+    "tick-total": 95,
+    "ocr": 11,
+    "longtask": 30,
+    "db-persist": 10,
+    "dashboard-data-ready": 1
+  },
+  "ramGrowthMBPerHour": 1283.73
+}

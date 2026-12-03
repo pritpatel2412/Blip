@@ -164,7 +164,47 @@ async function queryPsHelper(): Promise<WindowInfo | null> {
   });
 }
 
+// Synthetic window cycling for perf scenarios (BLIP_PERF_FAKE_ACTIVITY=1).
+// Deterministic, no real window stealing — drives window-change + OCR paths.
+const FAKE_WINDOWS: Array<Omit<WindowInfo, 'url'> & { url?: string }> = [
+  { app: 'Code.exe', title: 'petStateMachine.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' },
+  { app: 'chrome.exe', title: 'SignPath Foundation — Code Signing - Google Chrome', url: 'https://about.signpath.io' },
+  { app: 'chrome.exe', title: 'Blip Release v1.0.0 - Google Chrome', url: 'https://github.com/pritpatel2412/Blip/releases' },
+  { app: 'notion.exe', title: 'Product Roadmap — Notion' },
+  { app: 'OUTLOOK.EXE', title: 'Inbox — Outlook' },
+  { app: 'Code.exe', title: 'perf-pass: soak test notes.md - Visual Studio Code', url: 'file:///D:/Pet/docs' },
+  { app: 'WindowsTerminal.exe', title: 'npm run dist — Windows Terminal' },
+  { app: 'slack.exe', title: 'Blip — general - Slack' },
+  { app: 'chrome.exe', title: 'YouTube - Google Chrome', url: 'https://youtube.com' },
+  { app: 'figma.exe', title: 'Blip design — Figma' },
+  { app: 'Code.exe', title: 'captureManager.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' },
+  { app: 'zoom.exe', title: 'Standup Meeting', url: '', isFullscreen: true },
+  { app: 'chrome.exe', title: 'AWS Console - Google Chrome', url: 'https://console.aws.amazon.com' },
+  { app: 'obsidian.exe', title: 'Daily Notes — Obsidian' },
+  { app: 'Code.exe', title: 'database.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' },
+  { app: 'excel.exe', title: 'Budget 2026.xlsx — Excel' },
+  { app: 'chrome.exe', title: 'Stack Overflow - Google Chrome', url: 'https://stackoverflow.com' },
+  { app: 'Code.exe', title: 'handlers.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' }
+];
+
+function getFakeActiveWindow(): WindowInfo | null {
+  const now = Date.now();
+  const idx = Math.floor(now / 7000) % FAKE_WINDOWS.length;
+  const entry = FAKE_WINDOWS[idx];
+  return {
+    app: entry.app,
+    title: entry.title,
+    url: entry.url,
+    processPath: `C:\\Program Files\\Fake\\${entry.app}`,
+    isFullscreen: Boolean(entry.isFullscreen)
+  };
+}
+
 export async function getActiveWindow(): Promise<WindowInfo | null> {
+  if (process.env.BLIP_PERF_FAKE_ACTIVITY === '1') {
+    return getFakeActiveWindow();
+  }
+
   // 1. Try active-win first unless known blocked by AppLocker/policy
   if (!activeWinBlocked) {
     try {

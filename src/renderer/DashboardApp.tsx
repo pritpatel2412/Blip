@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Pause,
   Play,
@@ -75,6 +75,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const [isPaused, setIsPaused] = useState(false);
 
   const loadData = async () => {
+    const startedAt = performance.now();
     try {
       const [tl, g, sum, wk, p, cap, foc] = await Promise.all([
         window.electronAPI.getTodayTimeline(),
@@ -96,10 +97,21 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       }
       if (cap) setIsPaused(cap.isPaused);
       setFocusSession(foc || null);
+      if (!firstDataLoadLogged.current) {
+        firstDataLoadLogged.current = true;
+        window.electronAPI?.perfLog?.(
+          'dashboard-data-ready',
+          Math.round(performance.now() - mountAtRef.current),
+          `${Math.round(performance.now() - startedAt)}ms-ipc`
+        );
+      }
     } catch (e) {
       console.error('Failed to load dashboard data:', e);
     }
   };
+
+  const mountAtRef = useRef(performance.now());
+  const firstDataLoadLogged = useRef(false);
 
   useEffect(() => {
     loadData();
@@ -110,14 +122,23 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       setPetProfile(p.profile);
     });
 
-    const unsubCap = window.electronAPI.onSegmentUpdate(() => {
-      loadData();
-    });
+    // Perf instrumentation: report long tasks + first data-ready time
+    let longTaskObs: PerformanceObserver | null = null;
+    try {
+      longTaskObs = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          window.electronAPI?.perfLog?.('longtask', Math.round(entry.duration), 'dashboard');
+        }
+      });
+      longTaskObs.observe({ type: 'longtask', buffered: true });
+    } catch {
+      longTaskObs = null;
+    }
 
     return () => {
       clearInterval(timer);
       unsubPet();
-      unsubCap();
+      if (longTaskObs) longTaskObs.disconnect();
     };
   }, []);
 

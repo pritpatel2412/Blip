@@ -78,8 +78,15 @@ npm install          # dependencies
 npm run build        # renderer (Vite) + Electron main (TypeScript)
 npm test             # classifier, redactor, Groq fallback chain, drift, pet state, summary
 npm start            # run Blip locally
-npm run dist         # unsigned Windows NSIS installer -> release/Blip Setup <version>.exe
+npm run rebuild      # compile better-sqlite3 for the local Electron (dist runs this automatically)
+npm run rebuild:node # switch better-sqlite3 back to the plain-Node prebuild (for `npm test`)
+npm run dist         # Windows NSIS installer -> release/Blip Setup <version>.exe
 ```
+
+The DB layer prefers native better-sqlite3 and falls back to sql.js automatically
+(wrong-ABI or Application-Control-blocked binaries are detected before load — see
+`docs/perf-offline-2026-12-03.md`). OCR uses bundled traineddata and works offline
+from the first run.
 
 ## Acceptance Criteria
 

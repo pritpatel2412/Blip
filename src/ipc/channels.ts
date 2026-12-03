@@ -43,5 +43,7 @@ export const IPC_CHANNELS = {
   WINDOW_OPEN_SETTINGS: 'window:openSettings',
   WINDOW_SET_IGNORE_MOUSE: 'window:setIgnoreMouse',
   WINDOW_QUIT: 'window:quit',
-  APP_GET_INFO: 'app:getInfo'
+  APP_GET_INFO: 'app:getInfo',
+
+  PERF_LOG: 'perf:log'
 };

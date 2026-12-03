@@ -14,6 +14,13 @@ import { llmManager } from './llm';
 import { initOcr, terminateOcr } from '../capture/ocrWorker';
 import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { AppSettings } from '../shared/types';
+import { initPerfInstrument, perfEvent, flushPerf } from './perf/perfInstrument';
+
+// Perf-harness isolation: redirect userData before ANY module uses it
+// (migration at module scope below runs immediately).
+if (process.env.BLIP_USER_DATA_DIR) {
+  app.setPath('userData', process.env.BLIP_USER_DATA_DIR);
+}
 
 // Keep V8 heap bounded so total app RAM stays well below 400 MB
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
@@ -208,6 +215,10 @@ function createOverlayWindow() {
     overlayWindow.loadFile(getDistHtmlPath(), { hash: 'overlay' });
   }
 
+  overlayWindow.once('ready-to-show', () => {
+    perfEvent('overlay-ready', 0, 'overlay window ready');
+  });
+
   overlayWindow.on('closed', () => {
     overlayWindow = null;
   });
@@ -369,6 +380,7 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
 let earlyMigrationResult: ReturnType<typeof migrateLegacyUserData> | null = null;
 
 async function bootstrap() {
+  initPerfInstrument();
   app.setAppUserModelId('com.blip.app');
   app.setAboutPanelOptions({
     applicationName: 'Blip',
@@ -390,6 +402,7 @@ async function bootstrap() {
 
   const dbPath = path.join(userDataDir, 'blip.db');
   await initDatabase(dbPath);
+  perfEvent('db-ready', 0, 'database initialized');
   classifier.initRules(userDataDir);
 
   const settings = getSettings();
@@ -439,7 +452,39 @@ async function bootstrap() {
   classifier.start();
   summaryManager.start();
 
+  // Perf-harness hooks (no-ops in production)
+  if (process.env.BLIP_PERF_OPEN_DASHBOARD === '1') {
+    setTimeout(() => createDashboardWindow('dashboard'), 2500);
+  }
+  const autoQuitMin = Number(process.env.BLIP_PERF_AUTO_QUIT_MIN || 0);
+  if (autoQuitMin > 0) {
+    const quitTimer = setTimeout(() => {
+      logger.info(`[Perf] Auto-quit after ${autoQuitMin} min.`);
+      app.quit();
+    }, autoQuitMin * 60_000);
+    if (quitTimer.unref) quitTimer.unref();
+  }
+
   summaryManager.checkCatchupOnLaunch().catch((e) => logger.warn('Catchup summary notice:', e));
+
+  const traceSecs = Number(process.env.BLIP_PERF_TRACE_SECS || 0);
+  if (traceSecs > 0 && process.env.BLIP_PERF_DIR) {
+    try {
+      const { contentTracing } = require('electron');
+      contentTracing.startRecording({
+        categoryFilter: 'devtools.timeline,blink,benchmark',
+        traceOptions: 'record-until-full'
+      });
+      setTimeout(() => {
+        contentTracing.stopRecording(path.join(process.env.BLIP_PERF_DIR!, 'trace.json')).catch(
+          (err: unknown) => logger.warn('[Perf] Trace stop failed:', err)
+        );
+        logger.info(`[Perf] contentTracing captured ${traceSecs}s of activity.`);
+      }, traceSecs * 1000);
+    } catch (err) {
+      logger.warn('[Perf] contentTracing unavailable:', err);
+    }
+  }
 }
 
 const gotTheLock = app.requestSingleInstanceLock({ app: 'blip' });
@@ -468,5 +513,6 @@ if (!gotTheLock) {
     petStateMachine.dispose();
     terminateOcr();
     closeDatabase();
+    flushPerf();
   });
 }

@@ -9,6 +9,7 @@ import { getSettings, saveSettings, setApiKey, hasApiKey } from '../db/settings'
 import { llmManager } from '../main/llm';
 import { payloadTracker } from '../main/privacy/payloadTracker';
 import { wipeAllUserData, getDb } from '../db/database';
+import { perfEvent } from '../main/perf/perfInstrument';
 import { getAppVersionSafe } from '../main/migration';
 import { getLocalDateString } from '../shared/date';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
@@ -46,6 +47,14 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   let lastDashboardStateKey = '';
   let lastDashboardPushTime = 0;
+
+  // Read-side caches for the dashboard's 5s poll: recompute only when the DB
+  // revision changed (or the TTL expired), instead of rescanning a full day
+  // of segments on every single poll.
+  const TIMELINE_TTL_MS = 15_000;
+  const WEEKLY_TTL_MS = 60_000;
+  let timelineCache: { date: string; revision: number; at: number; value: unknown } | null = null;
+  let weeklyCache: { date: string; revision: number; at: number; value: unknown } | null = null;
 
   // Send pet updates directly to overlay; throttle dashboard updates (dashboard already polls 5s)
   petStateMachine.subscribe((payload) => {
@@ -229,12 +238,38 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
   });
 
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GET_WEEKLY, () => {
-    return summaryManager.getWeeklyReview();
+    const db = getDb();
+    const revision = db.getRevision();
+    const today = getLocalDateString();
+    const now = Date.now();
+
+    if (
+      weeklyCache &&
+      weeklyCache.date === today &&
+      (weeklyCache.revision === revision || now - weeklyCache.at < WEEKLY_TTL_MS)
+    ) {
+      return weeklyCache.value;
+    }
+
+    const value = summaryManager.getWeeklyReview();
+    weeklyCache = { date: today, revision, at: now, value };
+    return value;
   });
 
   ipcMain.handle(IPC_CHANNELS.TIMELINE_GET_TODAY, () => {
     const db = getDb();
     const today = getLocalDateString();
+    const revision = db.getRevision();
+    const now = Date.now();
+
+    if (
+      timelineCache &&
+      timelineCache.date === today &&
+      (timelineCache.revision === revision || now - timelineCache.at < TIMELINE_TTL_MS)
+    ) {
+      return timelineCache.value;
+    }
+
     const startOfDay = new Date(`${today}T00:00:00`).getTime();
     const endOfDay = new Date(`${today}T23:59:59.999`).getTime();
 
@@ -249,10 +284,10 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
       .all(startOfDay, endOfDay);
 
     const targets = goalManager.getActiveOnGoalTargets();
-    const focusData = classifier.computeHourlyFocusScore(startOfDay, Date.now(), targets.categories, targets.apps);
+    const focusData = classifier.computeHourlyFocusScore(startOfDay, now, targets.categories, targets.apps);
     const breakdown = classifier.computeDayBreakdown(today, targets.categories, targets.apps);
 
-    return {
+    const value = {
       date: today,
       segments,
       focusScore: focusData.focusScore,
@@ -261,6 +296,8 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
       hourlyFocus: breakdown.hourlyFocus,
       categoryBreakdown: breakdown.categoryBreakdown
     };
+    timelineCache = { date: today, revision, at: now, value };
+    return value;
   });
 
   // Settings & Privacy handlers
@@ -336,6 +373,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   ipcMain.on(IPC_CHANNELS.WINDOW_QUIT, () => {
     app.quit();
+  });
+
+  ipcMain.on(IPC_CHANNELS.PERF_LOG, (_event, kind: string, durationMs: number, note: string) => {
+    if (typeof kind === 'string') {
+      perfEvent(kind, Number(durationMs) || 0, typeof note === 'string' ? note : '');
+    }
   });
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, () => ({

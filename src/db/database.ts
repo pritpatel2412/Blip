@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import initSqlJs, { Database as SqlJsDatabase } from 'sql.js';
 import { logger } from '../main/logger';
+import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 
 export interface RunResult {
   changes: number;
@@ -17,6 +18,105 @@ export interface IDatabase {
   };
   flush(): Promise<void>;
   close(): void;
+  /** Monotonic counter bumped on every mutation — cheap invalidation for read caches. */
+  getRevision(): number;
+}
+
+function requireBetterSqlite3(): any | null {
+  const isElectron = Boolean(process.versions.electron);
+  try {
+    // Loading a context-aware .node built for the wrong ABI can HARD-CRASH the
+    // process (no JS exception), so verify the binary matches the current
+    // runtime BEFORE requiring. The rebuild script stamps abi.txt next to the
+    // Electron-ABI build (see scripts/native-db.js).
+    let markerPath: string | null = null;
+    try {
+      const pkgDir = path.dirname(require.resolve('better-sqlite3/package.json'));
+      markerPath = path.join(pkgDir, 'build', 'Release', 'abi.txt');
+      const unpacked = markerPath.replace('app.asar', 'app.asar.unpacked');
+      if (fs.existsSync(unpacked)) markerPath = unpacked;
+    } catch {
+      markerPath = null;
+    }
+
+    if (isElectron) {
+      // Only load the native build if it was compiled for exactly this Electron.
+      const expected = `electron-${process.versions.electron}`;
+      const marker = markerPath && fs.existsSync(markerPath) ? fs.readFileSync(markerPath, 'utf-8').trim() : '';
+      if (marker !== expected) {
+        logger.warn('[DB] No Electron-ABI better-sqlite3 build found (marker mismatch); using sql.js engine.');
+        return null;
+      }
+      return require('better-sqlite3');
+    }
+
+    // Plain Node (dev/tests): use the native build only when there is no
+    // Electron-ABI binary that could conflict; otherwise the shipped Node-ABI
+    // prebuild is loaded by better-sqlite3 itself.
+    if (markerPath && fs.existsSync(markerPath)) {
+      logger.warn('[DB] Electron-ABI build present; using sql.js engine under plain Node (run `npm run rebuild:node` to restore native).');
+      return null;
+    }
+    return require('better-sqlite3');
+  } catch (err) {
+    logger.debug('[DB] better-sqlite3 unavailable, falling back to sql.js:', err);
+    return null;
+  }
+}
+
+class BetterSqliteEngine implements IDatabase {
+  private db: any;
+  private revision: number = 0;
+
+  constructor(db: any) {
+    this.db = db;
+  }
+
+  private bump() {
+    this.revision++;
+  }
+
+  exec(sql: string): void {
+    this.db.exec(sql);
+    this.bump();
+  }
+
+  prepare<T = Record<string, any>>(sql: string) {
+    const stmt = this.db.prepare(sql);
+    const self = this;
+    return {
+      run(...params: any[]): RunResult {
+        const info = stmt.run(...params);
+        self.bump();
+        return {
+          changes: Number(info.changes) || 0,
+          lastInsertRowid: Number(info.lastInsertRowid) || 0
+        };
+      },
+      get(...params: any[]): T | undefined {
+        return stmt.get(...params) as T | undefined;
+      },
+      all(...params: any[]): T[] {
+        return stmt.all(...params) as T[];
+      }
+    };
+  }
+
+  async flush(): Promise<void> {
+    // WAL mode already commits every statement to disk; nothing to export.
+  }
+
+  close(): void {
+    try {
+      this.db.close();
+    } catch (err) {
+      logger.debug('[DB] better-sqlite3 close notice:', err);
+    }
+  }
+
+  getRevision(): number {
+    return this.revision;
+  }
 }
 
 const PERSIST_INTERVAL_MS = 45 * 1000; // Debounce full-DB exports to every 45s (45x less write amplification)
@@ -61,6 +161,7 @@ class SqlJsDatabaseEngine implements IDatabase {
       let tmpPath: string | null = null;
       try {
         const targetVersion = this.mutationVersion;
+        const persistStart = isPerfEnabled() ? Date.now() : 0;
         const data = this.db.export();
         const buffer = Buffer.from(data);
 
@@ -77,6 +178,10 @@ class SqlJsDatabaseEngine implements IDatabase {
         }
         fs.renameSync(tmpPath, this.filePath);
         tmpPath = null;
+
+        if (isPerfEnabled()) {
+          perfEvent('db-persist', Date.now() - persistStart, `${(buffer.length / 1024 / 1024).toFixed(2)}MB`);
+        }
 
         this.persistedVersion = Math.max(this.persistedVersion, targetVersion);
         if (this.persistedVersion >= this.mutationVersion) {
@@ -216,6 +321,10 @@ class SqlJsDatabaseEngine implements IDatabase {
     this.persistSync(true);
     this.db.close();
   }
+
+  getRevision(): number {
+    return this.mutationVersion;
+  }
 }
 
 let activeDb: IDatabase | null = null;
@@ -241,19 +350,28 @@ export async function initDatabase(dbPath?: string): Promise<IDatabase> {
   const isMemory = dbPath === ':memory:';
   const targetPath = dbPath || path.join(process.cwd(), 'blip.db');
 
-  const SQL = await initSqlJs({
-    locateFile: resolveSqlJsWasm
-  });
+  let engine: IDatabase;
 
-  let dbInstance: SqlJsDatabase;
-  if (!isMemory && fs.existsSync(targetPath)) {
-    const fileBuffer = fs.readFileSync(targetPath);
-    dbInstance = new SQL.Database(fileBuffer);
+  // Primary path: native better-sqlite3 (WAL, statement-level commits, no full-DB exports).
+  const BetterSqlite = requireBetterSqlite3();
+  if (BetterSqlite) {
+    try {
+      const nativeDb = isMemory
+        ? new BetterSqlite(':memory:')
+        : new BetterSqlite(targetPath);
+      if (!isMemory) {
+        nativeDb.pragma('journal_mode = WAL');
+      }
+      engine = new BetterSqliteEngine(nativeDb);
+      logger.info(`[DB] Using better-sqlite3 engine (${isMemory ? ':memory:' : targetPath})`);
+    } catch (err) {
+      logger.warn('[DB] better-sqlite3 init failed; falling back to sql.js:', err);
+      engine = await initSqlJsEngine(targetPath, isMemory);
+    }
   } else {
-    dbInstance = new SQL.Database();
+    engine = await initSqlJsEngine(targetPath, isMemory);
   }
 
-  const engine = new SqlJsDatabaseEngine(dbInstance, isMemory ? undefined : targetPath);
   activeDb = engine;
 
   runMigrations(engine);
@@ -267,6 +385,22 @@ export async function initDatabase(dbPath?: string): Promise<IDatabase> {
   }
 
   return engine;
+}
+
+async function initSqlJsEngine(targetPath: string, isMemory: boolean): Promise<IDatabase> {
+  const SQL = await initSqlJs({
+    locateFile: resolveSqlJsWasm
+  });
+
+  let dbInstance: SqlJsDatabase;
+  if (!isMemory && fs.existsSync(targetPath)) {
+    const fileBuffer = fs.readFileSync(targetPath);
+    dbInstance = new SQL.Database(fileBuffer);
+  } else {
+    dbInstance = new SQL.Database();
+  }
+
+  return new SqlJsDatabaseEngine(dbInstance, isMemory ? undefined : targetPath);
 }
 
 export function getDb(): IDatabase {

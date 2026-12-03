@@ -1,0 +1,36 @@
+1
+00:00:00,500 --> 00:00:04,500
+You work all day. Then someone asks, what did you actually get done?
+
+2
+00:00:06,500 --> 00:00:11,870
+Meet Blip. A tiny pixel pet that lives on your desktop and understands your workday.
+
+3
+00:00:14,400 --> 00:00:19,280
+Start the day by telling Blip your goals. It keeps the thread, so you don't have to.
+
+4
+00:00:22,400 --> 00:00:29,110
+As you work, Blip notices when you're locked in, and when you start to drift. A gentle nudge, never a lecture.
+
+5
+00:00:32,500 --> 00:00:39,730
+And it's yours. Ten different buddies, from a calm capybara to a disco mushroom. Pick the one that feels like you.
+
+6
+00:00:42,400 --> 00:00:47,920
+Your day becomes a clear timeline. Not just time in apps, but what actually moved forward.
+
+7
+00:00:52,400 --> 00:00:58,690
+Every night, Blip sums up what you got done, what pulled your attention, and one small first step for tomorrow.
+
+8
+00:01:04,400 --> 00:01:12,460
+And it's built to be private. Screenshots are read and deleted, never saved. Pause, block apps, or erase everything, any time.
+
+9
+00:01:17,800 --> 00:01:21,850
+Blip. Your tiny workday buddy. Free for Windows. Launching today.
+

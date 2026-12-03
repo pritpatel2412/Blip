@@ -12,7 +12,14 @@
     "build": "npm run build:renderer && npm run build:electron",
     "start": "electron .",
     "test": "npm run build:electron && node --test dist-electron/tests/*.test.js",
-    "dist": "npm run build && electron-builder --win"
+    "dist": "npm run build && npm run rebuild && electron-builder --win",
+    "rebuild": "node scripts/native-db.js electron",
+    "rebuild:node": "node scripts/native-db.js node",
+    "perf:bench": "node scripts/perf/bench.js",
+    "perf:seed": "node scripts/perf/seed-data.js scripts/perf/seed30 30 480",
+    "perf:scenario": "node scripts/perf/run-scenario.js",
+    "perf:report": "node scripts/perf/report.js",
+    "perf:all": "node scripts/perf/bench.js && node scripts/perf/run-scenario.js idle --minutes 8 && node scripts/perf/run-scenario.js busy --minutes 8 && node scripts/perf/run-scenario.js dashboard --minutes 6 --days 30 && node scripts/perf/run-scenario.js offline --minutes 6 && node scripts/perf/run-scenario.js fullscreen --minutes 6 && node scripts/perf/report.js"
   },
   "build": {
     "appId": "com.blip.app",
@@ -30,7 +37,9 @@
     ],
     "asarUnpack": [
       "node_modules/sql.js/dist/*.wasm",
-      "node_modules/tesseract.js/**/*"
+      "node_modules/tesseract.js/**/*",
+      "node_modules/better-sqlite3/**/*",
+      "assets/tessdata/**/*"
     ],
     "win": {
       "executableName": "Blip",
@@ -53,10 +62,12 @@
       "installerHeaderIcon": "assets/brand/icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "npmRebuild": false
   },
   "dependencies": {
     "active-win": "^8.2.1",
+    "better-sqlite3": "^12.11.1",
     "lucide-react": "^1.84.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -71,6 +82,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.1",
     "electron-builder": "^26.18.0",
+    "node-gyp": "^11.5.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.1"
   }

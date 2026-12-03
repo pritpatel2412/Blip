@@ -7,6 +7,7 @@ import { getDb } from '../db/database';
 import { classifier } from '../classify/classifier';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
+import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 import { ActivitySegment } from '../shared/types';
 
 export interface CaptureContext {
@@ -252,7 +253,12 @@ export class CaptureManager {
       return;
     }
 
+    const tickStart = isPerfEnabled() ? Date.now() : 0;
+    const windowReadStart = isPerfEnabled() ? Date.now() : 0;
     const windowInfo = await getActiveWindow();
+    if (isPerfEnabled()) {
+      perfEvent('tick-window-read', Date.now() - windowReadStart, '');
+    }
     if (!windowInfo || (!windowInfo.app && !windowInfo.title)) {
       return;
     }
@@ -334,6 +340,10 @@ export class CaptureManager {
           this.ocrInFlight = false;
         }
       })();
+    }
+
+    if (isPerfEnabled()) {
+      perfEvent('tick-total', Date.now() - tickStart, appName);
     }
   }
 

@@ -113,12 +113,26 @@ export const PetOverlay: React.FC = () => {
       setTimeout(() => setIsBlinking(false), 140);
     }, 4200);
 
+    // Perf instrumentation: report long tasks (animation jank detector)
+    let longTaskObs: PerformanceObserver | null = null;
+    try {
+      longTaskObs = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          window.electronAPI?.perfLog?.('longtask', Math.round(entry.duration), 'overlay');
+        }
+      });
+      longTaskObs.observe({ type: 'longtask', buffered: true });
+    } catch {
+      longTaskObs = null;
+    }
+
     return () => {
       if (unsubPet) unsubPet();
       if (unsubSeg) unsubSeg();
       clearInterval(blinkInterval);
       if (tapRef.current.timer) clearTimeout(tapRef.current.timer);
       if (dragRef.current.rafId !== null) cancelAnimationFrame(dragRef.current.rafId);
+      if (longTaskObs) longTaskObs.disconnect();
     };
   }, []);
 

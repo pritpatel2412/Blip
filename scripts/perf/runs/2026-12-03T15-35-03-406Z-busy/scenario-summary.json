@@ -1,0 +1,36 @@
+{
+  "name": "busy",
+  "startedAt": "2026-12-03T15:35:05.866Z",
+  "durationMin": 8,
+  "machine": {
+    "cpuAvgPct": 2.6,
+    "cpuMaxPct": 9.7,
+    "ramAvgMB": 471,
+    "ramMaxMB": 592.3,
+    "samples": 32
+  },
+  "appMetricsSamples": 19,
+  "p95s": {
+    "start-main": 0,
+    "db-ready": 0,
+    "overlay-ready": 0,
+    "tick-window-read": 1,
+    "tick-total": 204,
+    "ocr": 8433,
+    "db-persist": 15,
+    "longtask": 647,
+    "dashboard-data-ready": 155
+  },
+  "eventCounts": {
+    "start-main": 1,
+    "db-ready": 1,
+    "overlay-ready": 1,
+    "tick-window-read": 86,
+    "tick-total": 80,
+    "ocr": 12,
+    "db-persist": 10,
+    "longtask": 8,
+    "dashboard-data-ready": 1
+  },
+  "ramGrowthMBPerHour": 143.06
+}
