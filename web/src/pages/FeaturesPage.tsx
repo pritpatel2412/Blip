@@ -116,7 +116,9 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate }) => {
             </div>
             <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 18 }}>
               Every buddy responds across 8 custom pixel poses (80 total sprites) without distracting alerts: tap for
-              +1 mood, double-click to hop across the taskbar, or drag anywhere along the bottom work area.
+              +1 mood, triple-tap to celebrate, double-click to hop safely along the taskbar (clamped within your
+              screen bounds at 100%–150%+ DPI scaling), drag cleanly, or press{' '}
+              <code style={{ color: 'var(--ink)' }}>Ctrl+Alt+R</code> anytime to re-anchor to the taskbar.
             </p>
             <div className="two-col-grid" style={{ gap: 12 }}>
               {PET_STATES.map((item) => (
