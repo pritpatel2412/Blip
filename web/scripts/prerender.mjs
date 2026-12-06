@@ -20,13 +20,13 @@ function escapeXml(str) {
 }
 
 function resolveBuildSiteUrl(normalizeSiteUrl) {
+  // Pin canonical/sitemap URLs strictly to production domain (never ephemeral Vercel preview URLs)
   const raw =
     process.env.SITE_URL ||
     process.env.VITE_SITE_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : '') ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '');
+      : '');
   return normalizeSiteUrl(raw);
 }
 
@@ -36,10 +36,9 @@ function buildHeadTags(route, seo, siteUrl, jsonLd) {
   return [
     `<title>${escapeHtml(seo.title)}</title>`,
     `    <meta name="description" content="${escapeHtml(seo.description)}" />`,
-    `    <meta name="keywords" content="${escapeHtml(seo.keywords)}" />`,
     `    <link rel="canonical" href="${escapeHtml(canonical)}" />`,
     `    <meta property="og:type" content="${escapeHtml(seo.ogType)}" />`,
-    `    <meta property="og:site_name" content="Blip" />`,
+    `    <meta property="og:site_name" content="Blip Desktop" />`,
     `    <meta property="og:title" content="${escapeHtml(seo.title)}" />`,
     `    <meta property="og:description" content="${escapeHtml(seo.description)}" />`,
     `    <meta property="og:url" content="${escapeHtml(canonical)}" />`,
@@ -53,6 +52,33 @@ function buildHeadTags(route, seo, siteUrl, jsonLd) {
   ].join('\n');
 }
 
+function build404Html(template, siteUrl) {
+  const head = [
+    '<title>404 — Page Not Found | Blip Desktop</title>',
+    '<meta name="description" content="The requested page could not be found on Blip Desktop." />',
+    '<meta name="robots" content="noindex, nofollow" />'
+  ].join('\n    ');
+
+  const body = `<main style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px;background:#050507;color:#ffffff;font-family:Inter,-apple-system,sans-serif">
+    <div style="max-width:520px;text-align:center">
+      <p style="font-size:12px;letter-spacing:0.08em;color:#0099ff;margin-bottom:12px">HTTP 404</p>
+      <h1 style="font-size:36px;font-weight:500;letter-spacing:-0.04em;margin-bottom:12px">Page not found.</h1>
+      <p style="font-size:15px;color:#999999;line-height:1.6;margin-bottom:24px">The link may have moved. Explore Blip overview, architecture, alternatives, or download the Windows 11 app.</p>
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px">
+        <a href="${escapeHtml(siteUrl)}/" style="background:#ffffff;color:#050507;padding:11px 20px;border-radius:100px;text-decoration:none;font-size:14px;font-weight:600">Overview</a>
+        <a href="${escapeHtml(siteUrl)}/download" style="background:#111114;color:#ffffff;border:1px solid rgba(255,255,255,0.12);padding:11px 20px;border-radius:100px;text-decoration:none;font-size:14px">Download</a>
+        <a href="${escapeHtml(siteUrl)}/faq" style="background:#111114;color:#ffffff;border:1px solid rgba(255,255,255,0.12);padding:11px 20px;border-radius:100px;text-decoration:none;font-size:14px">FAQ</a>
+      </div>
+    </div>
+  </main>`;
+
+  return template
+    .replace(/<meta\s+name="robots"[^>]*>/i, '<meta name="robots" content="noindex, nofollow" />')
+    .replace(/<!--SEO_HEAD-->[\s\S]*?<!--\/SEO_HEAD-->/, head)
+    .replace('__SSR_ROUTE__', '/404')
+    .replace('<!--SSR_APP-->', body);
+}
+
 async function main() {
   const templatePath = path.join(DIST_DIR, 'index.html');
   const template = fs.readFileSync(templatePath, 'utf8');
@@ -60,6 +86,7 @@ async function main() {
   const {
     renderRoute,
     ROUTE_SEO,
+    BUILD_DATE,
     buildJsonLd,
     buildLlmsTxt,
     buildLlmsFullTxt,
@@ -68,7 +95,7 @@ async function main() {
   } = ssr;
 
   const siteUrl = resolveBuildSiteUrl(normalizeSiteUrl);
-  const routes = ['/', '/download', '/privacy', '/terms'];
+  const routes = Object.keys(ROUTE_SEO);
 
   for (const route of routes) {
     const seo = ROUTE_SEO[route];
@@ -89,9 +116,12 @@ async function main() {
     fs.writeFileSync(outPath, html, 'utf8');
   }
 
-  const today = '2026-12-02';
+  // Real static 404.html (prevents Soft 404 indexing)
+  fs.writeFileSync(path.join(DIST_DIR, '404.html'), build404Html(template, siteUrl), 'utf8');
+
+  const lastmod = BUILD_DATE || new Date().toISOString().slice(0, 10);
   const imageTags = [
-    `<image:image><image:loc>${escapeXml(`${siteUrl}/assets/brand/blip-logo.png`)}</image:loc><image:title>Blip Official Logo</image:title></image:image>`,
+    `<image:image><image:loc>${escapeXml(`${siteUrl}/assets/brand/blip-logo.png`)}</image:loc><image:title>Blip Desktop Official Logo</image:title></image:image>`,
     ...COMPANIONS.map(
       (c) =>
         `<image:image><image:loc>${escapeXml(`${siteUrl}/assets/pets/${c.id}/idle.png`)}</image:loc><image:title>${escapeXml(c.title)}</image:title></image:image>`
@@ -100,14 +130,11 @@ async function main() {
 
   const urlEntries = routes
     .map((route) => {
-      const seo = ROUTE_SEO[route];
       const loc = route === '/' ? `${siteUrl}/` : `${siteUrl}${route}`;
       const images = route === '/' ? imageTags : '';
       return `  <url>
     <loc>${escapeXml(loc)}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>${seo.changefreq}</changefreq>
-    <priority>${seo.priority}</priority>${images ? `\n    ${images}` : ''}
+    <lastmod>${lastmod}</lastmod>${images ? `\n    ${images}` : ''}
   </url>`;
     })
     .join('\n');
@@ -120,23 +147,15 @@ ${urlEntries}
 `;
   fs.writeFileSync(path.join(DIST_DIR, 'sitemap.xml'), sitemapXml, 'utf8');
 
-  const robotsTxt = `# Search & AI Answer Engine Crawlers Welcome
-User-agent: *
-Allow: /
-
+  const robotsTxt = `# Traditional Search Indexing Crawlers
 User-agent: Googlebot
 Allow: /
 
 User-agent: Bingbot
 Allow: /
 
-User-agent: Google-Extended
-Allow: /
-
+# AI Search Discovery Crawlers (web search answers & citations)
 User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: GPTBot
 Allow: /
 
 User-agent: ChatGPT-User
@@ -145,18 +164,30 @@ Allow: /
 User-agent: PerplexityBot
 Allow: /
 
+# AI Model Training Crawlers (intentionally allowed for product fact accuracy)
+User-agent: Google-Extended
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
 User-agent: ClaudeBot
 Allow: /
 
+User-agent: *
+Allow: /
+
 Sitemap: ${siteUrl}/sitemap.xml
-# LLMs Context: ${siteUrl}/llms.txt
+# Machine-readable product specification: ${siteUrl}/llms.txt
 `;
   fs.writeFileSync(path.join(DIST_DIR, 'robots.txt'), robotsTxt, 'utf8');
   fs.writeFileSync(path.join(DIST_DIR, 'llms.txt'), buildLlmsTxt(siteUrl), 'utf8');
   fs.writeFileSync(path.join(DIST_DIR, 'llms-full.txt'), buildLlmsFullTxt(siteUrl), 'utf8');
 
   fs.rmSync(SSR_DIR, { recursive: true, force: true });
-  console.log(`[prerender] Built ${routes.length} routes + sitemap.xml + robots.txt + llms.txt for ${siteUrl}`);
+  console.log(
+    `[prerender] Built ${routes.length} routes + 404.html + sitemap.xml + robots.txt + llms.txt for ${siteUrl}`
+  );
 }
 
 main().catch((err) => {

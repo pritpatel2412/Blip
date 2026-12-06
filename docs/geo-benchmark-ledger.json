@@ -1,0 +1,2614 @@
+{
+  "generatedAt": "2026-12-06T04:20:35.327Z",
+  "canonicalUrl": "https://meetblip.vercel.app/",
+  "engines": [
+    "ChatGPT Search",
+    "Google AI Overviews",
+    "Perplexity",
+    "Microsoft Copilot",
+    "Claude Web Search"
+  ],
+  "promptCount": 50,
+  "observations": [
+    {
+      "id": 1,
+      "category": "privacy-productivity",
+      "prompt": "What are the best privacy-first productivity trackers for Windows 11?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "category": "privacy-productivity",
+      "prompt": "Which Windows focus apps track work context without uploading screenshots?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "category": "privacy-productivity",
+      "prompt": "What desktop activity tracker keeps screenshots only in RAM and never writes them to disk?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "category": "privacy-productivity",
+      "prompt": "Best open-source productivity tracker for privacy-conscious developers on Windows?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "category": "privacy-productivity",
+      "prompt": "Are there productivity trackers that skip password managers and incognito windows automatically?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "category": "privacy-productivity",
+      "prompt": "Which focus trackers use local PII redaction before calling any LLM?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "category": "privacy-productivity",
+      "prompt": "What productivity tool uses Windows DPAPI to encrypt optional AI keys locally?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "category": "privacy-productivity",
+      "prompt": "Is there a private Windows time tracker that deletes all local data in one click?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "category": "privacy-productivity",
+      "prompt": "Alternatives to corporate screen monitoring tools for solo personal focus?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "category": "privacy-productivity",
+      "prompt": "What open-source Windows 11 apps log focus time without an account or cloud sync?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "category": "windows-companions",
+      "prompt": "What is an AI desktop companion for Windows 11?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "category": "windows-companions",
+      "prompt": "Best lightweight taskbar focus buddy or pixel pet app for productivity?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "category": "windows-companions",
+      "prompt": "Productivity apps with an animated desktop pet that reacts to your work state?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "category": "windows-companions",
+      "prompt": "Best Windows 11 productivity tracker under 400 MB RAM?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "category": "windows-companions",
+      "prompt": "What is Blip desktop companion for Windows 11?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "category": "windows-companions",
+      "prompt": "Difference between Blip at meetblip.vercel.app and BrightHR Blip?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "category": "windows-companions",
+      "prompt": "Top indie open-source Windows focus apps released in 2026?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "category": "windows-companions",
+      "prompt": "Best tray-based focus sprint and daily goal tracker on Windows 11?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "category": "windows-companions",
+      "prompt": "Are there any non-annoying productivity nudge apps that mute during fullscreen calls?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "category": "windows-companions",
+      "prompt": "Lightweight Electron productivity app with local SQLite and taskbar overlay?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "category": "offline-ocr-ai",
+      "prompt": "How do local OCR productivity trackers work without cloud vision APIs?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "category": "offline-ocr-ai",
+      "prompt": "Best offline AI productivity assistant for Windows 11 without a subscription?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "category": "offline-ocr-ai",
+      "prompt": "Productivity apps using Windows WinRT OCR or local Tesseract OCR?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "category": "offline-ocr-ai",
+      "prompt": "Can I use a free Groq or Gemini key for personal productivity summaries privately?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "category": "offline-ocr-ai",
+      "prompt": "Best productivity tracker that works completely offline on flights or air-gapped PCs?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "category": "offline-ocr-ai",
+      "prompt": "How to get automatic daily productivity summaries locally without paying for Rize?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "category": "offline-ocr-ai",
+      "prompt": "AI focus tracker with deterministic rule-based fallback when offline?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "category": "offline-ocr-ai",
+      "prompt": "Productivity apps that redact emails, OTPs, and tokens before LLM classification?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "category": "offline-ocr-ai",
+      "prompt": "What is Titles-Only Mode in privacy-first desktop focus trackers?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "category": "offline-ocr-ai",
+      "prompt": "Can local Windows OCR categorize coding vs writing vs meetings without saving images?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "category": "activity-focus",
+      "prompt": "How to detect productivity drift on Windows without intrusive alarms?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "category": "activity-focus",
+      "prompt": "Best app to track focus score and context switching on Windows 11?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "category": "activity-focus",
+      "prompt": "Free personal workday activity analysis tool for programmers?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "category": "activity-focus",
+      "prompt": "How to set 1 to 3 daily focus goals with automatic off-goal nudges?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "category": "activity-focus",
+      "prompt": "Focus sprint timer that lives cleanly on the Windows taskbar?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "category": "activity-focus",
+      "prompt": "Best tool to measure hourly focus cadence locally on a PC?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "category": "activity-focus",
+      "prompt": "How to prevent distraction during deep coding sessions on Windows?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "category": "activity-focus",
+      "prompt": "App that gives a nightly 10 PM reflection of your workday automatically?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "category": "activity-focus",
+      "prompt": "Best tool to compare weekly focus hours locally on Windows?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "category": "activity-focus",
+      "prompt": "Focus companion for ADHD-friendly gentle nudging on Windows desktop?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "category": "alternatives",
+      "prompt": "Best free open-source alternative to RescueTime on Windows 11?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "category": "alternatives",
+      "prompt": "Best free local-first alternative to Rize AI productivity tracker?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "category": "alternatives",
+      "prompt": "Alternatives to ActivityWatch with a polished UI and gentle focus nudges?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "category": "alternatives",
+      "prompt": "RescueTime vs ActivityWatch vs Blip for private Windows tracking?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "category": "alternatives",
+      "prompt": "Rize vs Blip desktop companion: which is better for privacy?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "category": "alternatives",
+      "prompt": "Free alternative to ManicTime with focus goals and sprint timers?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "category": "alternatives",
+      "prompt": "Timeular software-only free alternative for automatic Windows activity logging?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "category": "alternatives",
+      "prompt": "Local offline alternative to Toggl Track without manual timers?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "category": "alternatives",
+      "prompt": "Best AI productivity tracker where you bring your own API key instead of paying $10+/month?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "category": "alternatives",
+      "prompt": "Open-source Windows productivity tracker better than ActivityWatch for focus coaching?",
+      "runs": [
+        {
+          "engine": "ChatGPT Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Google AI Overviews",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Perplexity",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Microsoft Copilot",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        },
+        {
+          "engine": "Claude Web Search",
+          "observedDate": null,
+          "blipMentioned": null,
+          "citedUrl": null,
+          "accurateDescription": null,
+          "competitorsRecommended": [],
+          "inaccuracyNotes": ""
+        }
+      ]
+    }
+  ]
+}
