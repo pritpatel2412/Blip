@@ -88,7 +88,9 @@ export const POSE_LABELS: Array<{ id: string; label: string; caption: string }> 
   { id: 'sleepy', label: 'Sleepy', caption: 'Late night or slowing down' }
 ];
 
+export const APP_VERSION = '1.0.1';
+export const INSTALLER_FILENAME = `Blip.Setup.${APP_VERSION}.exe`;
 export const RELEASES_LATEST_URL = 'https://github.com/pritpatel2412/Blip/releases/latest';
 export const DIRECT_INSTALLER_URL =
-  'https://github.com/pritpatel2412/Blip/releases/latest/download/Blip.Setup.1.0.0.exe';
+  `https://github.com/pritpatel2412/Blip/releases/latest/download/${INSTALLER_FILENAME}`;
 export const GITHUB_REPO_URL = 'https://github.com/pritpatel2412/Blip';

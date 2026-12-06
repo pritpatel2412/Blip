@@ -1,6 +1,6 @@
 import React from 'react';
 import { Download, ArrowRight, ShieldCheck } from 'lucide-react';
-import { DIRECT_INSTALLER_URL } from '../data/companions';
+import { APP_VERSION, DIRECT_INSTALLER_URL } from '../data/companions';
 import { COMPETITOR_MATRIX } from '../data/seo';
 import type { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
@@ -119,7 +119,7 @@ export const AlternativesPage: React.FC<AlternativesPageProps> = ({ onNavigate }
                 <ShieldCheck size={14} /> How It Works <ArrowRight size={14} />
               </button>
               <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-                <Download size={15} /> Download Blip v1.0.0
+                <Download size={15} /> Download Blip v{APP_VERSION}
               </a>
             </div>
           </section>

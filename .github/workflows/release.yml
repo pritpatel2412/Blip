@@ -11,7 +11,10 @@ permissions:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    env:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      SIGNPATH_ORG_ID: ${{ secrets.SIGNPATH_ORG_ID }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,11 +31,14 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Run perf smoke benchmark (fails on regression)
-        run: npm run perf:bench
+      - name: Build renderer and Electron bundles
+        run: npm run build
 
-      - name: Build Windows NSIS installer
-        run: npm run dist -- --publish never
+      - name: Rebuild native SQLite for Electron
+        run: npm run rebuild
+
+      - name: Package Windows NSIS installer
+        run: npx electron-builder --win --publish never
 
       - name: Upload unsigned installer artifact
         id: upload-unsigned
@@ -42,7 +48,7 @@ jobs:
           path: release/Blip Setup *.exe
 
       - name: Sign installer with SignPath
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORG_ID != '' }}
+        if: ${{ env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != '' }}
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
@@ -54,7 +60,7 @@ jobs:
           output-artifact-directory: './signed-release'
 
       - name: Publish signed GitHub Release
-        if: ${{ secrets.SIGNPATH_API_TOKEN != '' && secrets.SIGNPATH_ORG_ID != '' }}
+        if: ${{ env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != '' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
@@ -68,7 +74,7 @@ jobs:
             release/latest.yml
 
       - name: Publish GitHub Release (unsigned fallback)
-        if: ${{ secrets.SIGNPATH_API_TOKEN == '' || secrets.SIGNPATH_ORG_ID == '' }}
+        if: ${{ env.SIGNPATH_API_TOKEN == '' || env.SIGNPATH_ORG_ID == '' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}

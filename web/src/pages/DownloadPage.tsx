@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { Download, Terminal, Shield, Check, Copy, ExternalLink, AlertCircle } from 'lucide-react';
-import { DIRECT_INSTALLER_URL, RELEASES_LATEST_URL, GITHUB_REPO_URL } from '../data/companions';
+import {
+  APP_VERSION,
+  DIRECT_INSTALLER_URL,
+  RELEASES_LATEST_URL,
+  GITHUB_REPO_URL
+} from '../data/companions';
 import { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
 
@@ -38,7 +43,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
         </nav>
         <div className="framer-spotlight-violet spotlight-lift hero-stagger-1" style={{ marginBottom: 24 }}>
           <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
-            WINDOWS 11 (x64) · RELEASE v1.0.0
+            WINDOWS 11 (x64) · RELEASE v{APP_VERSION}
           </div>
           <h1 className="display-xl" style={{ marginBottom: 12 }}>
             Download Blip.
@@ -49,7 +54,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-              <Download size={16} /> Download Blip Setup 1.0.0.exe
+              <Download size={16} /> Download Blip Setup {APP_VERSION}.exe
             </a>
             <a href={RELEASES_LATEST_URL} target="_blank" rel="noreferrer" className="btn-translucent">
               View Release Notes <ExternalLink size={14} />

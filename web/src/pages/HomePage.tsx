@@ -11,6 +11,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import {
+  APP_VERSION,
   COMPANIONS,
   POSE_LABELS,
   DIRECT_INSTALLER_URL,
@@ -68,7 +69,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 marginBottom: 18
               }}
             >
-              <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>v1.0.0</span>
+              <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>v{APP_VERSION}</span>
               <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
               <span>Windows 11 (x64)</span>
               <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
@@ -535,7 +536,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   </p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
                     <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-                      <Download size={16} /> Download Blip v1.0.0 (.exe)
+                      <Download size={16} /> Download Blip v{APP_VERSION} (.exe)
                     </a>
                     <button type="button" onClick={() => onNavigate('/features')} className="btn-secondary">
                       Explore Features <ArrowRight size={14} />

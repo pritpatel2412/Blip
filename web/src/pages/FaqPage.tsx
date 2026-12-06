@@ -1,7 +1,7 @@
 import React from 'react';
 import { Download, ArrowRight } from 'lucide-react';
 import { FAQ_ITEMS } from '../data/seo';
-import { DIRECT_INSTALLER_URL } from '../data/companions';
+import { APP_VERSION, DIRECT_INSTALLER_URL } from '../data/companions';
 import type { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
 
@@ -41,7 +41,7 @@ export const FaqPage: React.FC<FaqPageProps> = ({ onNavigate }) => {
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-              <Download size={16} /> Download Blip v1.0.0
+              <Download size={16} /> Download Blip v{APP_VERSION}
             </a>
             <button type="button" onClick={() => onNavigate('/how-it-works')} className="btn-translucent">
               Read How It Works <ArrowRight size={14} />

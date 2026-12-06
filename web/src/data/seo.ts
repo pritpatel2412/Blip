@@ -1,8 +1,10 @@
 import type { WebRoute } from '../components/Navbar';
 import {
+  APP_VERSION,
   COMPANIONS,
   DIRECT_INSTALLER_URL,
   GITHUB_REPO_URL,
+  INSTALLER_FILENAME,
   RELEASES_LATEST_URL
 } from './companions';
 
@@ -81,9 +83,9 @@ export const ROUTE_SEO: Record<WebRoute, RouteSeoMeta> = {
   '/download': {
     route: '/download',
     label: 'Download',
-    title: 'Download Blip v1.0.0 for Windows 11 (.exe) — Free Open Source',
+    title: `Download Blip v${APP_VERSION} for Windows 11 (.exe) — Free Open Source`,
     description:
-      'Download Blip.Setup.1.0.0.exe for Windows 11 (x64) or run from source on GitHub. Free MIT open-source software under 5% CPU and 400 MB RAM.',
+      `Download ${INSTALLER_FILENAME} for Windows 11 (x64) or run from source on GitHub. Free MIT open-source software under 5% CPU and 400 MB RAM.`,
     ogType: 'website',
     changefreq: 'weekly',
     priority: '0.9'
@@ -185,9 +187,9 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'windows-requirements-and-smartscreen',
     question: 'Is Blip available for Windows 11, and why does SmartScreen appear?',
     directAnswer:
-      'Blip officially supports 64-bit Windows 11 via the Blip.Setup.1.0.0.exe installer or open-source Node/Electron launch; community Windows builds are currently unsigned pending SignPath Foundation signing, which may trigger SmartScreen.',
+      `Blip officially supports 64-bit Windows 11 via the ${INSTALLER_FILENAME} installer or open-source Node/Electron launch; community Windows builds are currently unsigned pending SignPath Foundation signing, which may trigger SmartScreen.`,
     details:
-      'If Windows SmartScreen warns on Blip.Setup.1.0.0.exe, choose More info -> Run anyway, or clone https://github.com/pritpatel2412/Blip and run npm install && npm start directly from source.'
+      `If Windows SmartScreen warns on ${INSTALLER_FILENAME}, choose More info -> Run anyway, or clone https://github.com/pritpatel2412/Blip and run npm install && npm start directly from source.`
   },
   {
     id: 'compare-rescuetime-rize',
@@ -346,7 +348,7 @@ export function buildJsonLd(route: WebRoute, siteUrl: string): Record<string, un
     processorRequirements: 'x64',
     memoryRequirements: '400 MB RAM budget',
     softwareRequirements: 'Windows 11 64-bit',
-    softwareVersion: '1.0.0',
+    softwareVersion: APP_VERSION,
     license: 'https://opensource.org/licenses/MIT',
     datePublished: '2026-12-02',
     dateModified: BUILD_DATE,
@@ -438,20 +440,20 @@ export function buildJsonLd(route: WebRoute, siteUrl: string): Record<string, un
         '@type': 'HowTo',
         '@id': `${base}/download#howto`,
         name: 'How to install Blip Desktop on Windows 11',
-        description: 'Download and run Blip.Setup.1.0.0.exe on Windows 11 (x64) in under a minute.',
+        description: `Download and run ${INSTALLER_FILENAME} on Windows 11 (x64) in under a minute.`,
         totalTime: 'PT1M',
         step: [
           {
             '@type': 'HowToStep',
             position: 1,
             name: 'Download Blip Setup for Windows 11',
-            text: 'Download Blip.Setup.1.0.0.exe from https://meetblip.vercel.app/download or GitHub Releases.'
+            text: `Download ${INSTALLER_FILENAME} from https://meetblip.vercel.app/download or GitHub Releases.`
           },
           {
             '@type': 'HowToStep',
             position: 2,
             name: 'Run the setup executable',
-            text: 'Launch Blip.Setup.1.0.0.exe. If Windows SmartScreen appears on the unsigned community build, click More info -> Run anyway or build from source.'
+            text: `Launch ${INSTALLER_FILENAME}. If Windows SmartScreen appears on the unsigned community build, click More info -> Run anyway or build from source.`
           },
           {
             '@type': 'HowToStep',
@@ -495,7 +497,7 @@ Category: Privacy-first AI desktop companion & offline productivity tracker for 
 - [How It Works](${base}/how-it-works): Technical architecture of RAM-only OCR, redactText() PII masking, DPAPI storage, and data lifecycle.
 - [Alternatives Comparison](${base}/alternatives): Comparison against RescueTime, Rize, ActivityWatch, ManicTime, and Timeular.
 - [FAQ](${base}/faq): 12 direct factual answers on privacy, offline use, WinRT/Tesseract OCR, SmartScreen, and comparisons.
-- [Download v1.0.0](${base}/download): Windows 11 installer (${DIRECT_INSTALLER_URL}), SignPath policy, and run-from-source commands.
+- [Download v${APP_VERSION}](${base}/download): Windows 11 installer (${DIRECT_INSTALLER_URL}), SignPath policy, and run-from-source commands.
 - [Privacy Policy](${base}/privacy): Guarantees, 7-day OCR retention, and one-click wipe.
 - [Full Specification Context](${base}/llms-full.txt): Complete markdown architecture and Q&A document.
 `;
@@ -515,7 +517,7 @@ export function buildLlmsFullTxt(siteUrl: string): string {
 Canonical Website: ${base}/
 Download URL: ${DIRECT_INSTALLER_URL}
 Source Repository: ${GITHUB_REPO_URL}
-Version: 1.0.0
+Version: ${APP_VERSION}
 Tagline: "Blip. Your tiny workday buddy."
 
 ## Canonical Product Definition
