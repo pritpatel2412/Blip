@@ -70,22 +70,28 @@ export class GoalManager {
   }
 
   public addGoal(text: string, categories: ActivityCategory[], apps: string[] = []): Goal {
+    const cleanText = String(text || '').trim().slice(0, 160);
+    if (!cleanText) {
+      throw new Error('Goal title cannot be empty.');
+    }
     const db = getDb();
     const today = this.getTodayString();
-    const cleanApps = apps.map((a) => a.trim().toLowerCase()).filter(Boolean);
+    const cleanCategories: ActivityCategory[] =
+      Array.isArray(categories) && categories.length > 0 ? categories : ['coding'];
+    const cleanApps = (Array.isArray(apps) ? apps : []).map((a) => a.trim().toLowerCase()).filter(Boolean);
     const res = db
       .prepare(`
         INSERT INTO goals (date, text, categories_json, apps_json, done)
         VALUES (?, ?, ?, ?, 0)
       `)
-      .run(today, text.trim(), JSON.stringify(categories), JSON.stringify(cleanApps));
+      .run(today, cleanText, JSON.stringify(cleanCategories), JSON.stringify(cleanApps));
 
     this.todayGoalsCache = null;
     return {
-      id: res.lastInsertRowid,
+      id: Number(res.lastInsertRowid),
       date: today,
-      text: text.trim(),
-      categories,
+      text: cleanText,
+      categories: cleanCategories,
       apps: cleanApps,
       done: false
     };

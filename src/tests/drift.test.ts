@@ -25,6 +25,8 @@ describe('Goals & Drift Detection', () => {
     const todayGoals = goalManager.getTodayGoals();
     assert.ok(todayGoals.length >= 1);
     assert.strictEqual(todayGoals[todayGoals.length - 1].text, 'Build Blip app');
+
+    assert.throws(() => goalManager.addGoal('   ', ['coding']), /cannot be empty/i);
   });
 
   test('toggles goal completion', () => {
