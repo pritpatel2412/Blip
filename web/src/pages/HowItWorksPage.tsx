@@ -1,6 +1,6 @@
 import React from 'react';
 import { Cpu, ShieldCheck, Lock, Database, EyeOff, ArrowRight, Download } from 'lucide-react';
-import { DIRECT_INSTALLER_URL, GITHUB_REPO_URL } from '../data/companions';
+import { APP_VERSION, DIRECT_INSTALLER_URL, GITHUB_REPO_URL } from '../data/companions';
 import type { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
 
@@ -73,7 +73,7 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate }) =>
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-              <Download size={16} /> Download Blip v1.0.0
+              <Download size={16} /> Download Blip v{APP_VERSION}
             </a>
             <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" className="btn-translucent">
               Audit Source on GitHub <ArrowRight size={14} />
@@ -162,7 +162,7 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate }) =>
                 <Lock size={14} /> Compare Alternatives
               </button>
               <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-                <Download size={15} /> Download Blip v1.0.0
+                <Download size={15} /> Download Blip v{APP_VERSION}
               </a>
             </div>
           </section>
