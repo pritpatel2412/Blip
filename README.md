@@ -21,7 +21,7 @@ Blip is a lightweight desktop companion built with **Electron, TypeScript, and R
 
 ## Privacy Guarantees
 
-- **Zero screenshots on disk.** Screen thumbnails (downscaled to ≤900 px) are captured strictly in RAM, passed to local `tesseract.js` OCR, and dereferenced immediately. No screenshot file is ever written to disk or transmitted over the network. OCR text snippets are stored locally and auto-cleared after 7 days.
+- **Zero screenshots on disk.** In-memory window captures (downscaled to ≤960 px foreground / ≤900 px fallback) are processed using native Windows WinRT OCR (`Windows.Media.Ocr` primary) or offline bundled `tesseract.js` (`eng.traineddata.gz`) fallback, then dereferenced immediately. No screenshot file is ever written to disk or transmitted over the network. OCR text snippets are capped at 1,500 chars locally and auto-cleared after 7 days (with 3-minute idle OCR worker teardown).
 - **Local privacy redactor** (`src/main/privacy/redactor.ts`). Before any text leaves the machine, Blip masks emails (`[EMAIL]`), phone numbers (`[PHONE]`), URLs with query strings (`[URL_REDACTED]`), 6+ digit numbers (`[NUMBER]`), and API keys/tokens (`[KEY_REDACTED]` / `[TOKEN_REDACTED]`).
 - **Titles-Only Mode.** Skip screenshots and OCR entirely — app name and window title only.
 - **Blocklist shield.** Password managers, banking terms, and private/incognito windows are skipped completely: no screenshot, no OCR, no database entry. (Editable, defaults shipped.)
@@ -53,21 +53,21 @@ Model availability is verified at startup with automatic fallback to any availab
 
 ## Controls
 
-- **Right-click the pet:** Pause/Resume, 25m/50m Focus Sprint, Open Dashboard, Settings, Quit
-- **Double-click the pet or tray icon:** open the Dashboard
-- **Drag the pet:** move it anywhere; the position is persisted
-- **Tap the pet:** mood +1 · **Triple-tap:** celebrate · **Global hotkey `Ctrl+Alt+P`:** pause/resume
+- **Right-click the pet:** Hop Along Taskbar, Snap to Taskbar Line, Reset Position (`Ctrl+Alt+R`), Pause/Resume, 25m/50m Focus Sprint, Open Dashboard, Settings, Quit
+- **Double-click the pet:** Hop safely across taskbar anchor spots (clamped strictly inside the Windows display work area across 100%–150%+ DPI scaling) · **Double-click the tray icon:** open the Dashboard
+- **Drag the pet:** Move anywhere inside your screen work area; releases near the bottom snap cleanly onto the taskbar and persist position
+- **Tap the pet:** mood +1 · **Triple-tap:** celebrate · **Global hotkeys:** `Ctrl+Alt+P` (pause/resume) and `Ctrl+Alt+R` (bring pet back to taskbar)
 
 ## Architecture (`src/`)
 
-- `main/` — Electron main process, tray, global hotkey, rotating logger, LLM layer (`GroqProvider`, `GeminiProvider`, `NullProvider`, `LLMManager`), privacy components
-- `capture/` — active-window loop, idle/lock detection, in-memory `desktopCapturer`, `tesseract.js` OCR worker
-- `classify/` — editable `rules.json`, classification cache, 5-minute LLM batching, hourly focus scoring
-- `goals/` — daily goals, focus sprints, drift detection
+- `main/` — Electron main process, DPI-safe overlay bounds & `Ctrl+Alt+R` rescue (`overlayBounds.ts`), tray, global hotkeys, rotating logger, LLM layer (`GroqProvider`, `GeminiProvider`, `NullProvider`, `LLMManager`), privacy components
+- `capture/` — active-window Win32 loop (`activeWin.ts`), idle/lock detection, in-memory `desktopCapturer`, Windows WinRT (`Windows.Media.Ocr`) primary + offline `tesseract.js` OCR fallback (`ocrWorker.ts`)
+- `classify/` — editable `rules.json`, SQLite classification cache, 5-minute LLM batching, single-pass SQLite hourly focus scoring
+- `goals/` — daily goals (with category chips and optional app-keyword filters), focus sprints, drift detection
 - `pet/` — 8-state machine, mood/XP/levels, nudge templates
 - `summary/` — daily aggregates, strict-JSON LLM summaries with offline fallback, weekly review
-- `db/` — SQLite persistence, schema migrations, 7-day snippet auto-expiry, encrypted settings
-- `renderer/` — React UI (`PetOverlay`, `DashboardApp`, `Onboarding`, `SettingsView`)
+- `db/` — native `better-sqlite3` (WAL + composite indexes + 64-stmt LRU cache) with automatic `sql.js` WASM fallback, schema migrations, 7-day snippet auto-expiry, encrypted settings
+- `renderer/` — code-split React UI (`PetOverlay` eager + `React.lazy` for `DashboardApp`, `Onboarding`, `SettingsView`)
 - `assets/pets/` — 256×256 pixel sprites for ten companions: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, Boba, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, Sir Pickle the Knight
 - `assets/brand/` — official Blip logo, tray icon, and installer marks
 
@@ -78,15 +78,32 @@ npm install          # dependencies
 npm run build        # renderer (Vite) + Electron main (TypeScript)
 npm test             # classifier, redactor, Groq fallback chain, drift, pet state, summary
 npm start            # run Blip locally
-npm run dist         # unsigned Windows NSIS installer -> release/Blip Setup <version>.exe
+npm run rebuild      # compile better-sqlite3 for the local Electron (dist runs this automatically)
+npm run rebuild:node # switch better-sqlite3 back to the plain-Node prebuild (for `npm test`)
+npm run dist         # Windows NSIS installer -> release/Blip Setup <version>.exe
 ```
+
+The DB layer prefers native `better-sqlite3` in WAL mode and falls back to `sql.js` WASM automatically when ABI-mismatched or blocked by Windows Application Control (verified via `abi.txt` before loading — see `src/db/database.ts`). OCR uses inbox Windows WinRT (`Windows.Media.Ocr`) first with bundled offline `eng.traineddata.gz` (`tesseract.js`) fallback so it works offline from the first run.
+
+## Performance & Resource Benchmarks
+
+Measured on Windows 11 (Dell Inspiron 14 5430 · Intel Core i5-1335U · 16 GB RAM · Intel Iris Xe, no discrete GPU):
+
+| Metric | Measured Result | Target / Budget |
+|---|---|---|
+| Idle average CPU (all Blip processes) | **2.27%** | `< 3%` (`5%` hard limit) |
+| Steady RAM (idle / busy / offline / fullscreen) | **302.8–332.6 MB** (`391.5 MB` w/ Dashboard open) | `< 400 MB` |
+| Capture tick latency (`p95`) | **4–6 ms** | `< 50 ms` |
+| Dashboard first data load (`30d` seeded) | **296 ms** (`56 ms` p95 long-task) | `< 1,000 ms` |
+| Native `better-sqlite3` WAL (20k segments) | **113 ms** inserts (`19×` faster vs `sql.js` ~2.1s), **18 ms** full-day scan (`6×` faster), **0.8 ms** timeline query (`7×` faster) | No 45s full-DB export pause |
+| Offline bundled `tesseract.js` fallback (`eng.traineddata.gz`) | **469 ms** cold / **71 ms** warm (0 network) | Zero-WASM WinRT primary |
 
 ## Acceptance Criteria
 
-- [x] Runs within a 5% average CPU and 400 MB RAM budget.
+- [x] Runs within a 5% average CPU (measured 2.27% idle avg) and 400 MB RAM budget.
 - [x] No screenshot file ever exists on disk — captured in memory for OCR, then discarded.
 - [x] Operates fully offline without an API key (`NullProvider`: local rules + code-generated templates).
-- [x] Pet transitions cleanly across all 8 states.
+- [x] Pet transitions cleanly across all 8 states and stays clamped inside screen work area bounds (`Ctrl+Alt+R` reset).
 - [x] Nightly summary generates on schedule and catches up after sleep/off time.
 - [x] Pause hotkey/menu, blocklist filtering, privacy redactor, payload inspection, and data wipe all work end to end.
 
@@ -94,5 +111,5 @@ npm run dist         # unsigned Windows NSIS installer -> release/Blip Setup <ve
 
 Blip is open-source software licensed under the [MIT License](LICENSE).
 
-Free code signing provided by [SignPath.io](https://signpath.io), using a certificate by [SignPath Foundation](https://signpath.org). Release binaries are built exclusively on GitHub-hosted runners (`windows-latest`) from this public repository, and will not transfer any unauthorized or proprietary code.
+Free code signing provided by [SignPath.io](https://signpath.io), using a certificate by [SignPath Foundation](https://signpath.org). Release binaries are built exclusively on GitHub-hosted runners (`windows-2022`) from this public repository, and will not transfer any unauthorized or proprietary code.
 

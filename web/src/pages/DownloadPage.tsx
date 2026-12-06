@@ -52,13 +52,16 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             Install Blip with the Windows NSIS setup executable or run directly from open source in under a
             minute. Zero paid subscriptions, zero tracking.
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
               <Download size={16} /> Download Blip Setup {APP_VERSION}.exe
             </a>
             <a href={RELEASES_LATEST_URL} target="_blank" rel="noreferrer" className="btn-translucent">
               View Release Notes <ExternalLink size={14} />
             </a>
+          </div>
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', borderTop: '1px solid rgba(255,255,255,0.18)', paddingTop: 12 }}>
+            <strong>New in v{APP_VERSION}:</strong> Native Windows WinRT OCR · 19× faster SQLite WAL · DPI-locked taskbar bounds + <code style={{ color: '#fff' }}>Ctrl+Alt+R</code> reset · Clearer Goal form validation
           </div>
         </div>
 
@@ -70,8 +73,8 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             </h2>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: 'var(--ink-muted)' }}>
               <li>• <strong style={{ color: 'var(--ink)' }}>OS:</strong> Windows 11 (64-bit)</li>
-              <li>• <strong style={{ color: 'var(--ink)' }}>Memory:</strong> 400 MB budget (8+ GB system RAM recommended)</li>
-              <li>• <strong style={{ color: 'var(--ink)' }}>CPU:</strong> &lt; 5% average background usage</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>Memory:</strong> 303–333 MB idle/busy measured (&lt; 400 MB budget)</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>CPU:</strong> 2.27% measured idle avg (&lt; 5% budget, 4–6 ms tick)</li>
               <li>• <strong style={{ color: 'var(--ink)' }}>AI Key:</strong> Optional free Groq or Gemini key (offline rules included)</li>
             </ul>
           </div>

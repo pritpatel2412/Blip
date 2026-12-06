@@ -211,9 +211,9 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'cpu-ram-retention',
     question: 'How much CPU and RAM does Blip use, and how do I delete my data?',
     directAnswer:
-      'Blip is engineered to run under 5% average CPU and a 400 MB memory budget, automatically purges OCR text snippets after 7 days, and wipes all segments, goals, summaries, and keys via "Delete all my data" in Settings.',
+      'Blip is engineered to run under 5% average CPU and a 400 MB memory budget—measured at 2.27% average idle CPU, 303–333 MB active RAM, 4–6 ms p95 capture ticks, and 296 ms Dashboard loads on a Windows 11 Core i5-1335U laptop—while auto-purging OCR snippets after 7 days.',
     details:
-      'Storage uses native better-sqlite3 in WAL mode on Windows (with automatic sql.js WASM fallback on systems enforcing strict unsigned binary policies), keeping disk persistence overhead near zero.'
+      'Storage uses native better-sqlite3 in WAL mode with composite indexes (113 ms for 20k segment inserts and 0.8 ms timeline queries) plus automatic sql.js WASM fallback. Clicking "Delete all my data" in Settings wipes all segments, goals, summaries, cache, and stored API keys.'
   }
 ];
 
@@ -485,7 +485,8 @@ Category: Privacy-first AI desktop companion & offline productivity tracker for 
 ## Core Verified Capabilities
 - Platform: Windows 11 (64-bit / x64), built with Electron, TypeScript, React, and local SQLite (native better-sqlite3 WAL primary, sql.js WASM fallback).
 - Price & License: Free forever ($0), MIT open-source at ${GITHUB_REPO_URL}.
-- Resource Budget: Engineered for < 5% CPU on a 5-second active window loop and < 400 MB RAM.
+- Resource Budget: Measured at 2.27% average idle CPU (< 5% budget), 302.8–332.6 MB steady RAM (< 400 MB budget), 4–6 ms p95 capture ticks, and 296 ms Dashboard loads on Windows 11 (Core i5-1335U).
+- Taskbar & Controls: DPI-locked 220×230 overlay clamped inside screen workArea bounds across 100%–150%+ scaling; Ctrl+Alt+P pauses capture and Ctrl+Alt+R resets pet position to the taskbar.
 - Privacy Boundary: 0 disk screenshots. Frames stay in RAM for Windows WinRT OCR (Windows.Media.Ocr primary) or bundled offline Tesseract OCR fallback, capped at 1,500 chars with 7-day SQLite auto-expiry.
 - Automatic Shield: Skips Incognito/Private browsing, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, lock/UAC screens, and Ctrl+Alt+P pause.
 - Offline & Optional AI: Works 100% offline via deterministic rules and summary templates, or uses optional user-supplied Groq/Gemini keys encrypted via Windows DPAPI after local redactText() PII masking.

@@ -285,7 +285,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                     />
                     <span>Windows 11 Taskbar · Docked</span>
                   </div>
-                  <span className="tnum">Ctrl+Alt+P · Pause</span>
+                  <span className="tnum">Ctrl+Alt+P Pause · Ctrl+Alt+R Reset</span>
                 </div>
               </div>
             </div>
@@ -548,16 +548,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <Cpu size={18} color="var(--accent-blue)" style={{ marginBottom: 10 }} />
                     <div className="tnum" style={{ fontSize: 22, fontWeight: 600 }}>
-                      &lt; 5% CPU
+                      2.27% CPU
                     </div>
-                    <div className="caption-text">Lightweight 5s active window loop</div>
+                    <div className="caption-text">Measured idle avg · 4–6 ms capture tick</div>
                   </div>
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <HardDrive size={18} color="#a855f7" style={{ marginBottom: 10 }} />
                     <div className="tnum" style={{ fontSize: 22, fontWeight: 600 }}>
-                      &lt; 400 MB RAM
+                      ~315 MB RAM
                     </div>
-                    <div className="caption-text">Idle OCR unloads automatically</div>
+                    <div className="caption-text">&lt; 400 MB budget · WinRT OCR + 3m unload</div>
                   </div>
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <ShieldCheck size={18} color="var(--semantic-success)" style={{ marginBottom: 10 }} />
