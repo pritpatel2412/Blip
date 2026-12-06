@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, Terminal, Shield, Check, Copy, ExternalLink, AlertCircle } from 'lucide-react';
 import { DIRECT_INSTALLER_URL, RELEASES_LATEST_URL, GITHUB_REPO_URL } from '../data/companions';
 import { WebRoute } from '../components/Navbar';
+import { ScrollReveal } from '../components/Motion';
 
 interface DownloadPageProps {
   onNavigate: (route: WebRoute) => void;
@@ -35,7 +36,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
           <span aria-hidden="true">/</span>
           <span style={{ color: 'var(--ink)' }}>Download</span>
         </nav>
-        <div className="framer-spotlight-violet" style={{ marginBottom: 24 }}>
+        <div className="framer-spotlight-violet spotlight-lift hero-stagger-1" style={{ marginBottom: 24 }}>
           <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
             WINDOWS 11 (x64) · RELEASE v1.0.0
           </div>
@@ -57,8 +58,8 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* System Requirements & Privacy Note */}
-        <div className="two-col-grid" style={{ marginBottom: 24 }}>
-          <div className="framer-card">
+        <div className="two-col-grid hero-stagger-2" style={{ marginBottom: 24 }}>
+          <div className="framer-card framer-card-hover">
             <h2 className="headline-sm" style={{ marginBottom: 12 }}>
               System Requirements
             </h2>
@@ -70,7 +71,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             </ul>
           </div>
 
-          <div className="framer-card">
+          <div className="framer-card framer-card-hover">
             <h2 className="headline-sm" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
               <Shield size={16} color="var(--semantic-success)" /> Local Data Guarantee
             </h2>
@@ -90,7 +91,8 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
         </div>
 
         {/* Run from Source */}
-        <div className="framer-card" style={{ marginBottom: 20 }}>
+        <ScrollReveal>
+          <div className="framer-card framer-card-hover" style={{ marginBottom: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <h2 className="headline-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Terminal size={16} /> Or run straight from source
@@ -114,7 +116,8 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
           >
             {sourceCmd}
           </pre>
-        </div>
+          </div>
+        </ScrollReveal>
 
         {/* Code Signing & SmartScreen Advisory */}
         <div

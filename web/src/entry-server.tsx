@@ -4,6 +4,7 @@ import { App } from './App';
 import type { WebRoute } from './components/Navbar';
 export {
   ROUTE_SEO,
+  BUILD_DATE,
   buildJsonLd,
   buildLlmsTxt,
   buildLlmsFullTxt,
