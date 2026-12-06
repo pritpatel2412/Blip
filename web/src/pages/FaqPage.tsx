@@ -28,17 +28,25 @@ export const FaqPage: React.FC<FaqPageProps> = ({ onNavigate }) => {
           <span style={{ color: 'var(--ink)' }}>FAQ</span>
         </nav>
 
-        <header className="hero-stagger-1" style={{ marginBottom: 32 }}>
-          <div className="caption-text" style={{ color: 'var(--accent-blue)', marginBottom: 10 }}>
-            ANSWERS &amp; TECHNICAL DOCUMENTATION
+        <header className="framer-spotlight-orange spotlight-lift hero-stagger-1" style={{ marginBottom: 28 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
+            DIRECT ANSWERS &amp; TECHNICAL REFERENCE
           </div>
-          <h1 className="display-xl" style={{ marginBottom: 14 }}>
-            Frequently asked questions about Blip.
+          <h1 className="display-xl" style={{ marginBottom: 12 }}>
+            Frequently Asked Questions.
           </h1>
-          <p className="body-text" style={{ fontSize: 16, color: 'rgba(255,255,255,0.8)', maxWidth: 740 }}>
-            Direct answers covering RAM-only local OCR, offline functionality, API keys, Windows 11 system usage,
-            SmartScreen, and how Blip differs from cloud time trackers and employee surveillance tools.
+          <p className="body-text" style={{ maxWidth: 680, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
+            Direct technical answers covering RAM-only local OCR, offline usage, API keys, Windows 11 system overhead,
+            SmartScreen, and how Blip differs from cloud trackers.
           </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <a href={DIRECT_INSTALLER_URL} className="btn-primary">
+              <Download size={16} /> Download Blip v1.0.0
+            </a>
+            <button type="button" onClick={() => onNavigate('/how-it-works')} className="btn-translucent">
+              Read How It Works <ArrowRight size={14} />
+            </button>
+          </div>
         </header>
 
         <section aria-label="Questions and direct answers" className="hero-stagger-2" style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>

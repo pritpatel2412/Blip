@@ -60,17 +60,25 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate }) =>
           <span style={{ color: 'var(--ink)' }}>How It Works</span>
         </nav>
 
-        <header className="hero-stagger-1" style={{ marginBottom: 32 }}>
-          <div className="caption-text" style={{ color: 'var(--accent-blue)', marginBottom: 10 }}>
-            VERIFIED TECHNICAL ARCHITECTURE
+        <header className="framer-spotlight-magenta spotlight-lift hero-stagger-1" style={{ marginBottom: 28 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
+            VERIFIED TECHNICAL ARCHITECTURE · RAM-ONLY OCR
           </div>
-          <h1 className="display-xl" style={{ marginBottom: 14 }}>
-            How RAM-only OCR and local PII redaction work.
+          <h1 className="display-xl" style={{ marginBottom: 12 }}>
+            How Blip protects every frame.
           </h1>
-          <p className="body-text" style={{ fontSize: 16, color: 'rgba(255,255,255,0.8)', maxWidth: 740 }}>
-            Privacy claims should match auditable code. Below is the exact boundary between what stays in memory, what
-            persists locally in SQLite, what never leaves your Windows 11 laptop, and what optional AI providers see.
+          <p className="body-text" style={{ maxWidth: 680, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
+            Privacy claims should match auditable code. Inspect the exact boundary between volatile RAM OCR, local
+            regex redaction, %APPDATA% SQLite persistence, and optional cloud AI requests.
           </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <a href={DIRECT_INSTALLER_URL} className="btn-primary">
+              <Download size={16} /> Download Blip v1.0.0
+            </a>
+            <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" className="btn-translucent">
+              Audit Source on GitHub <ArrowRight size={14} />
+            </a>
+          </div>
         </header>
 
         <section className="hero-stagger-2" style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 28 }}>
