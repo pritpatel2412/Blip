@@ -3,12 +3,14 @@ import fs from 'fs';
 import path from 'path';
 import { logger } from '../main/logger';
 import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
+import { runWinRtOcrBuffer } from './activeWin';
 
 let ocrWorker: Worker | null = null;
 let workerPromise: Promise<Worker> | null = null;
 let workerIdleTimer: NodeJS.Timeout | null = null;
 let lastOcrTime: number = 0;
 let tessCachePath: string | undefined;
+let tessCacheSeeded = false;
 let workerFactoryForTest: (() => Promise<Pick<Worker, 'recognize' | 'terminate'>>) | null = null;
 
 export function setOcrWorkerFactoryForTest(
@@ -17,21 +19,33 @@ export function setOcrWorkerFactoryForTest(
   workerFactoryForTest = factory;
 }
 
-const WORKER_IDLE_TIMEOUT_MS = 15 * 60 * 1000; // Unload after 15 min idle to keep RAM bounded
+const WORKER_IDLE_TIMEOUT_MS = 3 * 60 * 1000; // Unload fallback Tesseract WASM after 3 min idle to free RAM
+
+export function isOcrReady(minIntervalSec: number = 30, now: number = Date.now()): boolean {
+  return now - lastOcrTime >= minIntervalSec * 1000;
+}
+
+export function markOcrRun(now: number = Date.now()): void {
+  lastOcrTime = now;
+}
 
 export function initOcr(userDataDir: string): void {
-  const dir = path.join(userDataDir, 'tessdata');
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-  tessCachePath = dir;
+  tessCachePath = path.join(userDataDir, 'tessdata');
+  tessCacheSeeded = false;
+}
 
-  // Seed the cache with the bundled eng.traineddata.gz so OCR works offline
-  // on the very first run even if langPath resolution fails (belt & suspenders).
+function ensureTessCacheSeeded(): void {
+  if (tessCacheSeeded || !tessCachePath) return;
+  tessCacheSeeded = true;
+  if (!fs.existsSync(tessCachePath)) {
+    fs.mkdirSync(tessCachePath, { recursive: true });
+  }
+
+  // Seed the cache lazily when Tesseract first activates so Windows startup avoids a 2.9MB copy.
   const bundled = resolveBundledTessdataDir();
   if (bundled) {
     const src = path.join(bundled, 'eng.traineddata.gz');
-    const dest = path.join(dir, 'eng.traineddata.gz');
+    const dest = path.join(tessCachePath, 'eng.traineddata.gz');
     try {
       if (!fs.existsSync(dest)) {
         fs.copyFileSync(src, dest);
@@ -67,6 +81,9 @@ async function getWorker(): Promise<Pick<Worker, 'recognize' | 'terminate'>> {
   }
   if (ocrWorker) return ocrWorker;
   if (!workerPromise) {
+    if (!workerFactoryForTest) {
+      ensureTessCacheSeeded();
+    }
     const bundledLangPath = resolveBundledTessdataDir();
     const createPromise = workerFactoryForTest
       ? workerFactoryForTest()
@@ -106,13 +123,31 @@ export async function runOcr(imageBuffer: Buffer, minIntervalSec: number = 30): 
 
   lastOcrTime = now;
   const ocrStart = isPerfEnabled() ? Date.now() : 0;
+
+  // Prefer native Windows WinRT OCR (~60ms, zero Browser WASM heap) unless overridden or mocked for test
+  if (
+    process.platform === 'win32' &&
+    !workerFactoryForTest &&
+    process.env.BLIP_OCR_ENGINE !== 'tesseract'
+  ) {
+    const nativeText = await runWinRtOcrBuffer(imageBuffer);
+    if (nativeText !== null) {
+      const cleaned = nativeText.replace(/\s+/g, ' ').trim().slice(0, 1500);
+      if (isPerfEnabled()) {
+        perfEvent('ocr', Date.now() - ocrStart, cleaned.length ? 'winrt-text' : 'winrt-no-text');
+      }
+      return cleaned;
+    }
+  }
+
   try {
     const worker = await getWorker();
     const ret = await worker.recognize(imageBuffer);
+    const cleaned = ret.data.text?.replace(/\s+/g, ' ').trim().slice(0, 1500) || '';
     if (isPerfEnabled()) {
-      perfEvent('ocr', Date.now() - ocrStart, ret.data.text?.length ? 'text' : 'no-text');
+      perfEvent('ocr', Date.now() - ocrStart, cleaned.length ? 'text' : 'no-text');
     }
-    return ret.data.text?.replace(/\s+/g, ' ').trim().slice(0, 1500) || '';
+    return cleaned;
   } catch (err) {
     logger.warn('[OCR] Recognition error; resetting worker:', err);
     if (isPerfEnabled()) {

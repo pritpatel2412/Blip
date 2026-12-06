@@ -31,6 +31,8 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
   const [showPayloadModal, setShowPayloadModal] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [rulesNotice, setRulesNotice] = useState('');
+  const [blocklistText, setBlocklistText] = useState<string | null>(null);
+  const blocklistTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [appInfo, setAppInfo] = useState<AppInfo>({
     name: 'Blip',
     version: '1.0.0',
@@ -44,11 +46,17 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
   };
 
   useEffect(() => {
-    window.electronAPI.getSettings().then(setSettings);
+    window.electronAPI.getSettings().then((s) => {
+      setSettings(s);
+      if (s) setBlocklistText(s.blocklist.join(', '));
+    });
     window.electronAPI.getAppInfo?.().then((info) => {
       if (info) setAppInfo(info);
     });
     refreshStats();
+    return () => {
+      if (blocklistTimerRef.current) clearTimeout(blocklistTimerRef.current);
+    };
   }, []);
 
   const handleSave = async (partial: Partial<AppSettings>) => {
@@ -223,15 +231,33 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 <textarea
                   rows={3}
                   className="framer-input"
-                  value={settings.blocklist.join(', ')}
-                  onChange={(e) =>
-                    handleSave({
-                      blocklist: e.target.value
-                        .split(',')
-                        .map((s) => s.trim().toLowerCase())
-                        .filter(Boolean)
-                    })
-                  }
+                  value={blocklistText ?? settings.blocklist.join(', ')}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setBlocklistText(nextVal);
+                    if (blocklistTimerRef.current) clearTimeout(blocklistTimerRef.current);
+                    blocklistTimerRef.current = setTimeout(() => {
+                      handleSave({
+                        blocklist: nextVal
+                          .split(',')
+                          .map((s) => s.trim().toLowerCase())
+                          .filter(Boolean)
+                      });
+                    }, 450);
+                  }}
+                  onBlur={() => {
+                    if (blocklistTimerRef.current) {
+                      clearTimeout(blocklistTimerRef.current);
+                      blocklistTimerRef.current = null;
+                      const val = blocklistText ?? '';
+                      handleSave({
+                        blocklist: val
+                          .split(',')
+                          .map((s) => s.trim().toLowerCase())
+                          .filter(Boolean)
+                      });
+                    }
+                  }}
                   style={{ fontFamily: 'monospace', fontSize: 12 }}
                 />
               </div>

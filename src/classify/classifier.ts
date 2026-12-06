@@ -1,13 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import defaultRulesJson from './rules.json';
-import { getDb } from '../db/database';
+import { getDb, onDataWipe } from '../db/database';
 import { getSettings } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
 import {
   ActivityCategory,
+  ActivitySegment,
   CategoryBreakdownItem,
   HourlyFocusPoint
 } from '../shared/types';
@@ -64,9 +65,16 @@ export class Classifier {
   private rulesFilePath: string | null = null;
   private batchTimer: NodeJS.Timeout | null = null;
   private isProcessingBatch: boolean = false;
+  private memCache = new Map<string, ClassificationResult>();
+  private readonly maxMemCache = 500;
 
   constructor() {
     this.compileRules();
+    onDataWipe(() => this.memCache.clear());
+  }
+
+  public clearCache(): void {
+    this.memCache.clear();
   }
 
   private compileRules() {
@@ -195,23 +203,32 @@ export class Classifier {
     return null;
   }
 
-  // 2. Cache lookup
+  // 2. Cache lookup (bounded in-memory cache in front of SQLite)
   public classifyByCache(app: string, title: string): ClassificationResult | null {
+    const key = this.normalizeCacheKey(app, title);
+    const memHit = this.memCache.get(key);
+    if (memHit) return memHit;
+
     try {
       const db = getDb();
-      const key = this.normalizeCacheKey(app, title);
       const row = db
         .prepare<{ category: string; label: string; confidence: number }>(
           'SELECT category, label, confidence FROM classification_cache WHERE cache_key = ?'
         )
         .get(key);
       if (row && VALID_CATEGORIES.has(row.category as ActivityCategory)) {
-        return {
+        const res: ClassificationResult = {
           category: row.category as ActivityCategory,
           label: row.label,
           confidence: row.confidence,
           source: 'cache'
         };
+        if (this.memCache.size >= this.maxMemCache) {
+          const oldest = this.memCache.keys().next().value;
+          if (oldest !== undefined) this.memCache.delete(oldest);
+        }
+        this.memCache.set(key, res);
+        return res;
       }
     } catch (err) {
       logger.debug('[Classifier] Cache lookup skipped:', err);
@@ -231,6 +248,7 @@ export class Classifier {
           label = excluded.label,
           confidence = excluded.confidence
       `).run(key, category, label, confidence);
+      this.memCache.set(key, { category, label, confidence, source: 'cache' });
     } catch (err) {
       logger.warn('[Classifier] Failed to save to cache:', err);
     }
@@ -471,8 +489,8 @@ ${JSON.stringify(items, null, 2)}`;
       .prepare<{ category: string; app: string; start_ts: number; end_ts: number }>(`
         SELECT category, app, start_ts, end_ts
         FROM segments
-        WHERE end_ts >= ? AND start_ts <= ? AND category != 'idle'
-        ORDER BY start_ts ASC
+        WHERE end_ts >= ? AND +start_ts <= ? AND category != 'idle'
+        ORDER BY +start_ts ASC
       `)
       .all(startTs, endTs);
 
@@ -532,8 +550,8 @@ ${JSON.stringify(items, null, 2)}`;
       .prepare<{ category: string; app: string; start_ts: number; end_ts: number }>(`
         SELECT category, app, start_ts, end_ts
         FROM segments
-        WHERE end_ts >= ? AND start_ts <= ? AND category != 'idle'
-        ORDER BY start_ts ASC
+        WHERE end_ts >= ? AND +start_ts <= ? AND category != 'idle'
+        ORDER BY +start_ts ASC
       `)
       .all(startOfDay, endOfDay);
 
@@ -597,6 +615,147 @@ ${JSON.stringify(items, null, 2)}`;
       .sort((a, b) => b.durationMs - a.durationMs);
 
     return { hourlyFocus, categoryBreakdown };
+  }
+
+  /**
+   * Computes today's recent segments (DESC, limit 200), overall focus score,
+   * active minutes, switch count, hourly focus bars, and category breakdown
+   * in a single SQLite pass and a single JS loop.
+   */
+  public computeTodaySummaryFromDb(
+    dateStr: string,
+    goalCategories: ActivityCategory[],
+    goalApps: string[] = [],
+    liveSegment?: ActivitySegment | null
+  ): {
+    segments: ActivitySegment[];
+    focusScore: number;
+    activeMinutes: number;
+    switchCount: number;
+    hourlyFocus: HourlyFocusPoint[];
+    categoryBreakdown: CategoryBreakdownItem[];
+  } {
+    const db = getDb();
+    const startOfDay = new Date(`${dateStr}T00:00:00`).getTime();
+    const endOfDay = new Date(`${dateStr}T23:59:59.999`).getTime();
+    const rows = db
+      .prepare<ActivitySegment>(`
+        SELECT id, start_ts, end_ts, app, title, category, label
+        FROM segments
+        WHERE end_ts >= ? AND +start_ts <= ?
+        ORDER BY +start_ts ASC
+      `)
+      .all(startOfDay, endOfDay);
+
+    if (liveSegment && liveSegment.id && rows.length > 0) {
+      for (let i = rows.length - 1; i >= 0; i--) {
+        if (rows[i].id === liveSegment.id) {
+          rows[i] = { ...rows[i], end_ts: Math.max(rows[i].end_ts, liveSegment.end_ts) };
+          break;
+        }
+      }
+    }
+
+    const goalCatSet = new Set<ActivityCategory>(goalCategories);
+    const lowerApps = goalApps.map((a) => a.toLowerCase());
+    const hasAppFilter = lowerApps.length > 0;
+    const catMs = new Map<ActivityCategory, number>();
+    let totalActiveMs = 0;
+    let totalGoalAlignedMs = 0;
+    let totalSwitchCount = 0;
+    let lastActiveApp = '';
+
+    const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      totalMs: 0,
+      goalMs: 0,
+      switchCount: 0,
+      lastApp: ''
+    }));
+
+    for (let i = 0; i < rows.length; i++) {
+      const seg = rows[i];
+      if (seg.category === 'idle') continue;
+      const s = Math.max(seg.start_ts, startOfDay);
+      const e = Math.min(seg.end_ts, endOfDay);
+      const dur = Math.max(0, e - s);
+      if (dur === 0) continue;
+
+      const cat = (seg.category as ActivityCategory) || 'browsing-unknown';
+      catMs.set(cat, (catMs.get(cat) || 0) + dur);
+      totalActiveMs += dur;
+
+      let isGoalAligned = goalCatSet.has(cat);
+      if (!isGoalAligned && hasAppFilter) {
+        const lowerSegApp = (seg.app || '').toLowerCase();
+        for (let j = 0; j < lowerApps.length; j++) {
+          if (lowerSegApp.includes(lowerApps[j])) {
+            isGoalAligned = true;
+            break;
+          }
+        }
+      }
+      if (isGoalAligned) totalGoalAlignedMs += dur;
+
+      if (lastActiveApp && lastActiveApp !== seg.app) {
+        totalSwitchCount++;
+      }
+      lastActiveApp = seg.app;
+
+      const h = new Date(s).getHours();
+      const bucket = hourBuckets[h];
+      if (bucket) {
+        bucket.totalMs += dur;
+        if (isGoalAligned) bucket.goalMs += dur;
+        if (bucket.lastApp && bucket.lastApp !== seg.app) {
+          bucket.switchCount++;
+        }
+        bucket.lastApp = seg.app;
+      }
+    }
+
+    const focusScore =
+      totalActiveMs > 0
+        ? Math.max(0, Math.min(100, Math.round((totalGoalAlignedMs / totalActiveMs) * 100 - Math.min(25, totalSwitchCount * 2))))
+        : 0;
+
+    const hourlyFocus: HourlyFocusPoint[] = [];
+    for (let h = 0; h < 24; h++) {
+      const b = hourBuckets[h];
+      if (b.totalMs > 0) {
+        const share = b.goalMs / b.totalMs;
+        const penalty = Math.min(25, b.switchCount * 2);
+        hourlyFocus.push({
+          hour: b.hour,
+          focusScore: Math.max(0, Math.min(100, Math.round(share * 100 - penalty))),
+          activeMinutes: Math.max(1, Math.round(b.totalMs / 60000)),
+          switchCount: b.switchCount
+        });
+      }
+    }
+
+    const categoryBreakdown: CategoryBreakdownItem[] = Array.from(catMs.entries())
+      .map(([category, durationMs]) => ({
+        category,
+        durationMs,
+        percentage: totalActiveMs > 0 ? Math.round((durationMs / totalActiveMs) * 100) : 0
+      }))
+      .sort((a, b) => b.durationMs - a.durationMs);
+
+    const recentSegments: ActivitySegment[] = [];
+    const limitStart = Math.max(0, rows.length - 200);
+    for (let i = rows.length - 1; i >= limitStart; i--) {
+      recentSegments.push(rows[i]);
+    }
+
+    return {
+      segments: recentSegments,
+      focusScore,
+      activeMinutes: Math.round(totalActiveMs / 60000),
+      switchCount: totalSwitchCount,
+      hourlyFocus,
+      categoryBreakdown
+    };
   }
 }
 

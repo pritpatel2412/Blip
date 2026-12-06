@@ -69,7 +69,7 @@ function scenarioSeries(runDir, maxPoints = 240) {
   return {
     // memKB column actually holds MB (workingSetSize is KB, divided once at capture)
     cpu: dec.map((m) => [m.offsetMs / 60000, m.cpuPct]),
-    ram: dec.map((m) => [m.offsetMs / 60000, m.memKB]),
+    ram: dec.map((m) => [m.offsetMs / 60000, m.memMB]),
     points: metrics.length
   };
 }

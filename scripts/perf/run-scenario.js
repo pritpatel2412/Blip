@@ -60,18 +60,65 @@ const seedDays = arg('--days', 30);
   const autoQuitMin = name === 'soak' ? Math.round(hours * 60) : minutes;
   const { proc, userData } = await launchApp({ runDir, env, autoQuitMin });
 
-  // Machine-relative CPU sampling across ALL processes named electron/Blip
+  // Machine-relative CPU & RAM sampling scoped strictly to the launched Blip PID tree
   const cpus = [];
   const rams = [];
   const lcpus = logicalProcessors();
+  const sampleScript = `
+    $root = ${proc.pid};
+    function Get-TreePids($r) {
+      $all = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId -ErrorAction SilentlyContinue;
+      $byP = @{};
+      foreach ($p in $all) {
+        $pp = [int]$p.ParentProcessId;
+        if (-not $byP.ContainsKey($pp)) { $byP[$pp] = New-Object System.Collections.Generic.List[int] }
+        $byP[$pp].Add([int]$p.ProcessId);
+      }
+      $seen = New-Object System.Collections.Generic.HashSet[int];
+      $q = New-Object System.Collections.Generic.Queue[int];
+      $q.Enqueue($r); [void]$seen.Add($r);
+      while ($q.Count -gt 0) {
+        $cur = $q.Dequeue();
+        if ($byP.ContainsKey($cur)) {
+          foreach ($c in $byP[$cur]) { if ($seen.Add($c)) { $q.Enqueue($c) } }
+        }
+      }
+      return $seen;
+    }
+    $pids0 = Get-TreePids $root;
+    $t0 = Get-Date;
+    $c0 = @{};
+    foreach ($id in $pids0) {
+      $pr = Get-Process -Id $id -ErrorAction SilentlyContinue;
+      if ($pr) { try { $c0[$id] = $pr.TotalProcessorTime.TotalMilliseconds } catch {} }
+    }
+    Start-Sleep -Milliseconds 1500;
+    $pids1 = Get-TreePids $root;
+    $t1 = Get-Date;
+    $dCpu = 0.0; $memSum = 0L;
+    foreach ($id in $pids1) {
+      $pr = Get-Process -Id $id -ErrorAction SilentlyContinue;
+      if ($pr) {
+        try {
+          $memSum += $pr.WorkingSet64;
+          if ($c0.ContainsKey($id)) {
+            $d = $pr.TotalProcessorTime.TotalMilliseconds - $c0[$id];
+            if ($d -gt 0) { $dCpu += $d }
+          }
+        } catch {}
+      }
+    }
+    $wall = ($t1 - $t0).TotalMilliseconds;
+    $pct = if ($wall -gt 0) { [math]::Round(($dCpu / ($wall * ${lcpus})) * 100, 2) } else { 0 };
+    Write-Output ("$pct $([math]::Round($memSum / 1MB, 1))")
+  `.replace(/\s+/g, ' ').trim();
   const sample = () => {
     try {
       const out = require('child_process').execFileSync('powershell', [
-        '-NoProfile', '-Command',
-        `$t0=(Get-Date); $c0=((Get-Process electron -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum); $m0=((Get-Process electron -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum); Start-Sleep -Milliseconds 2000; $t1=(Get-Date); $c1=((Get-Process electron -ErrorAction SilentlyContinue | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum); $m1=((Get-Process electron -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum); Write-Output ("$([math]::Round((($c1-$c0)/(($t1-$t0).TotalMilliseconds*${lcpus}))*100,2)) $([math]::Round($m1/1MB,1))")`
+        '-NoProfile', '-Command', sampleScript
       ], { encoding: 'utf-8' });
       const [cpu, ram] = out.trim().split(/\s+/).map(Number);
-      if (Number.isFinite(cpu) && Number.isFinite(ram)) {
+      if (Number.isFinite(cpu) && Number.isFinite(ram) && ram > 0) {
         cpus.push(cpu);
         rams.push(ram);
         process.stdout.write(`\r[scenario] t+${Math.round((Date.now() - startTs) / 1000)}s machine-cpu=${cpu}% ram=${ram}MB (${name})   `);
@@ -120,16 +167,17 @@ const seedDays = arg('--days', 30);
     eventCounts: Object.fromEntries(Object.entries(kindMs).map(([k, v]) => [k, v.length]))
   };
 
-  // RAM growth slope (MB/hour) via linear regression on machine samples
-  if (rams.length >= 4) {
-    const n = rams.length;
-    const xs = rams.map((_, i) => i);
+  // RAM growth slope (MB/hour) via linear regression on steady-state samples (after ~45s warmup)
+  const steadyRams = rams.length >= 7 ? rams.slice(3) : rams;
+  if (steadyRams.length >= 4) {
+    const n = steadyRams.length;
+    const xs = steadyRams.map((_, i) => i);
     const xm = avg(xs);
-    const ym = avg(rams);
+    const ym = avg(steadyRams);
     let num = 0;
     let den = 0;
     for (let i = 0; i < n; i++) {
-      num += (xs[i] - xm) * (rams[i] - ym);
+      num += (xs[i] - xm) * (steadyRams[i] - ym);
       den += (xs[i] - xm) ** 2;
     }
     const slopePerSample = den ? num / den : 0;

@@ -51,6 +51,7 @@ async function launchApp(opts = {}) {
     BLIP_PERF_AUTO_QUIT_MIN: String(autoQuitMin),
     ...env
   };
+  delete fullEnv.ELECTRON_RUN_AS_NODE;
   const proc = spawn(ELECTRON, [ROOT, ...args], {
     env: fullEnv,
     stdio: ['ignore', 'ignore', 'ignore'],

@@ -43,6 +43,8 @@ export const PetOverlay: React.FC = () => {
   const [squash, setSquash] = useState<boolean>(false);
   const [isBlinking, setIsBlinking] = useState<boolean>(false);
   const [tapHearts, setTapHearts] = useState<number[]>([]);
+  const prevPetStateRef = useRef<PetState>('idle');
+  const squashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dragRef = useRef<{
     active: boolean;
@@ -93,25 +95,45 @@ export const PetOverlay: React.FC = () => {
     });
 
     const unsubPet = window.electronAPI?.onPetStateChange((payload) => {
-      setPetState(payload.state);
-      setProfile(payload.profile);
+      const transitioned = prevPetStateRef.current !== payload.state || Boolean(payload.speechBubble);
+      prevPetStateRef.current = payload.state;
+      setPetState((prev) => (prev === payload.state ? prev : payload.state));
+      setProfile((prev) =>
+        prev.petId === payload.profile.petId &&
+        prev.name === payload.profile.name &&
+        prev.level === payload.profile.level &&
+        prev.mood === payload.profile.mood &&
+        prev.xp === payload.profile.xp
+          ? prev
+          : payload.profile
+      );
       setSpeechBubble(payload.speechBubble || null);
-      if (payload.currentActivity) setCurrentActivity(payload.currentActivity);
+      if (payload.currentActivity) {
+        const act = payload.currentActivity;
+        setCurrentActivity((prev) =>
+          prev && prev.app === act.app && prev.category === act.category && prev.label === act.label ? prev : act
+        );
+      }
       setImgError(false);
-      setSquash(true);
-      setTimeout(() => setSquash(false), 450);
+      if (transitioned) {
+        setSquash(true);
+        if (squashTimerRef.current) clearTimeout(squashTimerRef.current);
+        squashTimerRef.current = setTimeout(() => {
+          squashTimerRef.current = null;
+          setSquash(false);
+        }, 450);
+      }
     });
 
     const unsubSeg = window.electronAPI?.onSegmentUpdate((seg) => {
       if (seg) {
-        setCurrentActivity({ app: seg.app, category: seg.category, label: seg.label });
+        setCurrentActivity((prev) =>
+          prev && prev.app === seg.app && prev.category === seg.category && prev.label === seg.label
+            ? prev
+            : { app: seg.app, category: seg.category, label: seg.label }
+        );
       }
     });
-
-    const blinkInterval = setInterval(() => {
-      setIsBlinking(true);
-      setTimeout(() => setIsBlinking(false), 140);
-    }, 4200);
 
     // Perf instrumentation: report long tasks (animation jank detector)
     let longTaskObs: PerformanceObserver | null = null;
@@ -129,7 +151,7 @@ export const PetOverlay: React.FC = () => {
     return () => {
       if (unsubPet) unsubPet();
       if (unsubSeg) unsubSeg();
-      clearInterval(blinkInterval);
+      if (squashTimerRef.current) clearTimeout(squashTimerRef.current);
       if (tapRef.current.timer) clearTimeout(tapRef.current.timer);
       if (dragRef.current.rafId !== null) cancelAnimationFrame(dragRef.current.rafId);
       if (longTaskObs) longTaskObs.disconnect();
@@ -253,12 +275,7 @@ export const PetOverlay: React.FC = () => {
   };
 
   const spriteSrc = `./assets/pets/${petId}/${petState}.png`;
-  const levelGlow =
-    profile.level >= 3
-      ? 'drop-shadow(0 0 8px rgba(250, 204, 21, 0.65))'
-      : profile.level === 2
-      ? 'drop-shadow(0 0 5px rgba(56, 189, 248, 0.5))'
-      : 'drop-shadow(0 3px 6px rgba(0,0,0,0.35))';
+  const breathePaused = isPaused || petState === 'sleeping';
 
   const actEmoji = currentActivity ? CATEGORY_EMOJI[currentActivity.category] || '👀' : '👀';
   const actText = currentActivity ? `${currentActivity.category} · ${currentActivity.app}` : 'Observing...';
@@ -284,6 +301,10 @@ export const PetOverlay: React.FC = () => {
           0%, 100% { transform: scale(1, 1); }
           50% { transform: scale(1.02, 0.97); }
         }
+        @keyframes petBlink {
+          0%, 96%, 100% { transform: scaleY(1); }
+          98% { transform: scaleY(0.96); }
+        }
         @keyframes squashStretch {
           0% { transform: scale(1, 1); }
           30% { transform: scale(1.16, 0.84); }
@@ -308,6 +329,11 @@ export const PetOverlay: React.FC = () => {
         .pet-breathe {
           transform-origin: bottom center;
           animation: breatheGrounded 3s ease-in-out infinite;
+          will-change: transform;
+        }
+        .pet-blink {
+          transform-origin: bottom center;
+          animation: petBlink 4.2s ease-in-out infinite;
         }
       `}</style>
 
@@ -504,7 +530,8 @@ export const PetOverlay: React.FC = () => {
           display: 'flex',
           alignItems: 'flex-end',
           justifyContent: 'center',
-          pointerEvents: 'auto'
+          pointerEvents: 'auto',
+          animationPlayState: breathePaused ? 'paused' : 'running'
         }}
       >
         <div
@@ -530,15 +557,14 @@ export const PetOverlay: React.FC = () => {
           <img
             src={spriteSrc}
             alt={petState}
+            className={petState === 'idle' && !isPaused ? 'pet-blink' : undefined}
             onError={() => setImgError(true)}
             style={{
               width: 128,
               height: 128,
               imageRendering: 'auto',
-              filter: isPaused ? 'grayscale(80%) opacity(75%)' : levelGlow,
-              transform: isBlinking && petState === 'idle' ? 'scaleY(0.96)' : 'scaleY(1)',
-              transformOrigin: 'bottom center',
-              transition: 'filter 0.3s ease, transform 0.08s ease'
+              filter: isPaused ? 'grayscale(80%) opacity(75%)' : undefined,
+              transformOrigin: 'bottom center'
             }}
             draggable={false}
           />

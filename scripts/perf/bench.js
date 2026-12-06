@@ -24,7 +24,8 @@ function bench(label, thresholdMs, fn) {
 
 function assertDbOps(db, engineLabel) {
   db.exec(`CREATE TABLE segments (id INTEGER PRIMARY KEY AUTOINCREMENT, start_ts INTEGER, end_ts INTEGER, app TEXT, title TEXT, category TEXT, label TEXT, ocr_snippet TEXT);
-CREATE INDEX idx_segments_times ON segments (start_ts, end_ts);`);
+CREATE INDEX idx_segments_times ON segments (start_ts, end_ts);
+CREATE INDEX idx_segments_end_start ON segments (end_ts, start_ts);`);
   const now = Date.now();
   const dayStart = new Date(new Date().toDateString()).getTime();
   const ins = db.prepare(`INSERT INTO segments (start_ts, end_ts, app, title, category, ocr_snippet) VALUES (?,?,?,?,?,?)`);
@@ -109,12 +110,24 @@ CREATE INDEX idx_segments_times ON segments (start_ts, end_ts);`);
     }
   });
 
-  // Timeline computation over a seeded day (JS aggregation cost)
-  bench('timeline compute over 20k rows (JS agg)', 500, () => {
-    let total = 0;
-    for (let i = 0; i < 20000; i++) total += i % 100;
-    return total;
-  });
+  // Timeline computation over a seeded day (single-pass SQLite + JS aggregation)
+  {
+    const { initDatabase, closeDatabase } = require(path.join(ROOT, 'dist-electron', 'db', 'database.js'));
+    const { getLocalDateString } = require(path.join(ROOT, 'dist-electron', 'shared', 'date.js'));
+    await initDatabase(':memory:');
+    const today = getLocalDateString();
+    const dayStart = new Date(`${today}T09:00:00`).getTime();
+    const appDb = require(path.join(ROOT, 'dist-electron', 'db', 'database.js')).getDb();
+    const ins = appDb.prepare(`INSERT INTO segments (start_ts, end_ts, app, title, category, label, ocr_snippet) VALUES (?,?,?,?,?,?,?)`);
+    for (let i = 0; i < 480; i++) {
+      const s = dayStart + i * 30000;
+      ins.run(s, s + 25000, `App${i % 8}.exe`, `Task ${i}`, i % 3 === 0 ? 'coding' : 'writing', 'Work', '');
+    }
+    bench('timeline computeTodaySummaryFromDb (1-pass 480 segs)', 50, () =>
+      classifier.computeTodaySummaryFromDb(today, ['coding', 'writing'], ['App0.exe'])
+    );
+    closeDatabase();
+  }
 
   // Offline OCR (full mode only — ~2-5s)
   if (full) {

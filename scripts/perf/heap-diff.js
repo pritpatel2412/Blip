@@ -59,6 +59,7 @@ function classCounts(file) {
     BLIP_PERF_AUTO_QUIT_MIN: String(minutes + 3),
     ...(busy ? { BLIP_PERF_FAKE_ACTIVITY: '1' } : {})
   };
+  delete env.ELECTRON_RUN_AS_NODE;
   const proc = spawn(ELECTRON, [`--inspect=9231`, ROOT], { env, stdio: 'ignore', windowsHide: true });
 
   let target = null;

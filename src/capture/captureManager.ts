@@ -1,7 +1,13 @@
 import { desktopCapturer, powerMonitor } from 'electron';
 import path from 'path';
-import { getActiveWindow, WindowInfo, disposeActiveWin } from './activeWin';
-import { runOcr } from './ocrWorker';
+import {
+  getActiveWindow,
+  WindowInfo,
+  disposeActiveWin,
+  warmActiveWin,
+  captureAndOcrForegroundWin
+} from './activeWin';
+import { runOcr, isOcrReady, markOcrRun } from './ocrWorker';
 import { getSettings } from '../db/settings';
 import { getDb } from '../db/database';
 import { classifier } from '../classify/classifier';
@@ -33,6 +39,7 @@ export class CaptureManager {
   private lastIdleSeconds: number = 0;
   private lastIsFullscreen: boolean = false;
   private currentSegment: ActivitySegment | null = null;
+  private lastSegmentDbSyncTime: number = 0;
   private listeners: SegmentListener[] = [];
   private pauseListeners: PauseListener[] = [];
   private intervalMs: number = 5000;
@@ -129,6 +136,9 @@ export class CaptureManager {
     if (this.timer && this.intervalMs === targetMs) return;
     if (this.timer) clearInterval(this.timer);
     this.intervalMs = targetMs;
+    if (process.env.BLIP_PERF_FAKE_ACTIVITY !== '1') {
+      warmActiveWin();
+    }
     const initTimeout = setTimeout(() => void this.tick(), 800);
     if (initTimeout.unref) initTimeout.unref();
     this.timer = setInterval(() => void this.tick(), targetMs);
@@ -240,10 +250,12 @@ export class CaptureManager {
     const now = Date.now();
 
     let idleSeconds = 0;
-    try {
-      idleSeconds = powerMonitor.getSystemIdleTime();
-    } catch (err) {
-      logger.debug('[Capture] powerMonitor.getSystemIdleTime error:', err);
+    if (process.env.BLIP_PERF_FAKE_ACTIVITY !== '1') {
+      try {
+        idleSeconds = powerMonitor.getSystemIdleTime();
+      } catch (err) {
+        logger.debug('[Capture] powerMonitor.getSystemIdleTime error:', err);
+      }
     }
     this.lastIdleSeconds = idleSeconds;
 
@@ -273,7 +285,7 @@ export class CaptureManager {
     if (
       CaptureManager.isSystemLockOrUac(appName, windowInfo.processPath) ||
       lowerTitle === 'blip' ||
-      lowerTitle.startsWith('blip —') ||
+      lowerTitle.startsWith('blip — your tiny workday buddy') ||
       lowerTitle.includes('pet - privacy companion') ||
       this.isBlocklisted(appName, windowTitle, windowUrl, settings.blocklist)
     ) {
@@ -292,14 +304,16 @@ export class CaptureManager {
     this.recordActiveSegment(appName, windowTitle, windowUrl, '', now, idleSeconds, this.lastIsFullscreen);
     const targetSegment = this.currentSegment;
 
+    const ocrMinSec = settings.ocrMinIntervalSec || 30;
     const timeSinceLastScreenshot = now - this.lastScreenshotTime;
-    const shouldScreenshot = windowChanged || timeSinceLastScreenshot >= 60000;
+    const shouldScreenshot =
+      isOcrReady(ocrMinSec, now) && (windowChanged || timeSinceLastScreenshot >= 60000);
 
     if (windowChanged) {
       petStateMachine.pulseThinking(1000);
     }
 
-    // 2. Run screenshot + OCR asynchronously in background and patch segment when finished
+    // 2. Run screenshot + OCR asynchronously off-tick so capture tick latency stays minimal
     if (
       shouldScreenshot &&
       !settings.titlesOnlyMode &&
@@ -309,37 +323,57 @@ export class CaptureManager {
     ) {
       this.ocrInFlight = true;
       this.lastScreenshotTime = now;
-      void (async () => {
-        let imageBuffer: Buffer | null = null;
-        let ocrTimer: NodeJS.Timeout | undefined;
-        try {
-          const timeoutPromise = new Promise<null>((resolve) => {
-            ocrTimer = setTimeout(() => {
-              logger.warn('[Capture] Async OCR job timed out after 35s; releasing latch.');
-              resolve(null);
-            }, 35000);
-            if (ocrTimer.unref) ocrTimer.unref();
-          });
+      setImmediate(() => {
+        void (async () => {
+          let imageBuffer: Buffer | null = null;
+          let ocrTimer: NodeJS.Timeout | undefined;
+          try {
+            const timeoutPromise = new Promise<null>((resolve) => {
+              ocrTimer = setTimeout(() => {
+                logger.warn('[Capture] Async OCR job timed out after 35s; releasing latch.');
+                resolve(null);
+              }, 35000);
+              if (ocrTimer.unref) ocrTimer.unref();
+            });
 
-          const job = (async () => {
-            imageBuffer = await this.takeScreenshotThumbnail();
-            if (!imageBuffer || this.isStopped) return null;
-            return await runOcr(imageBuffer, settings.ocrMinIntervalSec || 30);
-          })();
+            const job = async (): Promise<string | null> => {
+              // Fast Windows path: capture foreground window via GDI -> WinRT OCR (avoids desktopCapturer GPU allocation)
+              if (process.platform === 'win32' && process.env.BLIP_OCR_ENGINE !== 'tesseract') {
+                const fgOcr = await captureAndOcrForegroundWin(960);
+                if (fgOcr) {
+                  const fgTitleLower = (fgOcr.title || '').toLowerCase().trim();
+                  if (
+                    CaptureManager.isSystemLockOrUac(fgOcr.app, fgOcr.processPath) ||
+                    fgTitleLower === 'blip' ||
+                    fgTitleLower.startsWith('blip — your tiny workday buddy') ||
+                    this.isBlocklisted(fgOcr.app, fgOcr.title, undefined, settings.blocklist)
+                  ) {
+                    return null;
+                  }
+                  markOcrRun();
+                  return fgOcr.text;
+                }
+              }
 
-          const snippet = await Promise.race([job, timeoutPromise]);
-          if (snippet && !this.isStopped && !targetSegment.ocr_snippet && targetSegment.id) {
-            targetSegment.ocr_snippet = snippet;
-            this.updateDbSegmentOcr(targetSegment.id, snippet);
+              imageBuffer = await this.takeScreenshotThumbnail();
+              if (!imageBuffer || this.isStopped) return null;
+              return await runOcr(imageBuffer, ocrMinSec);
+            };
+
+            const snippet = await Promise.race([job(), timeoutPromise]);
+            if (snippet && !this.isStopped && !targetSegment.ocr_snippet && targetSegment.id) {
+              targetSegment.ocr_snippet = snippet;
+              this.updateDbSegmentOcr(targetSegment.id, snippet);
+            }
+          } catch (err) {
+            logger.debug('[Capture] Async OCR failed:', err);
+          } finally {
+            if (ocrTimer) clearTimeout(ocrTimer);
+            imageBuffer = null;
+            this.ocrInFlight = false;
           }
-        } catch (err) {
-          logger.debug('[Capture] Async OCR failed:', err);
-        } finally {
-          if (ocrTimer) clearTimeout(ocrTimer);
-          imageBuffer = null;
-          this.ocrInFlight = false;
-        }
-      })();
+        })();
+      });
     }
 
     if (isPerfEnabled()) {
@@ -350,7 +384,10 @@ export class CaptureManager {
   private handleIdleTick(now: number, idleSeconds: number) {
     if (this.currentSegment && this.currentSegment.category === 'idle') {
       this.currentSegment.end_ts = now;
-      this.updateDbSegment(this.currentSegment);
+      if (now - this.lastSegmentDbSyncTime >= 60000) {
+        this.updateDbSegment(this.currentSegment);
+        this.lastSegmentDbSyncTime = now;
+      }
       this.notifyListeners(this.currentSegment, idleSeconds, false);
     } else {
       this.finalizeCurrentSegment();
@@ -364,6 +401,7 @@ export class CaptureManager {
         ocr_snippet: ''
       };
       this.insertDbSegment(this.currentSegment);
+      this.lastSegmentDbSyncTime = now;
       this.notifyListeners(this.currentSegment, idleSeconds, false);
     }
   }
@@ -388,7 +426,10 @@ export class CaptureManager {
       if (ocrSnippet && !this.currentSegment.ocr_snippet) {
         this.currentSegment.ocr_snippet = ocrSnippet;
       }
-      this.updateDbSegment(this.currentSegment);
+      if (ocrSnippet || now - this.lastSegmentDbSyncTime >= 30000) {
+        this.updateDbSegment(this.currentSegment);
+        this.lastSegmentDbSyncTime = now;
+      }
       this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen);
     } else {
       this.finalizeCurrentSegment();
@@ -403,6 +444,7 @@ export class CaptureManager {
         ocr_snippet: ocrSnippet
       };
       this.insertDbSegment(this.currentSegment);
+      this.lastSegmentDbSyncTime = now;
       this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen);
     }
   }
@@ -454,10 +496,18 @@ export class CaptureManager {
     }
   }
 
+  public flushCurrentSegment() {
+    if (this.currentSegment && this.currentSegment.id) {
+      this.updateDbSegment(this.currentSegment);
+      this.lastSegmentDbSyncTime = Date.now();
+    }
+  }
+
   public finalizeCurrentSegment() {
     if (this.currentSegment) {
       this.updateDbSegment(this.currentSegment);
       this.currentSegment = null;
+      this.lastSegmentDbSyncTime = 0;
     }
   }
 

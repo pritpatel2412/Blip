@@ -31,6 +31,119 @@ interface DashboardProps {
 
 const GOAL_CATEGORY_OPTIONS: ActivityCategory[] = ['coding', 'writing', 'learning', 'communication', 'admin'];
 
+const formatDuration = (startMs: number, endMs: number) => {
+  const mins = Math.max(1, Math.round((endMs - startMs) / 60000));
+  if (mins >= 60) {
+    return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  }
+  return `${mins}m`;
+};
+
+const formatClockHHMM = (ts: number) => {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+const formatMs = (ms: number) => {
+  const mins = Math.max(1, Math.round(ms / 60000));
+  if (mins >= 60) return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+  return `${mins}m`;
+};
+
+const CATEGORY_COLORS: Record<string, string> = {
+  coding: '#a855f7',
+  learning: '#0099ff',
+  writing: '#22c55e',
+  communication: '#e2e8f0',
+  entertainment: '#fb923c',
+  social: '#f43f5e',
+  admin: '#737373',
+  idle: '#404040'
+};
+
+const getCategoryColor = (cat: string) => CATEGORY_COLORS[cat] || '#666666';
+
+const DASHBOARD_TABS = [
+  { id: 'timeline', label: 'Today' },
+  { id: 'goals', label: 'Goals & Focus' },
+  { id: 'summary', label: 'Nightly' },
+  { id: 'weekly', label: 'Weekly' }
+] as const;
+
+const ROW_STYLE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  padding: '12px 4px',
+  borderBottom: '1px solid var(--hairline-soft)',
+  gap: 16,
+  contentVisibility: 'auto',
+  containIntrinsicSize: '0 45px'
+};
+
+const ROW_LEFT_STYLE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 12,
+  overflow: 'hidden',
+  flex: 1
+};
+
+const ROW_RIGHT_STYLE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 14,
+  flexShrink: 0
+};
+
+const SegmentRow = React.memo<{ seg: ActivitySegment }>(({ seg }) => (
+  <div style={ROW_STYLE}>
+    <div style={ROW_LEFT_STYLE}>
+      <span
+        style={{
+          width: 8,
+          height: 8,
+          borderRadius: '50%',
+          background: getCategoryColor(seg.category),
+          flexShrink: 0
+        }}
+      />
+      <span
+        style={{
+          fontSize: 11,
+          fontWeight: 500,
+          padding: '3px 9px',
+          borderRadius: 'var(--rounded-pill)',
+          background: 'var(--surface-2)',
+          color: 'var(--ink)',
+          textTransform: 'capitalize',
+          flexShrink: 0
+        }}
+      >
+        {seg.category}
+      </span>
+      <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)', flexShrink: 0 }}>{seg.app}</span>
+      <span
+        className="caption-text"
+        style={{
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis'
+        }}
+      >
+        {seg.title || seg.label}
+      </span>
+    </div>
+
+    <div style={ROW_RIGHT_STYLE}>
+      <span className="tnum" style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
+        {formatDuration(seg.start_ts, seg.end_ts)}
+      </span>
+      <span className="tnum caption-text">{formatClockHHMM(seg.start_ts)}</span>
+    </div>
+  </div>
+));
+
 export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const [activeTab, setActiveTab] = useState<'timeline' | 'goals' | 'summary' | 'weekly'>('timeline');
 
@@ -73,30 +186,76 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   });
   const [petState, setPetState] = useState<PetState>('idle');
   const [isPaused, setIsPaused] = useState(false);
+  const [segmentRenderLimit, setSegmentRenderLimit] = useState(40);
 
-  const loadData = async () => {
+  const mountAtRef = useRef(performance.now());
+  const firstDataLoadLogged = useRef(false);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const sigRef = useRef({ timeline: '', goals: '', focus: '', summary: '', weekly: '', paused: '' });
+
+  const loadData = async (forceTabData: boolean = false) => {
     const startedAt = performance.now();
     try {
-      const [tl, g, sum, wk, p, cap, foc] = await Promise.all([
+      const tab = activeTabRef.current;
+      const needSummary = (forceTabData && tab === 'summary') || tab === 'summary';
+      const needWeekly = (forceTabData && tab === 'weekly') || tab === 'weekly';
+
+      const [tl, g, cap, foc, p, sum, wk] = await Promise.all([
         window.electronAPI.getTodayTimeline(),
         window.electronAPI.getTodayGoals(),
-        window.electronAPI.getDailySummary(),
-        window.electronAPI.getWeeklyReview(),
-        window.electronAPI.getPetState(),
         window.electronAPI.getCaptureStatus(),
-        window.electronAPI.getFocusSession()
+        window.electronAPI.getFocusSession(),
+        !firstDataLoadLogged.current ? window.electronAPI.getPetState() : Promise.resolve(null),
+        needSummary ? window.electronAPI.getDailySummary() : Promise.resolve(null),
+        needWeekly ? window.electronAPI.getWeeklyReview() : Promise.resolve(null)
       ]);
 
-      if (tl) setTimeline(tl);
-      if (g) setGoals(g);
-      if (sum) setDailySummary(sum);
-      if (wk) setWeeklyReview(wk);
+      if (tl) {
+        const lastSeg = tl.segments?.[0];
+        const tlSig = `${tl.date}|${tl.segments?.length || 0}|${lastSeg?.id || 0}|${lastSeg?.end_ts || 0}|${lastSeg?.category || ''}|${tl.focusScore}|${tl.activeMinutes}|${tl.switchCount}`;
+        if (tlSig !== sigRef.current.timeline) {
+          sigRef.current.timeline = tlSig;
+          setTimeline(tl);
+        }
+      }
+      if (g) {
+        const gSig = g.map((item) => `${item.id}:${item.done ? 1 : 0}:${item.text}`).join('|');
+        if (gSig !== sigRef.current.goals) {
+          sigRef.current.goals = gSig;
+          setGoals(g);
+        }
+      }
+      if (needSummary && sum) {
+        const sSig = `${sum.date}|${sum.headline}|${sum.is_catchup ? 1 : 0}`;
+        if (sSig !== sigRef.current.summary) {
+          sigRef.current.summary = sSig;
+          setDailySummary(sum);
+        }
+      }
+      if (needWeekly && wk) {
+        const wSig = `${wk.this_week?.total_active_hours}|${wk.this_week?.avg_focus_score}|${wk.last_week?.total_active_hours}`;
+        if (wSig !== sigRef.current.weekly) {
+          sigRef.current.weekly = wSig;
+          setWeeklyReview(wk);
+        }
+      }
       if (p) {
         setPetProfile(p.profile);
         setPetState(p.state);
       }
-      if (cap) setIsPaused(cap.isPaused);
-      setFocusSession(foc || null);
+      if (cap) {
+        const pSig = cap.isPaused ? '1' : '0';
+        if (pSig !== sigRef.current.paused) {
+          sigRef.current.paused = pSig;
+          setIsPaused(cap.isPaused);
+        }
+      }
+      const fSig = foc ? `${foc.isActive ? 1 : 0}|${foc.startTime}|${foc.durationMinutes}` : 'none';
+      if (fSig !== sigRef.current.focus) {
+        sigRef.current.focus = fSig;
+        setFocusSession(foc || null);
+      }
       if (!firstDataLoadLogged.current) {
         firstDataLoadLogged.current = true;
         window.electronAPI?.perfLog?.(
@@ -110,16 +269,30 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
     }
   };
 
-  const mountAtRef = useRef(performance.now());
-  const firstDataLoadLogged = useRef(false);
-
   useEffect(() => {
-    loadData();
-    const timer = setInterval(loadData, 5000);
+    void loadData();
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        void loadData();
+      }
+    }, 5000);
+
+    const onVisibility = () => {
+      if (!document.hidden) void loadData(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     const unsubPet = window.electronAPI.onPetStateChange((p) => {
-      setPetState(p.state);
-      setPetProfile(p.profile);
+      setPetState((prev) => (prev === p.state ? prev : p.state));
+      setPetProfile((prev) =>
+        prev.petId === p.profile.petId &&
+        prev.name === p.profile.name &&
+        prev.level === p.profile.level &&
+        prev.mood === p.profile.mood &&
+        prev.xp === p.profile.xp
+          ? prev
+          : p.profile
+      );
     });
 
     // Perf instrumentation: report long tasks + first data-ready time
@@ -137,10 +310,26 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
 
     return () => {
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
       unsubPet();
       if (longTaskObs) longTaskObs.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'summary' || activeTab === 'weekly') {
+      void loadData(true);
+    }
+  }, [activeTab]);
+
+  // Incrementally hydrate long Today lists across frames to prevent >50ms main-thread commits on mount
+  useEffect(() => {
+    if (segmentRenderLimit >= timeline.segments.length) return;
+    const t = setTimeout(() => {
+      setSegmentRenderLimit((prev) => prev + 45);
+    }, 24);
+    return () => clearTimeout(t);
+  }, [segmentRenderLimit, timeline.segments.length]);
 
   useEffect(() => {
     if (!focusSession?.isActive) {
@@ -214,43 +403,6 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const togglePause = async () => {
     const res = await window.electronAPI.setCapturePaused(!isPaused);
     setIsPaused(res.isPaused);
-  };
-
-  const formatDuration = (startMs: number, endMs: number) => {
-    const mins = Math.max(1, Math.round((endMs - startMs) / 60000));
-    if (mins >= 60) {
-      return `${Math.floor(mins / 60)}h ${mins % 60}m`;
-    }
-    return `${mins}m`;
-  };
-
-  const formatMs = (ms: number) => {
-    const mins = Math.max(1, Math.round(ms / 60000));
-    if (mins >= 60) return `${Math.floor(mins / 60)}h ${mins % 60}m`;
-    return `${mins}m`;
-  };
-
-  const getCategoryColor = (cat: string) => {
-    switch (cat) {
-      case 'coding':
-        return '#a855f7';
-      case 'learning':
-        return '#0099ff';
-      case 'writing':
-        return '#22c55e';
-      case 'communication':
-        return '#e2e8f0';
-      case 'entertainment':
-        return '#fb923c';
-      case 'social':
-        return '#f43f5e';
-      case 'admin':
-        return '#737373';
-      case 'idle':
-        return '#404040';
-      default:
-        return '#666666';
-    }
   };
 
   const activeHours = Math.floor(timeline.activeMinutes / 60);
@@ -346,14 +498,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
             border: '1px solid var(--hairline-soft)'
           }}
         >
-          {(
-            [
-              { id: 'timeline', label: 'Today' },
-              { id: 'goals', label: 'Goals & Focus' },
-              { id: 'summary', label: 'Nightly' },
-              { id: 'weekly', label: 'Weekly' }
-            ] as const
-          ).map((tab) => {
+          {DASHBOARD_TABS.map((tab) => {
             const selected = activeTab === tab.id;
             return (
               <button
@@ -644,66 +789,8 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    {timeline.segments.map((seg, i) => (
-                      <div
-                        key={seg.id || i}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '12px 4px',
-                          borderBottom: '1px solid var(--hairline-soft)',
-                          gap: 16
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, overflow: 'hidden', flex: 1 }}>
-                          <span
-                            style={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: '50%',
-                              background: getCategoryColor(seg.category),
-                              flexShrink: 0
-                            }}
-                          />
-                          <span
-                            style={{
-                              fontSize: 11,
-                              fontWeight: 500,
-                              padding: '3px 9px',
-                              borderRadius: 'var(--rounded-pill)',
-                              background: 'var(--surface-2)',
-                              color: 'var(--ink)',
-                              textTransform: 'capitalize',
-                              flexShrink: 0
-                            }}
-                          >
-                            {seg.category}
-                          </span>
-                          <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)', flexShrink: 0 }}>
-                            {seg.app}
-                          </span>
-                          <span
-                            className="caption-text"
-                            style={{
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis'
-                            }}
-                          >
-                            {seg.title || seg.label}
-                          </span>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
-                          <span className="tnum" style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
-                            {formatDuration(seg.start_ts, seg.end_ts)}
-                          </span>
-                          <span className="tnum caption-text">
-                            {new Date(seg.start_ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
-                        </div>
-                      </div>
+                    {timeline.segments.slice(0, segmentRenderLimit).map((seg, i) => (
+                      <SegmentRow key={seg.id || i} seg={seg} />
                     ))}
                   </div>
                 )}

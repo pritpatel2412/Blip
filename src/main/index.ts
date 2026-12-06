@@ -12,6 +12,7 @@ import { petStateMachine } from '../pet/petStateMachine';
 import { goalManager } from '../goals/goalManager';
 import { llmManager } from './llm';
 import { initOcr, terminateOcr } from '../capture/ocrWorker';
+import { warmActiveWin } from '../capture/activeWin';
 import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { AppSettings } from '../shared/types';
 import { initPerfInstrument, perfEvent, flushPerf } from './perf/perfInstrument';
@@ -22,8 +23,15 @@ if (process.env.BLIP_USER_DATA_DIR) {
   app.setPath('userData', process.env.BLIP_USER_DATA_DIR);
 }
 
-// Keep V8 heap bounded so total app RAM stays well below 400 MB
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=256');
+// Keep Chromium GPU/V8/renderer memory tightly bounded well below 400 MB across all processes
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('in-process-gpu');
+app.commandLine.appendSwitch('renderer-process-limit', '1');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=192');
+app.commandLine.appendSwitch(
+  'disable-features',
+  'SpareRendererForSitePerProcess,BackForwardCache,MediaRouter,DialMediaRouteProvider'
+);
 
 let overlayWindow: BrowserWindow | null = null;
 let dashboardWindow: BrowserWindow | null = null;
@@ -403,10 +411,16 @@ async function bootstrap() {
   const dbPath = path.join(userDataDir, 'blip.db');
   await initDatabase(dbPath);
   perfEvent('db-ready', 0, 'database initialized');
+  if (process.env.BLIP_PERF_FAKE_ACTIVITY !== '1') {
+    warmActiveWin();
+  }
   classifier.initRules(userDataDir);
 
   const settings = getSettings();
-  petStateMachine.updateProfile({ petId: settings.petId, name: settings.petName });
+  const curProfile = petStateMachine.getProfile();
+  if (curProfile.petId !== settings.petId || curProfile.name !== settings.petName) {
+    petStateMachine.updateProfile({ petId: settings.petId, name: settings.petName });
+  }
 
   try {
     cleanupLegacyLoginItems(app);

@@ -7,12 +7,18 @@ export type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 class SafeLogger {
   private logPath: string = '';
   private maxBytes = 2 * 1024 * 1024; // 2MB rotation
+  private currentBytes = 0;
 
   init(logDir: string) {
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
     }
     this.logPath = path.join(logDir, 'blip-app.log');
+    try {
+      this.currentBytes = fs.existsSync(this.logPath) ? fs.statSync(this.logPath).size : 0;
+    } catch {
+      this.currentBytes = 0;
+    }
   }
 
   log(level: LogLevel, message: string, meta?: any) {
@@ -37,6 +43,7 @@ class SafeLogger {
       try {
         this.rotateIfNeeded();
         fs.appendFileSync(this.logPath, line);
+        this.currentBytes += Buffer.byteLength(line);
       } catch {
         // Ignore file write error if disk is temporarily busy
       }
@@ -52,15 +59,12 @@ class SafeLogger {
   }
 
   private rotateIfNeeded() {
+    if (this.currentBytes <= this.maxBytes) return;
     try {
-      if (fs.existsSync(this.logPath)) {
-        const stats = fs.statSync(this.logPath);
-        if (stats.size > this.maxBytes) {
-          const oldPath = this.logPath + '.old';
-          if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-          fs.renameSync(this.logPath, oldPath);
-        }
-      }
+      const oldPath = this.logPath + '.old';
+      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      if (fs.existsSync(this.logPath)) fs.renameSync(this.logPath, oldPath);
+      this.currentBytes = 0;
     } catch {
       // Best-effort rotation
     }

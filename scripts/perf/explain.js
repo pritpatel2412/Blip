@@ -6,12 +6,12 @@ const path = require('path');
 const initSqlJs = require('sql.js');
 
 const QUERIES = {
-  'timeline (today, LIMIT 200)': `
+  'today 1-pass scan': `
     SELECT id, start_ts, end_ts, app, title, category, label
-    FROM segments WHERE end_ts >= ? AND start_ts <= ? ORDER BY start_ts DESC LIMIT 200`,
+    FROM segments WHERE end_ts >= ? AND +start_ts <= ? ORDER BY +start_ts ASC`,
   'focus scan (day range)': `
     SELECT category, app, start_ts, end_ts
-    FROM segments WHERE end_ts >= ? AND start_ts <= ? AND category != 'idle' ORDER BY start_ts ASC`,
+    FROM segments WHERE end_ts >= ? AND +start_ts <= ? AND category != 'idle' ORDER BY +start_ts ASC`,
   'weekly scan (14 days)': `
     SELECT start_ts, category, (end_ts - start_ts) as dur
     FROM segments WHERE start_ts >= ? AND start_ts < ? AND category != 'idle'`,
