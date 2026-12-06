@@ -23,8 +23,8 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
   const segments = db.prepare(`
     SELECT app, title, category, label, start_ts, end_ts
     FROM segments
-    WHERE end_ts >= ? AND start_ts <= ?
-    ORDER BY start_ts ASC
+    WHERE end_ts >= ? AND +start_ts <= ?
+    ORDER BY +start_ts ASC
   `).all(startOfDay, endOfDay);
 
   const category_times: Record<ActivityCategory, number> = {

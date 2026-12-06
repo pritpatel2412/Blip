@@ -41,6 +41,7 @@ export class PetStateMachine {
   private dailyNudgesCount: number = 0;
   private isThinking: boolean = false;
   private currentActivity?: ActivitySummarySnapshot;
+  private lastEmitKey: string = '';
 
   constructor() {
     onDataWipe(() => this.clearCache());
@@ -49,11 +50,17 @@ export class PetStateMachine {
 
   public clearCache() {
     this.cachedProfile = null;
+    this.lastEmitKey = '';
   }
 
   public subscribe(listener: PetChangeListener) {
     this.listeners.push(listener);
-    this.emitChange();
+    listener({
+      state: this.currentState,
+      profile: this.getProfile(),
+      speechBubble: this.speechBubble,
+      currentActivity: this.currentActivity
+    });
   }
 
   public getState(): PetState {
@@ -110,6 +117,15 @@ export class PetStateMachine {
     const db = getDb();
     const current = this.getProfile();
     const updated: PetProfile = { ...current, ...partial };
+    if (
+      updated.petId === current.petId &&
+      updated.name === current.name &&
+      updated.level === current.level &&
+      updated.mood === current.mood &&
+      updated.xp === current.xp
+    ) {
+      return;
+    }
     db.prepare('UPDATE pet SET pet_id = ?, name = ?, level = ?, mood = ?, xp = ? WHERE id = ?').run(
       updated.petId || current.petId || 'cat',
       updated.name,
@@ -459,11 +475,17 @@ export class PetStateMachine {
   }
 
   private emitChange() {
+    const profile = this.getProfile();
+    const act = this.currentActivity;
+    const key = `${this.currentState}|${profile.petId}|${profile.name}|${profile.level}|${profile.mood}|${profile.xp}|${this.speechBubble?.text || ''}|${act?.app || ''}|${act?.category || ''}|${act?.label || ''}`;
+    if (key === this.lastEmitKey) return;
+    this.lastEmitKey = key;
+
     const payload: PetChangePayload = {
       state: this.currentState,
-      profile: this.getProfile(),
+      profile,
       speechBubble: this.speechBubble,
-      currentActivity: this.currentActivity
+      currentActivity: act
     };
     for (const listener of this.listeners) {
       try {

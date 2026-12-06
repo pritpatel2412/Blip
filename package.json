@@ -12,7 +12,9 @@
     "build": "npm run build:renderer && npm run build:electron",
     "start": "electron .",
     "test": "npm run build:electron && node --test dist-electron/tests/*.test.js",
-    "dist": "npm run build && electron-builder --win"
+    "dist": "npm run build && npm run rebuild && electron-builder --win",
+    "rebuild": "node scripts/native-db.js electron",
+    "rebuild:node": "node scripts/native-db.js node"
   },
   "build": {
     "appId": "com.blip.app",
@@ -30,7 +32,9 @@
     ],
     "asarUnpack": [
       "node_modules/sql.js/dist/*.wasm",
-      "node_modules/tesseract.js/**/*"
+      "node_modules/tesseract.js/**/*",
+      "node_modules/better-sqlite3/**/*",
+      "assets/tessdata/**/*"
     ],
     "win": {
       "executableName": "Blip",
@@ -53,10 +57,12 @@
       "installerHeaderIcon": "assets/brand/icon.ico",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "npmRebuild": false
   },
   "dependencies": {
     "active-win": "^8.2.1",
+    "better-sqlite3": "^12.11.1",
     "lucide-react": "^1.84.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -71,6 +77,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.1",
     "electron-builder": "^26.18.0",
+    "node-gyp": "^11.5.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.1"
   }

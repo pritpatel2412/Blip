@@ -47,24 +47,34 @@ export class GroqProvider implements LLMProvider {
     const key = this.getKey();
     if (!key) throw new Error('Groq API key not set');
 
-    const res = await this.fetchFn('https://api.groq.com/openai/v1/models', {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json'
+    // Hard timeout so an offline machine never hangs the startup model check
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    if ((timer as any).unref) (timer as any).unref();
+
+    try {
+      const res = await this.fetchFn('https://api.groq.com/openai/v1/models', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json'
+        },
+        signal: controller.signal
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        throw new Error(`Failed to list Groq models (${res.status}): ${errText}`);
       }
-    });
 
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      throw new Error(`Failed to list Groq models (${res.status}): ${errText}`);
+      const data: any = await res.json();
+      if (data && Array.isArray(data.data)) {
+        return data.data.map((m: any) => m.id);
+      }
+      return [];
+    } finally {
+      clearTimeout(timer);
     }
-
-    const data: any = await res.json();
-    if (data && Array.isArray(data.data)) {
-      return data.data.map((m: any) => m.id);
-    }
-    return [];
   }
 
   static pickFallbackLlamaModel(preferred: string, available: string[], preferLarge: boolean = false): string {

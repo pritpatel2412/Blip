@@ -52,9 +52,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 let settingsCache: AppSettings | null = null;
+const apiKeyCache: Partial<Record<'groq' | 'gemini', string>> = {};
 
 export function clearSettingsCache(): void {
   settingsCache = null;
+  delete apiKeyCache.groq;
+  delete apiKeyCache.gemini;
 }
 
 onDataWipe(clearSettingsCache);
@@ -123,6 +126,7 @@ export function setApiKey(provider: 'groq' | 'gemini', key: string): void {
   const trimmed = key.trim();
   if (!trimmed) {
     db.prepare('DELETE FROM settings WHERE key = ?').run(`api_key_${provider}`);
+    apiKeyCache[provider] = '';
     return;
   }
 
@@ -141,27 +145,35 @@ export function setApiKey(provider: 'groq' | 'gemini', key: string): void {
     INSERT INTO settings (key, value) VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(`api_key_${provider}`, valueToStore);
+  apiKeyCache[provider] = trimmed;
 }
 
 export function getApiKey(provider: 'groq' | 'gemini'): string {
+  if (apiKeyCache[provider] !== undefined) {
+    return apiKeyCache[provider]!;
+  }
+
   const db = getDb();
   const row = db.prepare<{ value: string }>('SELECT value FROM settings WHERE key = ?').get(`api_key_${provider}`);
-  if (!row || !row.value) return '';
+  if (!row || !row.value) {
+    apiKeyCache[provider] = '';
+    return '';
+  }
 
   const raw = row.value;
   const safeStorage = getSafeStorage();
   try {
+    let decoded = '';
     if (raw.startsWith('enc:')) {
       const buffer = Buffer.from(raw.slice(4), 'base64');
       if (safeStorage && safeStorage.isEncryptionAvailable()) {
-        return safeStorage.decryptString(buffer);
+        decoded = safeStorage.decryptString(buffer);
       }
-      return '';
+    } else if (raw.startsWith('test-b64:') && !process.versions?.electron) {
+      decoded = Buffer.from(raw.slice(9), 'utf-8').toString('utf-8');
     }
-    if (raw.startsWith('test-b64:') && !process.versions?.electron) {
-      return Buffer.from(raw.slice(9), 'base64').toString('utf-8');
-    }
-    return '';
+    apiKeyCache[provider] = decoded;
+    return decoded;
   } catch (err) {
     logger.warn(`[Settings] Failed to decrypt ${provider} API key:`, err);
     return '';

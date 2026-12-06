@@ -9,3 +9,7 @@ brag-output/
 *.db-shm
 *.tsbuildinfo
 tessdata/
+scripts/perf/runs/
+scripts/perf/seed30/
+scripts/perf/seed90/
+scripts/perf/machine.json

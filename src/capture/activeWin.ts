@@ -1,6 +1,7 @@
 import { spawn, ChildProcessByStdio } from 'child_process';
 import { Writable, Readable } from 'stream';
 import readline from 'readline';
+import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 
 export interface WindowInfo {
   app: string;
@@ -10,11 +11,23 @@ export interface WindowInfo {
   isFullscreen?: boolean;
 }
 
-// Persistent PowerShell helper reads one line from stdin and outputs JSON per line.
-// Avoids spawning a new PowerShell process every 5 seconds (<0.1% CPU).
+export interface ForegroundOcrResult {
+  app: string;
+  title: string;
+  processPath?: string;
+  text: string;
+}
+
+// Persistent PowerShell helper handles both fast Win32 active-window reads (~1.6ms)
+// and lazy WinRT Windows.Media.Ocr recognition (~60ms, zero WASM heap in Electron).
+// Protocol: "<reqId>|WIN", "<reqId>|OCR|<base64>", "<reqId>|OCR_WIN|<maxWidth>"
 const PS_DAEMON_SCRIPT = `
+Add-Type -AssemblyName System.Drawing
 Add-Type -TypeDefinition @"
 using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -29,59 +42,252 @@ public struct MONITORINFO {
     public uint dwFlags;
 }
 
-public class WinForeground {
+public class WinBlip {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
     [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
     [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
-}
-"@ -ErrorAction SilentlyContinue
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
+    [DllImport("psapi.dll")] public static extern bool EmptyWorkingSet(IntPtr hProcess);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern bool QueryFullProcessImageName(IntPtr hProcess, int flags, StringBuilder exeName, ref int size);
 
-while ($null -ne ($line = [Console]::In.ReadLine())) {
-    $h = [WinForeground]::GetForegroundWindow()
-    if ($h -eq [IntPtr]::Zero) {
-        [Console]::Out.WriteLine("{}")
-        continue
+    public static void TrimMemory() {
+        try { EmptyWorkingSet(GetCurrentProcess()); } catch {}
     }
-    $sb = New-Object System.Text.StringBuilder 512
-    [WinForeground]::GetWindowText($h, $sb, 512) | Out-Null
-    $procId = 0
-    [WinForeground]::GetWindowThreadProcessId($h, [ref]$procId) | Out-Null
-    $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
 
-    $isFull = $false
-    $rect = New-Object RECT
-    if ([WinForeground]::GetWindowRect($h, [ref]$rect)) {
-        $mon = [WinForeground]::MonitorFromWindow($h, 2)
-        $mi = New-Object MONITORINFO
-        $mi.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf($mi)
-        if ([WinForeground]::GetMonitorInfo($mon, [ref]$mi)) {
-            if ($rect.Left -le $mi.rcMonitor.Left -and $rect.Top -le $mi.rcMonitor.Top -and $rect.Right -ge $mi.rcMonitor.Right -and $rect.Bottom -ge $mi.rcMonitor.Bottom) {
-                $isFull = $true
+    public static void GetProcInfo(uint pid, out string path, out string app) {
+        path = "";
+        app = "";
+        if (pid == 0) return;
+        IntPtr h = OpenProcess(0x1000, false, pid);
+        if (h != IntPtr.Zero) {
+            try {
+                StringBuilder sb = new StringBuilder(512);
+                int sz = sb.Capacity;
+                if (QueryFullProcessImageName(h, 0, sb, ref sz)) {
+                    path = sb.ToString();
+                    app = Path.GetFileNameWithoutExtension(path);
+                }
+            } finally {
+                CloseHandle(h);
             }
         }
     }
 
-    $procPath = ""
-    if ($p) {
-        try { $procPath = $p.MainModule.FileName } catch { $procPath = "" }
+    public static byte[] CaptureRectBmp(int x, int y, int w, int h, int maxW) {
+        using (Bitmap src = new Bitmap(w, h, PixelFormat.Format32bppPArgb))
+        using (Graphics g = Graphics.FromImage(src)) {
+            g.CopyFromScreen(x, y, 0, 0, new Size(w, h), CopyPixelOperation.SourceCopy);
+            Bitmap target = src;
+            Bitmap scaled = null;
+            if (w > maxW) {
+                int outW = maxW;
+                int outH = Math.Max(1, (int)Math.Round(h * ((double)maxW / w)));
+                scaled = new Bitmap(outW, outH, PixelFormat.Format32bppPArgb);
+                using (Graphics gs = Graphics.FromImage(scaled)) {
+                    gs.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+                    gs.DrawImage(src, 0, 0, outW, outH);
+                }
+                target = scaled;
+            }
+            try {
+                using (MemoryStream ms = new MemoryStream()) {
+                    target.Save(ms, ImageFormat.Bmp);
+                    return ms.ToArray();
+                }
+            } finally {
+                if (scaled != null) scaled.Dispose();
+            }
+        }
     }
+}
+"@ -ReferencedAssemblies System.Drawing -ErrorAction SilentlyContinue
 
-    $obj = [PSCustomObject]@{
+[void][WinBlip]::SetProcessDPIAware()
+[WinBlip]::TrimMemory()
+
+$script:ocrReady = $false
+$script:ocrFailed = $false
+$script:ocrEngine = $null
+$script:decM = $null
+$script:bmpM = $null
+$script:ocrM = $null
+$script:ocrCount = 0
+
+function Ensure-WinRtOcr {
+    if ($script:ocrReady) { return $true }
+    if ($script:ocrFailed) { return $false }
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+        [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType=WindowsRuntime]
+        $script:ocrEngine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+        if ($null -eq $script:ocrEngine) {
+            $script:ocrFailed = $true
+            return $false
+        }
+        $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+            $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq ('IAsyncOperation' + [char]96 + '1')
+        })[0]
+        $script:decM = $asTaskGeneric.MakeGenericMethod([Windows.Graphics.Imaging.BitmapDecoder])
+        $script:bmpM = $asTaskGeneric.MakeGenericMethod([Windows.Graphics.Imaging.SoftwareBitmap])
+        $script:ocrM = $asTaskGeneric.MakeGenericMethod([Windows.Media.Ocr.OcrResult])
+        $script:ocrReady = $true
+        [WinBlip]::TrimMemory()
+        return $true
+    } catch {
+        $script:ocrFailed = $true
+        return $false
+    }
+}
+
+function Run-OcrBytes([byte[]]$imgBytes) {
+    $mem = New-Object System.IO.MemoryStream (,$imgBytes)
+    $sbmp = $null
+    $ras = $null
+    try {
+        $ras = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($mem)
+        $t1 = $script:decM.Invoke($null, @([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras)))
+        $t1.Wait()
+        $t2 = $script:bmpM.Invoke($null, @($t1.Result.GetSoftwareBitmapAsync()))
+        $t2.Wait()
+        $sbmp = $t2.Result
+        $t3 = $script:ocrM.Invoke($null, @($script:ocrEngine.RecognizeAsync($sbmp)))
+        $t3.Wait()
+        $txt = $t3.Result.Text
+        if ($null -eq $txt) { return "" }
+        return $txt
+    } finally {
+        if ($null -ne $sbmp) { $sbmp.Dispose() }
+        if ($null -ne $ras) { try { $ras.Dispose() } catch {} }
+        $mem.Dispose()
+        if ((++$script:ocrCount % 5) -eq 0) {
+            [System.GC]::Collect(1, [System.GCCollectionMode]::Optimized)
+        }
+        [WinBlip]::TrimMemory()
+    }
+}
+
+function Read-FgMeta {
+    $h = [WinBlip]::GetForegroundWindow()
+    if ($h -eq [IntPtr]::Zero) { return $null }
+    $sb = New-Object System.Text.StringBuilder 512
+    [void][WinBlip]::GetWindowText($h, $sb, 512)
+    $procId = [uint32]0
+    [void][WinBlip]::GetWindowThreadProcessId($h, [ref]$procId)
+    $procPath = ""
+    $appName = ""
+    [WinBlip]::GetProcInfo($procId, [ref]$procPath, [ref]$appName)
+    if (-not $appName -and $procId -gt 0) {
+        $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        if ($p) { $appName = $p.ProcessName }
+    }
+    $rect = New-Object RECT
+    $isFull = $false
+    $cx = 0; $cy = 0; $cw = 0; $ch = 0
+    if ([WinBlip]::GetWindowRect($h, [ref]$rect)) {
+        $mon = [WinBlip]::MonitorFromWindow($h, 2)
+        $mi = New-Object MONITORINFO
+        $mi.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf($mi)
+        if ([WinBlip]::GetMonitorInfo($mon, [ref]$mi)) {
+            if ($rect.Left -le $mi.rcMonitor.Left -and $rect.Top -le $mi.rcMonitor.Top -and $rect.Right -ge $mi.rcMonitor.Right -and $rect.Bottom -ge $mi.rcMonitor.Bottom) {
+                $isFull = $true
+            }
+            $cx = [Math]::Max($mi.rcMonitor.Left, $rect.Left)
+            $cy = [Math]::Max($mi.rcMonitor.Top, $rect.Top)
+            $cr = [Math]::Min($mi.rcMonitor.Right, $rect.Right)
+            $cb = [Math]::Min($mi.rcMonitor.Bottom, $rect.Bottom)
+            $cw = $cr - $cx
+            $ch = $cb - $cy
+        }
+    }
+    return @{
         title = $sb.ToString()
-        app = if ($p) { $p.ProcessName } else { "" }
+        app = $appName
         processPath = $procPath
         isFullscreen = $isFull
+        x = $cx; y = $cy; w = $cw; h = $ch
     }
-    [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
+}
+
+while ($null -ne ($line = [Console]::In.ReadLine())) {
+    if (-not $line) { continue }
+    $parts = $line.Split('|', 3)
+    $reqId = $parts[0]
+    $cmd = if ($parts.Length -ge 2) { $parts[1] } else { 'WIN' }
+
+    if ($cmd -eq 'WIN') {
+        try {
+            $meta = Read-FgMeta
+            if ($null -eq $meta) {
+                [Console]::Out.WriteLine(('{"id":' + $reqId + '}'))
+            } else {
+                $obj = [PSCustomObject]@{
+                    id = [int]$reqId
+                    title = $meta.title
+                    app = $meta.app
+                    processPath = $meta.processPath
+                    isFullscreen = $meta.isFullscreen
+                }
+                [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
+            }
+        } catch {
+            [Console]::Out.WriteLine(('{"id":' + $reqId + '}'))
+        }
+    } elseif ($cmd -eq 'OCR') {
+        try {
+            if (-not (Ensure-WinRtOcr) -or $parts.Length -lt 3 -or -not $parts[2]) {
+                [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false}'))
+                continue
+            }
+            $bytes = [Convert]::FromBase64String($parts[2])
+            $txt = Run-OcrBytes $bytes
+            $obj = [PSCustomObject]@{ id = [int]$reqId; ok = $true; text = $txt }
+            [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
+        } catch {
+            [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false}'))
+        }
+    } elseif ($cmd -eq 'OCR_WIN') {
+        try {
+            $maxW = if ($parts.Length -ge 3 -and $parts[2]) { [int]$parts[2] } else { 960 }
+            $meta = Read-FgMeta
+            if ($null -eq $meta -or $meta.w -lt 40 -or $meta.h -lt 40) {
+                [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false}'))
+                continue
+            }
+            if (-not (Ensure-WinRtOcr)) {
+                [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false}'))
+                continue
+            }
+            $bmpBytes = [WinBlip]::CaptureRectBmp([int]$meta.x, [int]$meta.y, [int]$meta.w, [int]$meta.h, $maxW)
+            $txt = Run-OcrBytes $bmpBytes
+            $obj = [PSCustomObject]@{
+                id = [int]$reqId
+                ok = $true
+                app = $meta.app
+                title = $meta.title
+                processPath = $meta.processPath
+                text = $txt
+            }
+            [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
+        } catch {
+            [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false}'))
+        }
+    }
 }
 `;
 
 let psProc: ChildProcessByStdio<Writable, Readable, null> | null = null;
 let psRl: readline.Interface | null = null;
-let pendingResolver: ((val: WindowInfo | null) => void) | null = null;
+let psNextId = 1;
+const psPending = new Map<number, (payload: any) => void>();
+let psQueue: Promise<void> = Promise.resolve();
 let activeWinBlocked = false;
 
 function ensurePsHelper(): boolean {
@@ -99,34 +305,26 @@ function ensurePsHelper(): boolean {
 
     psRl = readline.createInterface({ input: proc.stdout });
     psRl.on('line', (line) => {
-      if (pendingResolver) {
-        const resolve = pendingResolver;
-        pendingResolver = null;
-        try {
-          const parsed = JSON.parse(line.trim());
-          if (parsed && (parsed.app || parsed.title)) {
-            resolve({
-              app: parsed.app || 'unknown',
-              title: parsed.title || '',
-              processPath: parsed.processPath || undefined,
-              isFullscreen: Boolean(parsed.isFullscreen)
-            });
-          } else {
-            resolve(null);
-          }
-        } catch {
-          resolve(null);
+      try {
+        const parsed = JSON.parse(line.trim());
+        const reqId = Number(parsed?.id);
+        const cb = psPending.get(reqId);
+        if (cb) {
+          psPending.delete(reqId);
+          cb(parsed);
         }
+      } catch {
+        // Ignore malformed stdout line
       }
     });
 
     proc.on('exit', () => {
       psProc = null;
       psRl = null;
-      if (pendingResolver) {
-        pendingResolver(null);
-        pendingResolver = null;
+      for (const [, cb] of psPending) {
+        cb(null);
       }
+      psPending.clear();
     });
 
     return true;
@@ -136,36 +334,147 @@ function ensurePsHelper(): boolean {
   }
 }
 
-async function queryPsHelper(): Promise<WindowInfo | null> {
-  if (!ensurePsHelper() || !psProc) return null;
-  if (pendingResolver) return null; // avoid overlapping queries
+function sendPsCommand<T>(command: string, timeoutMs: number): Promise<T | null> {
+  const run = () =>
+    new Promise<T | null>((resolve) => {
+      if (!ensurePsHelper() || !psProc) {
+        resolve(null);
+        return;
+      }
 
-  return new Promise<WindowInfo | null>((resolve) => {
-    const timeout = setTimeout(() => {
-      if (pendingResolver === resolve) {
-        pendingResolver = null;
+      const id = psNextId++;
+      const timer = setTimeout(() => {
+        if (psPending.delete(id)) {
+          resolve(null);
+        }
+      }, timeoutMs);
+      if (timer.unref) timer.unref();
+
+      psPending.set(id, (val) => {
+        clearTimeout(timer);
+        resolve(val as T | null);
+      });
+
+      try {
+        psProc.stdin.write(`${id}|${command}\n`);
+      } catch {
+        clearTimeout(timer);
+        psPending.delete(id);
         resolve(null);
       }
-    }, 2000);
-    if (timeout.unref) timeout.unref();
+    });
 
-    pendingResolver = (val) => {
-      clearTimeout(timeout);
-      resolve(val);
+  const resultPromise = psQueue.then(run, run);
+  psQueue = resultPromise.then(
+    () => undefined,
+    () => undefined
+  );
+  return resultPromise;
+}
+
+/** Pre-warms the Windows PowerShell helper asynchronously off the capture tick. */
+export function warmActiveWin(): void {
+  if (process.platform === 'win32') {
+    void sendPsCommand('WIN', 10000);
+  }
+}
+
+async function queryPsHelper(): Promise<WindowInfo | null> {
+  const parsed = await sendPsCommand<any>('WIN', 2500);
+  if (parsed && (parsed.app || parsed.title)) {
+    return {
+      app: parsed.app || 'unknown',
+      title: parsed.title || '',
+      processPath: parsed.processPath || undefined,
+      isFullscreen: Boolean(parsed.isFullscreen)
     };
+  }
+  return null;
+}
 
-    try {
-      psProc!.stdin.write('\n');
-    } catch {
-      clearTimeout(timeout);
-      pendingResolver = null;
-      resolve(null);
-    }
-  });
+export async function runWinRtOcrBuffer(imageBuffer: Buffer): Promise<string | null> {
+  if (process.platform !== 'win32' || !imageBuffer || imageBuffer.length === 0) {
+    return null;
+  }
+  const b64 = imageBuffer.toString('base64');
+  const parsed = await sendPsCommand<{ ok?: boolean; text?: string }>(`OCR|${b64}`, 12000);
+  if (parsed?.ok) {
+    return typeof parsed.text === 'string' ? parsed.text : '';
+  }
+  return null;
+}
+
+export async function captureAndOcrForegroundWin(maxWidth: number = 960): Promise<ForegroundOcrResult | null> {
+  if (process.platform !== 'win32') return null;
+  const start = isPerfEnabled() ? Date.now() : 0;
+  const parsed = await sendPsCommand<{
+    ok?: boolean;
+    app?: string;
+    title?: string;
+    processPath?: string;
+    text?: string;
+  }>(`OCR_WIN|${maxWidth}`, 12000);
+
+  if (!parsed?.ok) return null;
+  const cleaned = (parsed.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500);
+  if (isPerfEnabled()) {
+    perfEvent('ocr', Date.now() - start, cleaned.length ? 'winrt-win' : 'winrt-win-empty');
+  }
+  return {
+    app: parsed.app || '',
+    title: parsed.title || '',
+    processPath: parsed.processPath || undefined,
+    text: cleaned
+  };
+}
+
+// Synthetic window cycling for perf scenarios (BLIP_PERF_FAKE_ACTIVITY=1).
+// Deterministic, no real window stealing — drives window-change + OCR paths.
+const FAKE_WINDOWS: Array<Omit<WindowInfo, 'url'> & { url?: string }> = [
+  { app: 'Code.exe', title: 'petStateMachine.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' },
+  { app: 'chrome.exe', title: 'SignPath Foundation — Code Signing - Google Chrome', url: 'https://about.signpath.io' },
+  { app: 'chrome.exe', title: 'Blip Release v1.0.0 - Google Chrome', url: 'https://github.com/pritpatel2412/Blip/releases' },
+  { app: 'notion.exe', title: 'Product Roadmap — Notion' },
+  { app: 'OUTLOOK.EXE', title: 'Inbox — Outlook' },
+  { app: 'Code.exe', title: 'perf-pass: soak test notes.md - Visual Studio Code', url: 'file:///D:/Pet/docs' },
+  { app: 'WindowsTerminal.exe', title: 'npm run dist — Windows Terminal' },
+  { app: 'slack.exe', title: 'general — Blip Workspace - Slack' },
+  { app: 'chrome.exe', title: 'YouTube - Google Chrome', url: 'https://youtube.com' },
+  { app: 'figma.exe', title: 'Blip design — Figma' },
+  { app: 'Code.exe', title: 'captureManager.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' },
+  { app: 'zoom.exe', title: 'Standup Meeting', url: '', isFullscreen: true },
+  { app: 'chrome.exe', title: 'AWS Console - Google Chrome', url: 'https://console.aws.amazon.com' },
+  { app: 'obsidian.exe', title: 'Daily Notes — Obsidian' },
+  { app: 'Code.exe', title: 'database.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' },
+  { app: 'excel.exe', title: 'Budget 2026.xlsx — Excel' },
+  { app: 'chrome.exe', title: 'Stack Overflow - Google Chrome', url: 'https://stackoverflow.com' },
+  { app: 'Code.exe', title: 'handlers.ts - Blip - Visual Studio Code', url: 'file:///D:/Pet/src' }
+];
+
+function getFakeActiveWindow(): WindowInfo | null {
+  const now = Date.now();
+  const idx = Math.floor(now / 7000) % FAKE_WINDOWS.length;
+  const entry = FAKE_WINDOWS[idx];
+  return {
+    app: entry.app,
+    title: entry.title,
+    url: entry.url,
+    processPath: `C:\\Program Files\\Fake\\${entry.app}`,
+    isFullscreen: Boolean(entry.isFullscreen)
+  };
 }
 
 export async function getActiveWindow(): Promise<WindowInfo | null> {
-  // 1. Try active-win first unless known blocked by AppLocker/policy
+  if (process.env.BLIP_PERF_FAKE_ACTIVITY === '1') {
+    return getFakeActiveWindow();
+  }
+
+  // On Windows, our persistent Win32 daemon gives both exe path and isFullscreen without native-addon block risk.
+  if (process.platform === 'win32') {
+    return await queryPsHelper();
+  }
+
+  // Non-Windows fallback (macOS/Linux): use active-win unless unavailable
   if (!activeWinBlocked) {
     try {
       const activeWin = require('active-win');
@@ -186,8 +495,7 @@ export async function getActiveWindow(): Promise<WindowInfo | null> {
     }
   }
 
-  // 2. Persistent Windows Win32 PowerShell helper (also detects fullscreen)
-  return await queryPsHelper();
+  return null;
 }
 
 export function disposeActiveWin(): void {
@@ -195,6 +503,10 @@ export function disposeActiveWin(): void {
     psRl.close();
     psRl = null;
   }
+  for (const [, cb] of psPending) {
+    cb(null);
+  }
+  psPending.clear();
   if (psProc) {
     try {
       psProc.kill();

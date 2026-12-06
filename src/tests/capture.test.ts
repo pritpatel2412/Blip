@@ -2,7 +2,7 @@ import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { initDatabase, getDb, closeDatabase } from '../db/database';
 import { CaptureManager } from '../capture/captureManager';
-import { runOcr, terminateOcr, setOcrWorkerFactoryForTest } from '../capture/ocrWorker';
+import { runOcr, terminateOcr, setOcrWorkerFactoryForTest, isOcrReady, markOcrRun } from '../capture/ocrWorker';
 
 describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
   beforeEach(async () => {
@@ -100,5 +100,12 @@ describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
     const second = await runOcr(Buffer.from('good'), 0);
     assert.equal(second, 'Recovered OCR text');
     assert.equal(creates, 2);
+  });
+
+  it('enforces OCR cooldown via isOcrReady before triggering captures', () => {
+    const t = Date.now() + 60_000;
+    markOcrRun(t);
+    assert.equal(isOcrReady(30, t + 5_000), false);
+    assert.equal(isOcrReady(30, t + 31_000), true);
   });
 });

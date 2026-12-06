@@ -90,7 +90,11 @@ const api = {
     return () => ipcRenderer.removeListener('route:navigate', listener);
   },
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:getInfo'),
-  quitApp: () => ipcRenderer.send('window:quit')
+  quitApp: () => ipcRenderer.send('window:quit'),
+
+  // Performance instrumentation (no-op unless BLIP_PERF_DIR is set in main)
+  perfLog: (kind: string, durationMs: number, note: string = '') =>
+    ipcRenderer.send('perf:log', kind, durationMs, note)
 };
 
 export type ElectronAPI = typeof api;

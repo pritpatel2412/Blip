@@ -42,6 +42,24 @@ describe('database engine (sql.js unified adapter)', () => {
     assert.equal(profiles?.cnt, 1);
   });
 
+  it('exposes a monotonically increasing revision for read-cache invalidation', () => {
+    const db = getDb();
+    const r0 = db.getRevision();
+    db.prepare(`INSERT INTO goals (date, text, categories_json, apps_json) VALUES (?, ?, ?, ?)`).run(
+      '2026-12-03',
+      'Revision probe',
+      '["coding"]',
+      '[]'
+    );
+    const r1 = db.getRevision();
+    assert.ok(r1 > r0);
+    assert.equal(db.getRevision(), r1, 'reads do not bump the revision');
+
+    const noop = db.prepare(`UPDATE goals SET done = 1 WHERE id = ?`).run(-999999);
+    assert.equal(noop.changes, 0);
+    assert.equal(db.getRevision(), r1, 'zero-row writes do not bump revision or dirty disk');
+  });
+
   it('returns lastInsertRowid on INSERT and accurate changes on UPDATE', () => {
     const db = getDb();
     const now = Date.now();
