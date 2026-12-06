@@ -16,6 +16,15 @@ import { warmActiveWin } from '../capture/activeWin';
 import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { AppSettings } from '../shared/types';
 import { initPerfInstrument, perfEvent, flushPerf } from './perf/perfInstrument';
+import {
+  OVERLAY_WIDTH,
+  OVERLAY_HEIGHT,
+  DEFAULT_RESET_HOTKEY,
+  getTaskbarDockY as computeTaskbarDockY,
+  clampOverlayPosition,
+  getDefaultOverlayPosition,
+  pickNextHopSpot
+} from './overlayBounds';
 
 // Perf-harness isolation: redirect userData before ANY module uses it
 // (migration at module scope below runs immediately).
@@ -38,9 +47,6 @@ let dashboardWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let hopAnimationTimer: NodeJS.Timeout | null = null;
 
-const OVERLAY_WIDTH = 220;
-const OVERLAY_HEIGHT = 230;
-
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 
 function getDistHtmlPath(): string {
@@ -55,18 +61,27 @@ function resolveBrandAssetPath(fileName: string): string {
 }
 
 function getTaskbarDockY(display = screen.getPrimaryDisplay()): number {
-  return display.workArea.y + display.workArea.height - OVERLAY_HEIGHT;
+  return computeTaskbarDockY(display.workArea);
+}
+
+function setOverlayBoundsSafe(x: number, y: number, display?: Electron.Display): { x: number; y: number } {
+  const targetDisplay = display || screen.getDisplayNearestPoint({ x: Math.round(x), y: Math.round(y) });
+  const clamped = clampOverlayPosition(x, y, targetDisplay.workArea);
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    // Pass full bounds so Windows 125%/150% DPI scaling never drifts or bloats window height
+    overlayWindow.setBounds(
+      { x: clamped.x, y: clamped.y, width: OVERLAY_WIDTH, height: OVERLAY_HEIGHT },
+      false
+    );
+  }
+  return clamped;
 }
 
 function getSafeOverlayBounds(): { x: number; y: number } {
   const settings = getSettings();
   const saved = settings.overlayPosition;
   const primary = screen.getPrimaryDisplay();
-  const dockY = getTaskbarDockY(primary);
-  const defaultPos = {
-    x: primary.workArea.x + primary.workArea.width - OVERLAY_WIDTH - 24,
-    y: dockY
-  };
+  const defaultPos = getDefaultOverlayPosition(primary.workArea);
 
   if (!saved || typeof saved.x !== 'number' || typeof saved.y !== 'number') {
     return defaultPos;
@@ -75,15 +90,15 @@ function getSafeOverlayBounds(): { x: number; y: number } {
   const displays = screen.getAllDisplays();
   const matchDisplay = displays.find((d) => {
     const b = d.workArea;
-    return saved.x >= b.x - 50 && saved.x <= b.x + b.width - 50 && saved.y >= b.y - 50 && saved.y <= b.y + b.height - 50;
+    return saved.x >= b.x - 50 && saved.x <= b.x + b.width && saved.y >= b.y - 50 && saved.y <= b.y + b.height;
   });
 
   if (!matchDisplay) return defaultPos;
 
-  // Snap to taskbar line if saved position was close to bottom
+  // Snap to taskbar line if saved position was close to bottom and clamp strictly inside workArea
   const matchDockY = getTaskbarDockY(matchDisplay);
   const snappedY = Math.abs(saved.y - matchDockY) <= 65 ? matchDockY : saved.y;
-  return { x: saved.x, y: snappedY };
+  return clampOverlayPosition(saved.x, snappedY, matchDisplay.workArea);
 }
 
 function moveOverlayBy(dx: number, dy: number) {
@@ -93,7 +108,10 @@ function moveOverlayBy(dx: number, dy: number) {
     hopAnimationTimer = null;
   }
   const [x, y] = overlayWindow.getPosition();
-  overlayWindow.setPosition(Math.round(x + dx), Math.round(y + dy), false);
+  const nextX = x + dx;
+  const nextY = y + dy;
+  const display = screen.getDisplayNearestPoint({ x: Math.round(nextX), y: Math.round(nextY) });
+  setOverlayBoundsSafe(nextX, nextY, display);
 }
 
 function endOverlayDrag() {
@@ -103,18 +121,9 @@ function endOverlayDrag() {
   const dockY = getTaskbarDockY(display);
 
   // Magnetic snap to Windows taskbar line if released near bottom edge
-  let finalY = y;
-  if (Math.abs(y - dockY) <= 55 || y > dockY) {
-    finalY = dockY;
-    overlayWindow.setPosition(x, finalY, false);
-  }
-  const minX = display.workArea.x - 20;
-  const maxX = display.workArea.x + display.workArea.width - OVERLAY_WIDTH + 20;
-  const clampedX = Math.max(minX, Math.min(maxX, x));
-  if (clampedX !== x) {
-    overlayWindow.setPosition(clampedX, finalY, false);
-  }
-  saveSettings({ overlayPosition: { x: clampedX, y: finalY } });
+  const targetY = Math.abs(y - dockY) <= 55 || y >= dockY ? dockY : y;
+  const clamped = setOverlayBoundsSafe(x, targetY, display);
+  saveSettings({ overlayPosition: clamped });
 }
 
 function snapOverlayToTaskbar() {
@@ -122,9 +131,28 @@ function snapOverlayToTaskbar() {
   const [x, y] = overlayWindow.getPosition();
   const display = screen.getDisplayNearestPoint({ x, y });
   const dockY = getTaskbarDockY(display);
-  overlayWindow.setPosition(x, dockY, false);
-  saveSettings({ overlayPosition: { x, y: dockY } });
+  const clamped = setOverlayBoundsSafe(x, dockY, display);
+  saveSettings({ overlayPosition: clamped });
   petStateMachine.showSpeechBubble('Anchored to taskbar! 📌', 2500);
+}
+
+function resetOverlayPosition() {
+  if (hopAnimationTimer) {
+    clearInterval(hopAnimationTimer);
+    hopAnimationTimer = null;
+  }
+  const primary = screen.getPrimaryDisplay();
+  const fallback = getDefaultOverlayPosition(primary.workArea);
+  if (!overlayWindow || overlayWindow.isDestroyed()) {
+    saveSettings({ overlayPosition: fallback });
+    createOverlayWindow();
+  } else {
+    setOverlayBoundsSafe(fallback.x, fallback.y, primary);
+    overlayWindow.showInactive();
+    overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    saveSettings({ overlayPosition: fallback });
+  }
+  petStateMachine.showSpeechBubble('Back on your taskbar! 🐾', 2800);
 }
 
 function hopOverlayToNextSpot() {
@@ -136,34 +164,13 @@ function hopOverlayToNextSpot() {
 
   const [curX, curY] = overlayWindow.getPosition();
   const display = screen.getDisplayNearestPoint({ x: curX, y: curY });
-  const area = display.workArea;
-  const dockY = getTaskbarDockY(display);
-
-  // Taskbar anchor spots: right -> left -> center-right -> center-left
-  const spots = [
-    area.x + area.width - OVERLAY_WIDTH - 24,
-    area.x + 24,
-    area.x + Math.round(area.width * 0.65),
-    area.x + Math.round(area.width * 0.25)
-  ];
-
-  // Pick next spot far from current X (at least 180px away)
-  let currentIdx = 0;
-  let minDist = Infinity;
-  spots.forEach((sx, idx) => {
-    const d = Math.abs(curX - sx);
-    if (d < minDist) {
-      minDist = d;
-      currentIdx = idx;
-    }
-  });
-  const targetX = spots[(currentIdx + 1) % spots.length];
-  const targetY = dockY;
+  const { x: targetX, y: targetY } = pickNextHopSpot(curX, display.workArea);
 
   const totalSteps = 14;
   let step = 0;
-  const startX = curX;
-  const startY = curY;
+  const startClamped = clampOverlayPosition(curX, curY, display.workArea);
+  const startX = startClamped.x;
+  const startY = startClamped.y;
 
   petStateMachine.showSpeechBubble('Hopping over so you can see! 🐾', 2800);
 
@@ -178,16 +185,16 @@ function hopOverlayToNextSpot() {
     // Ease out cubic + gentle parabolic hop arc above the taskbar line
     const ease = 1 - Math.pow(1 - t, 3);
     const arcLift = Math.round(Math.sin(t * Math.PI) * 32);
-    const nextX = Math.round(startX + (targetX - startX) * ease);
-    const nextY = Math.round(startY + (targetY - startY) * ease - arcLift);
+    const nextX = startX + (targetX - startX) * ease;
+    const nextY = startY + (targetY - startY) * ease - arcLift;
 
-    overlayWindow.setPosition(nextX, nextY, false);
+    setOverlayBoundsSafe(nextX, nextY, display);
 
     if (step >= totalSteps) {
       if (hopAnimationTimer) clearInterval(hopAnimationTimer);
       hopAnimationTimer = null;
-      overlayWindow.setPosition(targetX, targetY, false);
-      saveSettings({ overlayPosition: { x: targetX, y: targetY } });
+      const finalPos = setOverlayBoundsSafe(targetX, targetY, display);
+      saveSettings({ overlayPosition: finalPos });
     }
   }, 16);
 }
@@ -198,6 +205,10 @@ function createOverlayWindow() {
   overlayWindow = new BrowserWindow({
     width: OVERLAY_WIDTH,
     height: OVERLAY_HEIGHT,
+    minWidth: OVERLAY_WIDTH,
+    maxWidth: OVERLAY_WIDTH,
+    minHeight: OVERLAY_HEIGHT,
+    maxHeight: OVERLAY_HEIGHT,
     x: pos.x,
     y: pos.y,
     transparent: true,
@@ -297,6 +308,10 @@ function updateTrayMenu() {
       click: () => hopOverlayToNextSpot()
     },
     {
+      label: '📌 Reset Pet Position (Ctrl+Alt+R)',
+      click: () => resetOverlayPosition()
+    },
+    {
       label: '⏱ Start 25m Focus Session',
       click: () => {
         goalManager.startFocusSession(25, 'Focus Session');
@@ -347,15 +362,19 @@ function createTray() {
   petStateMachine.subscribe(() => updateTrayMenu());
 }
 
-function registerPauseShortcut(hotkey: string) {
+function registerGlobalShortcuts(pauseHotkey?: string) {
   try {
     globalShortcut.unregisterAll();
-    const target = hotkey || 'Ctrl+Alt+P';
-    globalShortcut.register(target, () => {
+    const targetPauseHotkey = pauseHotkey || 'Ctrl+Alt+P';
+    globalShortcut.register(targetPauseHotkey, () => {
       const nowPaused = !captureManager.getIsPaused();
       captureManager.setPaused(nowPaused);
       petStateMachine.showSpeechBubble(nowPaused ? 'Paused tracking ⏸' : 'Resumed tracking ▶', 3000);
-      logger.info(`Hotkey (${target}) triggered pause toggle: isPaused=${nowPaused}`);
+      logger.info(`Hotkey (${targetPauseHotkey}) triggered pause toggle: isPaused=${nowPaused}`);
+    });
+    globalShortcut.register(DEFAULT_RESET_HOTKEY, () => {
+      resetOverlayPosition();
+      logger.info(`Hotkey (${DEFAULT_RESET_HOTKEY}) reset pet position to taskbar.`);
     });
   } catch (err) {
     logger.warn('Failed to register global hotkey:', err);
@@ -367,7 +386,7 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
     captureManager.restart();
   }
   if (updated.pauseHotkey !== prev.pauseHotkey) {
-    registerPauseShortcut(updated.pauseHotkey);
+    registerGlobalShortcuts(updated.pauseHotkey);
   }
   if (updated.launchAtLogin !== prev.launchAtLogin) {
     try {
@@ -440,10 +459,21 @@ async function bootstrap() {
     endOverlayDrag,
     hopOverlayNext: hopOverlayToNextSpot,
     snapOverlayToTaskbar,
+    resetOverlayPosition,
     onSettingsUpdated: applySettingsSideEffects
   });
 
-  registerPauseShortcut(settings.pauseHotkey || 'Ctrl+Alt+P');
+  registerGlobalShortcuts(settings.pauseHotkey || 'Ctrl+Alt+P');
+
+  const keepOverlayInsideDisplay = () => {
+    if (!overlayWindow || overlayWindow.isDestroyed()) return;
+    const [x, y] = overlayWindow.getPosition();
+    const display = screen.getDisplayNearestPoint({ x, y });
+    const clamped = setOverlayBoundsSafe(x, y, display);
+    saveSettings({ overlayPosition: clamped });
+  };
+  screen.on('display-metrics-changed', keepOverlayInsideDisplay);
+  screen.on('display-removed', keepOverlayInsideDisplay);
 
   createOverlayWindow();
   createTray();

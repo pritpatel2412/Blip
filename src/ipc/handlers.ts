@@ -23,6 +23,7 @@ export interface HandlerCallbacks {
   endOverlayDrag?: () => void;
   hopOverlayNext?: () => void;
   snapOverlayToTaskbar?: () => void;
+  resetOverlayPosition?: () => void;
   onSettingsUpdated?: (updated: AppSettings, prev: AppSettings) => void;
 }
 
@@ -36,6 +37,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     endOverlayDrag,
     hopOverlayNext,
     snapOverlayToTaskbar,
+    resetOverlayPosition,
     onSettingsUpdated
   } = callbacks;
 
@@ -159,6 +161,10 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
         label: '📌 Snap to Taskbar Line',
         click: () => snapOverlayToTaskbar && snapOverlayToTaskbar()
       },
+      {
+        label: '🏠 Reset Position (Ctrl+Alt+R)',
+        click: () => resetOverlayPosition && resetOverlayPosition()
+      },
       { type: 'separator' },
       {
         label: isPaused ? '▶ Resume Tracking' : '⏸ Pause Tracking',
@@ -208,7 +214,12 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
   ipcMain.handle(
     IPC_CHANNELS.GOALS_ADD,
     (_event, text: string, categories: ActivityCategory[], apps: string[] = []) => {
-      const added = goalManager.addGoal(text, categories, apps);
+      if (typeof text !== 'string' || !text.trim()) {
+        throw new Error('Goal text is required.');
+      }
+      const safeCategories = Array.isArray(categories) && categories.length > 0 ? categories : ['coding'];
+      const safeApps = Array.isArray(apps) ? apps.filter((a) => typeof a === 'string') : [];
+      const added = goalManager.addGoal(text.slice(0, 160), safeCategories as ActivityCategory[], safeApps);
       timelineCache = null;
       return added;
     }

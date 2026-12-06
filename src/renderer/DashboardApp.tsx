@@ -169,6 +169,9 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const [newGoalText, setNewGoalText] = useState('');
   const [newGoalCategories, setNewGoalCategories] = useState<ActivityCategory[]>(['coding']);
   const [newGoalApps, setNewGoalApps] = useState('');
+  const [goalError, setGoalError] = useState<string | null>(null);
+  const [isAddingGoal, setIsAddingGoal] = useState(false);
+  const goalInputRef = useRef<HTMLInputElement>(null);
   const [focusSession, setFocusSession] = useState<any>(null);
   const [remainingText, setRemainingText] = useState('');
 
@@ -356,16 +359,34 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
 
   const handleAddGoal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newGoalText.trim()) return;
-    const apps = newGoalApps
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    await window.electronAPI.addGoal(newGoalText.trim(), newGoalCategories, apps);
-    setNewGoalText('');
-    setNewGoalApps('');
-    const updated = await window.electronAPI.getTodayGoals();
-    setGoals(updated);
+    const trimmed = newGoalText.trim();
+    if (!trimmed) {
+      setGoalError(
+        newGoalApps.trim()
+          ? 'Enter a goal title in the first box (the second box is only for optional app keywords like code, figma).'
+          : 'Please enter a goal title first.'
+      );
+      goalInputRef.current?.focus();
+      return;
+    }
+
+    setGoalError(null);
+    setIsAddingGoal(true);
+    try {
+      const apps = newGoalApps
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await window.electronAPI.addGoal(trimmed, newGoalCategories, apps);
+      setNewGoalText('');
+      setNewGoalApps('');
+      const updated = await window.electronAPI.getTodayGoals();
+      setGoals(updated);
+    } catch (err: any) {
+      setGoalError(err?.message || 'Could not save goal. Please try again.');
+    } finally {
+      setIsAddingGoal(false);
+    }
   };
 
   const handleToggleGoal = async (id: number) => {
@@ -867,27 +888,57 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                 </p>
 
                 <form onSubmit={handleAddGoal} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 22 }}>
-                  <div style={{ display: 'flex', gap: 10 }}>
-                    <input
-                      type="text"
-                      className="framer-input"
-                      placeholder="e.g., Ship authentication flow or write thesis chapter"
-                      value={newGoalText}
-                      onChange={(e) => setNewGoalText(e.target.value)}
-                      style={{ flex: 1 }}
-                    />
-                    <input
-                      type="text"
-                      className="framer-input"
-                      placeholder="Optional apps (code, figma)"
-                      value={newGoalApps}
-                      onChange={(e) => setNewGoalApps(e.target.value)}
-                      style={{ width: 210 }}
-                    />
-                    <button type="submit" className="btn-primary" style={{ flexShrink: 0 }}>
-                      <Plus size={14} /> Add Goal
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                    <div style={{ flex: 1, minWidth: 240 }}>
+                      <label htmlFor="goal-title-input" className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                        Goal title (required)
+                      </label>
+                      <input
+                        id="goal-title-input"
+                        ref={goalInputRef}
+                        type="text"
+                        className="framer-input"
+                        placeholder="e.g., Ship authentication flow or write thesis chapter"
+                        value={newGoalText}
+                        onChange={(e) => {
+                          setNewGoalText(e.target.value);
+                          if (goalError) setGoalError(null);
+                        }}
+                      />
+                    </div>
+                    <div style={{ width: 210 }}>
+                      <label htmlFor="goal-apps-input" className="caption-text" style={{ display: 'block', marginBottom: 6 }}>
+                        Optional app keywords
+                      </label>
+                      <input
+                        id="goal-apps-input"
+                        type="text"
+                        className="framer-input"
+                        placeholder="e.g., code, figma"
+                        value={newGoalApps}
+                        onChange={(e) => setNewGoalApps(e.target.value)}
+                      />
+                    </div>
+                    <button type="submit" disabled={isAddingGoal} className="btn-primary" style={{ flexShrink: 0, height: 38 }}>
+                      <Plus size={14} /> {isAddingGoal ? 'Adding...' : 'Add Goal'}
                     </button>
                   </div>
+
+                  {goalError && (
+                    <div
+                      role="alert"
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--semantic-danger)',
+                        background: 'rgba(239, 68, 68, 0.08)',
+                        border: '1px solid rgba(239, 68, 68, 0.25)',
+                        borderRadius: 8,
+                        padding: '8px 10px'
+                      }}
+                    >
+                      {goalError}
+                    </div>
+                  )}
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span className="caption-text">On-goal categories:</span>

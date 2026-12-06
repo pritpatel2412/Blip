@@ -647,6 +647,9 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                   value={settings.pauseHotkey}
                   onChange={(e) => handleSave({ pauseHotkey: e.target.value })}
                 />
+                <div className="caption-text" style={{ fontSize: 11, marginTop: 6 }}>
+                  Pet rescue shortcut: <code>Ctrl+Alt+R</code> snaps the pet back onto your taskbar if ever off-screen.
+                </div>
               </div>
 
               <div>
