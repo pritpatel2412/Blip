@@ -28,17 +28,25 @@ export const AlternativesPage: React.FC<AlternativesPageProps> = ({ onNavigate }
           <span style={{ color: 'var(--ink)' }}>Alternatives &amp; Comparisons</span>
         </nav>
 
-        <header className="hero-stagger-1" style={{ maxWidth: 800, marginBottom: 32 }}>
-          <div className="caption-text" style={{ color: 'var(--accent-blue)', marginBottom: 10 }}>
+        <header className="framer-spotlight-coral spotlight-lift hero-stagger-1" style={{ marginBottom: 28 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
             LOCAL-FIRST VS. CLOUD TIME TRACKERS
           </div>
-          <h1 className="display-xl" style={{ marginBottom: 14 }}>
-            Blip vs. RescueTime, Rize, ActivityWatch &amp; ManicTime.
+          <h1 className="display-xl" style={{ marginBottom: 12 }}>
+            Compare Blip Alternatives.
           </h1>
-          <p className="body-text" style={{ fontSize: 16, color: 'rgba(255,255,255,0.8)' }}>
-            Comparing Windows focus and productivity trackers objectively across data ownership, offline functionality,
-            screen OCR architecture, focus coaching, and open-source licensing.
+          <p className="body-text" style={{ maxWidth: 700, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
+            Comparing Blip Desktop against RescueTime, Rize, ActivityWatch, and ManicTime across data ownership,
+            offline functionality, RAM-only OCR, focus coaching, and MIT open-source licensing.
           </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <a href={DIRECT_INSTALLER_URL} className="btn-primary">
+              <Download size={16} /> Try Blip Free on Windows 11
+            </a>
+            <button type="button" onClick={() => onNavigate('/features')} className="btn-translucent">
+              Explore Features <ArrowRight size={14} />
+            </button>
+          </div>
         </header>
 
         <section className="hero-stagger-2" style={{ marginBottom: 32 }}>

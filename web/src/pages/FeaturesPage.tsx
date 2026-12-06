@@ -38,17 +38,25 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate }) => {
           <span style={{ color: 'var(--ink)' }}>Features</span>
         </nav>
 
-        <header className="hero-stagger-1" style={{ maxWidth: 780, marginBottom: 36 }}>
-          <div className="caption-text" style={{ color: 'var(--accent-blue)', marginBottom: 10 }}>
-            WINDOWS 11 FOCUS ARCHITECTURE
+        <header className="framer-spotlight-blue spotlight-lift hero-stagger-1" style={{ marginBottom: 28 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.9, marginBottom: 8 }}>
+            WINDOWS 11 FOCUS ARCHITECTURE · 10 COMPANIONS
           </div>
-          <h1 className="display-xl" style={{ marginBottom: 14 }}>
-            Calm focus tools anchored directly on your taskbar.
+          <h1 className="display-xl" style={{ marginBottom: 12 }}>
+            Calm focus tools on your taskbar.
           </h1>
-          <p className="body-text" style={{ fontSize: 16, color: 'rgba(255,255,255,0.8)' }}>
+          <p className="body-text" style={{ maxWidth: 660, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
             Blip pairs passive local activity understanding with 10 pixel buddies, sprint timers, and quiet nightly
             reviews—engineered for personal focus rather than noisy surveillance dashboards.
           </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <a href={DIRECT_INSTALLER_URL} className="btn-primary">
+              <Download size={16} /> Download Blip v1.0.0
+            </a>
+            <button type="button" onClick={() => onNavigate('/how-it-works')} className="btn-translucent">
+              How It Works <ArrowRight size={14} />
+            </button>
+          </div>
         </header>
 
         <section className="two-col-grid hero-stagger-2" style={{ marginBottom: 28 }}>
