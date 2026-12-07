@@ -1,115 +1,176 @@
-# Blip — Privacy-First Desktop Companion for Windows 11
+# MeetBlip (Blip Desktop) — Privacy-First AI Focus Companion for Windows 11
 
-> **Blip. Your tiny workday buddy.**
+> **Blip. Your tiny workday buddy.** · Canonical site: [meetblip.vercel.app](https://meetblip.vercel.app/)
 
-Blip is a lightweight desktop companion built with **Electron, TypeScript, and React (Vite)**. A tiny pixel pet lives on your screen, follows your workday from local activity signals, keeps you on today's goal with gentle nudges — never a lecture — and writes an evidence-backed nightly reflection: what moved forward, what pulled your attention, and one small experiment for tomorrow.
+**MeetBlip (Blip Desktop)** is a free, MIT-licensed, offline-capable AI focus companion for 64-bit Windows 11 built with **Electron, TypeScript, React (Vite), and SQLite**. An animated pixel companion stays anchored flush on your taskbar, observes foreground window activity locally in RAM, gently nudges when work drifts off your daily goals, and compiles evidence-backed nightly reflections without saving screenshots to disk.
 
-![Blip demo — the pixel pet's states and the daily timeline](docs/blip-readme.gif)
+![MeetBlip (Blip Desktop) demo — pixel pet states and daily focus timeline](docs/blip-readme.gif)
 
-*Mochi cycling through her states while the day's timeline assembles.*
+*Mochi cycling through her behavioral states while the local daily timeline assembles.*
+
+> **Disambiguation:** MeetBlip (Blip Desktop) is developed by Prit Patel at [github.com/pritpatel2412/Blip](https://github.com/pritpatel2412/Blip). It is unrelated to the Blip file-transfer app (`blip.net`), Blip conversational AI (`blip.ai`), Blip AI dictation (`blipai.app`), Salesforce's BLIP vision-language model, or BrightHR shift software.
 
 ---
 
-## What Blip Does
+## Core Capabilities
 
-- **A living pixel pet.** 10 companions, 8 states each (`idle`, `focused`, `distracted`, `alert`, `celebrate`, `sleepy`, `sleeping`, `thinking`), mood (0–100), XP, and 3 growth levels — all reacting to your real activity.
-- **Morning goals.** Set 1–3 goals with category chips and optional apps. Blip matches your activity against them and nudges you when you drift (default: after 10 minutes off-goal, at most 6 nudges a day, never during meetings or fullscreen).
-- **Focus sprints.** 25/50-minute sessions from the tray, the pet menu, or the dashboard.
-- **A real timeline.** Dashboard with today's Focus Score, active time, context switches, category breakdown, hourly cadence, and a live activity stream.
-- **Nightly reflection.** At 22:00 (configurable), Blip compiles your day into headline, daily wins, attention traps, and one experiment for tomorrow — with a warm note from your pet. Weekly review compares this week against last week, computed locally.
-- **Works fully offline.** Without an API key, everything runs on local rules, a classification cache, and code-generated templates.
+- **Living Taskbar Companion:** Ten original pixel-art characters (`256×256` transparent PNGs across 8 behavioral states: `idle`, `focused`, `thinking`, `celebrate`, `distracted`, `alert`, `sleepy`, `sleeping`) with mood (`0–100`), XP, and 3 progression levels, clamped safely within Windows display `workArea` bounds across `100%–150%+` DPI scaling.
+- **Morning Goals & Gentle Drift Nudges:** Pin `1–3` daily goals tagged by category (`coding`, `writing`, `learning`, `communication`, `admin`) and optional app keywords. Continuous off-goal activity triggers bounded nudges (default `10m` threshold, capped at `6/day`) that automatically stay silent during video calls and fullscreen apps.
+- **Built-in Focus Sprints:** Launch `25m` or `50m` timed focus sprints from the taskbar companion menu, system tray, or Dashboard.
+- **Real-Time Local Timeline:** View today's Focus Score, active duration, context switches, category breakdown, hourly focus cadence, and classified activity stream inside the local Dashboard.
+- **Nightly Reflections & Weekly Reviews:** At `22:00` local time (with automatic catch-up on launch if your laptop was asleep or off), Blip compiles daily wins, attention pulls, hourly peaks, and week-over-week comparisons using offline code templates or an optional user-supplied API key.
+- **Offline-First Operation:** Core window polling, local rule classification, focus sprints, drift nudges, and template-based nightly/weekly summaries run `100%` offline with no account or API key required.
 
-## Privacy Guarantees
+---
 
-- **Zero screenshots on disk.** In-memory window captures (downscaled to ≤960 px foreground / ≤900 px fallback) are processed using native Windows WinRT OCR (`Windows.Media.Ocr` primary) or offline bundled `tesseract.js` (`eng.traineddata.gz`) fallback, then dereferenced immediately. No screenshot file is ever written to disk or transmitted over the network. OCR text snippets are capped at 1,500 chars locally and auto-cleared after 7 days (with 3-minute idle OCR worker teardown).
-- **Local privacy redactor** (`src/main/privacy/redactor.ts`). Before any text leaves the machine, Blip masks emails (`[EMAIL]`), phone numbers (`[PHONE]`), URLs with query strings (`[URL_REDACTED]`), 6+ digit numbers (`[NUMBER]`), and API keys/tokens (`[KEY_REDACTED]` / `[TOKEN_REDACTED]`).
-- **Titles-Only Mode.** Skip screenshots and OCR entirely — app name and window title only.
-- **Blocklist shield.** Password managers, banking terms, and private/incognito windows are skipped completely: no screenshot, no OCR, no database entry. (Editable, defaults shipped.)
-- **Encrypted key storage.** API keys are encrypted with Electron `safeStorage` (Windows DPAPI) — never plain text, never logged.
-- **Payload inspection & data wipe.** See the exact redacted JSON last sent to the LLM in Settings, or remove everything with **Delete all my data**.
-- **Pause anytime.** Global hotkey (`Ctrl+Alt+P`), tray menu, or dashboard — capture also auto-pauses on lock/suspend.
+## Privacy, Screenshot Handling & Redaction Boundaries
 
-## What Is Sent When AI Is Enabled
+### Screenshot & OCR Handling (RAM-Only)
 
-Images are **never** sent. With an API key configured, only redacted text leaves the device:
+- **Zero Disk Screenshots:** Blip never writes screenshot files (`PNG`, `JPEG`, etc.) to disk and never transmits images over the network.
+- **Primary Native OCR (`Windows.Media.Ocr`):** On Windows 11, Blip captures the active foreground window into volatile memory (downscaled to `<=960 px` wide) and runs inbox Windows WinRT OCR off-tick so the main capture loop never blocks (`src/capture/activeWin.ts`).
+- **Offline Fallback OCR (`tesseract.js`):** When WinRT OCR is unavailable, Blip falls back to Electron `desktopCapturer` (`<=900 px` in-memory JPEG buffer) processed by an offline bundled `tesseract.js` worker (`assets/tessdata/eng.traineddata.gz`, `30s` default cooldown). The image buffer reference is cleared immediately in `finally`, and the fallback Tesseract WASM worker unloads automatically after **3 minutes** of inactivity to keep RAM bounded.
+- **Local Data Retention:** Extracted OCR snippets are truncated to **1,500 characters**, stored locally in `%APPDATA%\blip\blip.db`, and automatically cleared after **7 days** (checked on startup and every 12 hours). No keystrokes or typing cadence are ever logged.
 
-- **Batch classification** (every 5 minutes, only windows local rules couldn't classify): app name, redacted window title, and up to 300 characters of redacted OCR text (omitted entirely in Titles-Only Mode).
-- **Nightly summary** (22:00 default, with catch-up on launch): daily aggregates only — active hours, category durations, top 5 apps, longest focus streak, context-switch count, goal completion, best/worst hour, and up to 10 redacted activity labels. Raw OCR is never sent.
+### Privacy Controls & Blocklist Shield
 
-No API key? Nothing is sent at all.
+- **Automatic Exclusions:** Capture, OCR, and database logging are skipped completely whenever Private/Incognito/InPrivate browsers, default password managers (`1password`, `bitwarden`, `keepass`, `lastpass`, `dashlane`), banking keywords (`bank`, `banking`, `chase`, `wells fargo`, `hdfc`, `icici`, `sbi`), Windows lock/UAC prompts (`LockApp`, `LogonUI`, `ConsentUI`), or pause mode are active. Blocklist keywords are user-editable in Settings.
+- **Titles-Only Mode:** Disable screen capture and OCR completely in Settings so only local app names and window titles are inspected.
+- **Encrypted Key Storage:** Optional API keys are encrypted locally using Electron `safeStorage` (backed by Windows DPAPI) — never stored in plain text or logged. Blip refuses to store API keys in plaintext if `safeStorage` is unavailable inside Electron.
+- **Payload Inspection & Data Wipe:** Inspect the exact JSON payload last transmitted to an LLM under **Settings > Last Payload Inspection**, or wipe all local segments, goals, summaries, cache entries, usage counters, and stored API keys via **Delete all my data**.
 
-## AI Providers
+### Local Redaction & Known Limitations
 
-Groq by default, Gemini optional, offline always:
+Before any optional message reaches an external AI provider, `redactText()` (`src/main/privacy/redactor.ts`) runs deterministically on-device to replace structured sensitive tokens:
 
-| Role | Default model |
-|---|---|
-| Classification | `llama-3.1-8b-instant` |
-| Nightly summary | `llama-3.3-70b-versatile` |
+- API key prefixes (`gsk_`, `sk-`, `AIza`, `ghp_`, `gho_`, `ghu_`, `xox*-`) → `[KEY_REDACTED]`
+- JWTs, `>=32`-character hex hashes, and `>=30`-character mixed alphanumeric tokens → `[TOKEN_REDACTED]`
+- HTTP/HTTPS URLs containing query parameters (`?`) → `[URL_REDACTED]`
+- Email addresses → `[EMAIL]`
+- Formatted or `+`-prefixed phone numbers → `[PHONE]`
+- Unbroken sequences of `6+` digits (OTPs, account fragments, card numbers) → `[NUMBER]`
 
-Model availability is verified at startup with automatic fallback to any available Llama model. Requests use exponential backoff, honor `Retry-After` on 429/5xx, and fall back through the provider order (Groq → Gemini → offline rules) configured in **Settings → AI Provider & Credentials**. Daily request limits and usage stats are tracked locally.
+**Redaction limitations to keep in mind:** Regex-based redaction is pattern-bound and cannot recognize unstructured confidential prose (for example, private names without email addresses, internal project codenames, non-prefixed secrets shorter than 30 characters, or numeric IDs under 6 digits). For strict confidentiality workflows, add sensitive app/title keywords to your Blocklist, enable **Titles-Only Mode**, or leave AI keys unset for zero outbound traffic.
 
-**Setup:** create a free key at [console.groq.com/keys](https://console.groq.com/keys) and paste it during onboarding, or later under Settings, then click **Test key**.
+---
 
-## Controls
+## Data Sent When Optional Cloud AI Is Enabled
 
-- **Right-click the pet:** Hop Along Taskbar, Snap to Taskbar Line, Reset Position (`Ctrl+Alt+R`), Pause/Resume, 25m/50m Focus Sprint, Open Dashboard, Settings, Quit
-- **Double-click the pet:** Hop safely across taskbar anchor spots (clamped strictly inside the Windows display work area across 100%–150%+ DPI scaling) · **Double-click the tray icon:** open the Dashboard
-- **Drag the pet:** Move anywhere inside your screen work area; releases near the bottom snap cleanly onto the taskbar and persist position
-- **Tap the pet:** mood +1 · **Triple-tap:** celebrate · **Global hotkeys:** `Ctrl+Alt+P` (pause/resume) and `Ctrl+Alt+R` (bring pet back to taskbar)
+Without an API key, zero bytes leave your machine for AI features. When an API key is configured:
 
-## Architecture (`src/`)
+- **Images:** Never transmitted.
+- **Unknown-Window Batch Classification** (every `5 minutes`, solely for windows not matched by local `rules.json` or SQLite cache): app executable name, redacted window title, and up to **300 characters** of redacted OCR text (omitted entirely in **Titles-Only Mode**).
+- **Nightly Summary Generation** (`22:00` local time or next-launch catch-up): compiled daily aggregates only — total active hours, category durations, top 5 app names, longest focus streak, context-switch count, goal completion percentage, best/worst hour, and up to **10 short redacted activity labels**. Raw OCR text is never included.
 
-- `main/` — Electron main process, DPI-safe overlay bounds & `Ctrl+Alt+R` rescue (`overlayBounds.ts`), tray, global hotkeys, rotating logger, LLM layer (`GroqProvider`, `GeminiProvider`, `NullProvider`, `LLMManager`), privacy components
-- `capture/` — active-window Win32 loop (`activeWin.ts`), idle/lock detection, in-memory `desktopCapturer`, Windows WinRT (`Windows.Media.Ocr`) primary + offline `tesseract.js` OCR fallback (`ocrWorker.ts`)
-- `classify/` — editable `rules.json`, SQLite classification cache, 5-minute LLM batching, single-pass SQLite hourly focus scoring
-- `goals/` — daily goals (with category chips and optional app-keyword filters), focus sprints, drift detection
-- `pet/` — 8-state machine, mood/XP/levels, nudge templates
-- `summary/` — daily aggregates, strict-JSON LLM summaries with offline fallback, weekly review
-- `db/` — native `better-sqlite3` (WAL + composite indexes + 64-stmt LRU cache) with automatic `sql.js` WASM fallback, schema migrations, 7-day snippet auto-expiry, encrypted settings
-- `renderer/` — code-split React UI (`PetOverlay` eager + `React.lazy` for `DashboardApp`, `Onboarding`, `SettingsView`)
-- `assets/pets/` — 256×256 pixel sprites for ten companions: Mochi the Cat, Minty the Dragon, Yuzu the Capybara, Pip the Axolotl, Boba, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, Sir Pickle the Knight
-- `assets/brand/` — official Blip logo, tray icon, and installer marks
+---
+
+## AI Provider Chain & Offline Fallback
+
+| Role | Default Groq Model | Optional Fallback Provider | Offline Guaranteed Fallback |
+|---|---|---|---|
+| Batch Classification | `llama-3.1-8b-instant` | `gemini-2.0-flash` | Deterministic `rules.json` + local SQLite cache |
+| Nightly Reflection | `llama-3.3-70b-versatile` | `gemini-2.0-flash` | `NullProvider` code-generated summary templates |
+
+- **Model & Quota Handling:** At startup, `LLMManager` verifies available Groq models via `GET /models`, filtering out non-chat models (Whisper/TTS/Guard) and falling back automatically to available Llama models. Transient HTTP `429`/`5xx` errors trigger exponential backoff honoring `Retry-After` headers.
+- **Provider Order:** Configured in **Settings → AI Provider & Credentials** (default order: `groq` → `gemini` → `null`). If a provider fails, has no key, or hits the local daily request limit (`1,000` requests/day default), Blip falls through seamlessly to the next configured provider or offline `NullProvider`.
+- **Groq Setup:** Create a free key at [console.groq.com/keys](https://console.groq.com/keys), paste it during Onboarding or in Settings, and click **Test key**.
+
+---
+
+## Windows Compatibility & Controls
+
+- **Supported OS:** Windows 11 (64-bit / `x64`). The Electron app uses Win32 active-window inspection (`src/capture/activeWin.ts`), Windows DPAPI key storage (`safeStorage`), and inbox Windows WinRT OCR (`Windows.Media.Ocr`).
+- **Installer Signing Advisory:** Community NSIS installers (`Blip Setup <version>.exe`) are unsigned pending SignPath Foundation code signing and may trigger a Windows SmartScreen prompt. Choose **More info → Run anyway** or build and launch directly from this MIT repository.
+
+### Taskbar & Hotkey Controls
+
+- **Double-click the pet:** Hop safely across taskbar anchor spots (clamped strictly inside display `workArea` bounds at `100%–150%+` DPI scaling).
+- **Double-click the tray icon:** Open the Dashboard.
+- **Drag the pet:** Move anywhere inside screen bounds; releasing near the bottom edge snaps to the taskbar and persists coordinates.
+- **Tap / Triple-tap:** Tap for `+1` mood; triple-tap to trigger celebrate.
+- **Right-click menu:** Hop Along Taskbar, Snap to Taskbar Line, Reset Position (`Ctrl+Alt+R`), Pause/Resume, `25m` / `50m` Focus Sprint, Open Dashboard, Settings, Quit.
+- **Global Hotkeys:** `Ctrl+Alt+P` toggles capture pause/resume; `Ctrl+Alt+R` returns the pet immediately to its default taskbar spot.
+
+---
+
+## Architecture Overview (`src/`)
+
+- `src/main/` — Electron main process, DPI-safe overlay bounds & `Ctrl+Alt+R` rescue (`overlayBounds.ts`), tray & hotkeys, rotating logger, LLM providers (`groq.ts`, `gemini.ts`, `null.ts`, `llmManager`), and privacy (`redactor.ts`, `payloadTracker.ts`).
+- `src/capture/` — 5-second Win32 foreground polling (`activeWin.ts`), idle/lock/suspend pause, in-memory `desktopCapturer`, Windows WinRT primary OCR & offline `tesseract.js` worker (`ocrWorker.ts`).
+- `src/classify/` — Editable `rules.json`, normalized SQLite cache, 5-minute batching, and single-pass SQLite hourly scoring.
+- `src/goals/` — Daily goals (1–3 with category chips and optional app filters), focus sprints, and bounded drift detection.
+- `src/pet/` — 8-state machine, mood/XP/levels, and gentle nudge templates.
+- `src/summary/` — Daily aggregators, strict-JSON LLM summary parsing with `NullProvider` code templates, wake/launch catch-up, and weekly reviews.
+- `src/db/` — Native `better-sqlite3` WAL adapter (composite indexes + 64-entry statement cache) with `abi.txt` safety guard and automatic `sql.js` WASM fallback, migrations, 7-day OCR expiry, and encrypted settings.
+- `src/renderer/` — Code-split React UI (`PetOverlay` loaded eagerly; `DashboardApp`, `Onboarding`, and `SettingsView` lazy-loaded via `React.lazy`).
+- `web/` — Pre-rendered static React + Vite product website deployed at [meetblip.vercel.app](https://meetblip.vercel.app/).
+
+---
 
 ## Development, Testing & Packaging
 
+### Installation
+
 ```bash
-npm install          # dependencies
-npm run build        # renderer (Vite) + Electron main (TypeScript)
-npm test             # classifier, redactor, Groq fallback chain, drift, pet state, summary
-npm start            # run Blip locally
-npm run rebuild      # compile better-sqlite3 for the local Electron (dist runs this automatically)
-npm run rebuild:node # switch better-sqlite3 back to the plain-Node prebuild (for `npm test`)
-npm run dist         # Windows NSIS installer -> release/Blip Setup <version>.exe
+git clone https://github.com/pritpatel2412/Blip.git
+cd Blip
+npm install
 ```
 
-The DB layer prefers native `better-sqlite3` in WAL mode and falls back to `sql.js` WASM automatically when ABI-mismatched or blocked by Windows Application Control (verified via `abi.txt` before loading — see `src/db/database.ts`). OCR uses inbox Windows WinRT (`Windows.Media.Ocr`) first with bundled offline `eng.traineddata.gz` (`tesseract.js`) fallback so it works offline from the first run.
+### Development
+
+```bash
+# Build renderer (Vite) + Electron main/test TypeScript outputs
+npm run build
+
+# Launch Blip locally with Electron
+npm start
+```
+
+### Testing
+
+```bash
+# Restore plain-Node better-sqlite3 prebuild if you previously ran `npm run rebuild` or `npm run dist`
+npm run rebuild:node
+
+# Run all unit & integration tests (classifier, privacy redactor, Groq backoff/fallback, drift, bounds, DB, summaries)
+npm test
+```
+
+### Packaging & Native Module Rebuild
+
+```bash
+# Compile better-sqlite3 for the local Electron ABI (also invoked automatically by `npm run dist`)
+npm run rebuild
+
+# Build unsigned Windows 11 NSIS installer -> release/Blip Setup <version>.exe
+npm run dist
+```
+
+> **Database & OCR Fallback Behavior:** Under Electron, `src/db/database.ts` loads native `better-sqlite3` in WAL mode only when `abi.txt` verifies an exact ABI match (preventing process crashes) and falls back cleanly to `sql.js` WASM under plain Node or Application Control restrictions. Similarly, `npm run dist` stamps the Electron-ABI binary; run `npm run rebuild:node` afterward before executing `npm test` on plain Node if needed (note: `npm test` automatically runs under `sql.js` when an Electron-ABI build is detected).
+
+---
 
 ## Performance & Resource Benchmarks
 
-Measured on Windows 11 (Dell Inspiron 14 5430 · Intel Core i5-1335U · 16 GB RAM · Intel Iris Xe, no discrete GPU):
+### Benchmark Hardware & Methodology
+
+- **Test Machine:** Windows 11 on Dell Inspiron 14 5430 · 13th Gen Intel Core i5-1335U · `16 GB` RAM · Intel Iris Xe (integrated GPU, no discrete GPU).
+- **Methodology:** Steady CPU and RAM figures were sampled across idle, active capture, offline, and fullscreen runs using `src/main/perf/perfInstrument.ts` telemetry logs under an isolated `BLIP_USER_DATA_DIR` profile (`--max-old-space-size=192`, hardware acceleration disabled). SQLite and OCR timings reflect isolated microbenchmark runs comparing native `better-sqlite3` WAL vs. the legacy `sql.js` full-DB export path on a 20,000-row seeded database and cold vs. warm runs of bundled `eng.traineddata.gz`. Results will vary slightly across CPUs, disk speed, and open apps.
 
 | Metric | Measured Result | Target / Budget |
 |---|---|---|
-| Idle average CPU (all Blip processes) | **2.27%** | `< 3%` (`5%` hard limit) |
-| Steady RAM (idle / busy / offline / fullscreen) | **302.8–332.6 MB** (`391.5 MB` w/ Dashboard open) | `< 400 MB` |
+| Idle average CPU (all Blip processes) | **2.27%** | `< 3%` target (`< 5%` hard limit) |
+| Steady RAM (idle / busy / offline / fullscreen) | **302.8–332.6 MB** (`391.5 MB` with Dashboard open) | `< 400 MB` across all processes |
 | Capture tick latency (`p95`) | **4–6 ms** | `< 50 ms` |
 | Dashboard first data load (`30d` seeded) | **296 ms** (`56 ms` p95 long-task) | `< 1,000 ms` |
-| Native `better-sqlite3` WAL (20k segments) | **113 ms** inserts (`19×` faster vs `sql.js` ~2.1s), **18 ms** full-day scan (`6×` faster), **0.8 ms** timeline query (`7×` faster) | No 45s full-DB export pause |
-| Offline bundled `tesseract.js` fallback (`eng.traineddata.gz`) | **469 ms** cold / **71 ms** warm (0 network) | Zero-WASM WinRT primary |
+| Native `better-sqlite3` WAL (`20k` segments microbenchmark) | **113 ms** inserts, **18 ms** full-day scan, **0.8 ms** timeline query | Avoids `~2.1s` `sql.js` insert / export stall |
+| Bundled `tesseract.js` fallback (`eng.traineddata.gz`) | **469 ms** cold / **71 ms** warm (`0` network calls) | Used only when Windows WinRT OCR is unavailable |
 
-## Acceptance Criteria
-
-- [x] Runs within a 5% average CPU (measured 2.27% idle avg) and 400 MB RAM budget.
-- [x] No screenshot file ever exists on disk — captured in memory for OCR, then discarded.
-- [x] Operates fully offline without an API key (`NullProvider`: local rules + code-generated templates).
-- [x] Pet transitions cleanly across all 8 states and stays clamped inside screen work area bounds (`Ctrl+Alt+R` reset).
-- [x] Nightly summary generates on schedule and catches up after sleep/off time.
-- [x] Pause hotkey/menu, blocklist filtering, privacy redactor, payload inspection, and data wipe all work end to end.
+---
 
 ## License & Code Signing Policy
 
 Blip is open-source software licensed under the [MIT License](LICENSE).
 
-Free code signing provided by [SignPath.io](https://signpath.io), using a certificate by [SignPath Foundation](https://signpath.org). Release binaries are built exclusively on GitHub-hosted runners (`windows-2022`) from this public repository, and will not transfer any unauthorized or proprietary code.
-
+Free code signing is provided by [SignPath.io](https://signpath.io), using a certificate by [SignPath Foundation](https://signpath.org). Release binaries are built exclusively on GitHub-hosted runners (`windows-2022`) from this public repository, and will not transfer any unauthorized or proprietary code.
