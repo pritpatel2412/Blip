@@ -2,6 +2,18 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.2] - 2026-12-07
+
+### Added
+- Windows UI Automation private-browsing detection (`WinBlipPrivacy`) for Chrome Incognito, Edge InPrivate, Brave Private, Firefox Private Browsing, Opera, Vivaldi, and Arc — catching incognito tabs, searches, and chats even when native Win32 titles omit `(Incognito)` (`0 ms` cached repeat ticks per window handle), plus pre-capture abort inside WinRT `OCR_WIN`.
+- Shared `parseBlocklistText()` parser (`src/shared/blocklist.ts`) supporting comma, newline, and semicolon keywords with Unicode dash normalization across Onboarding, Settings, and DB storage.
+- Live post-OCR blocklist scrubbing (`CaptureManager`) that deletes any newly created segment if on-screen OCR text reveals a blocklisted keyword or browser incognito banner (`You've gone incognito` / `InPrivate browsing`).
+
+### Fixed
+- Fixed Chrome Incognito tabs and web searches being logged after navigating past the New Tab page.
+- Fixed Settings Blocklist edits getting dropped when navigating back to the Dashboard within the save debounce window (now `150 ms` debounce with automatic flush on blur and unmount, live `applySettingsSideEffects` scrubbing, and active keyword count indicator).
+- Fixed Blip's own window (`Blip - Your tiny workday buddy` with ASCII hyphen `-`) getting logged as `Admin` by checking process PID, `app === 'blip'`, and dash-normalized window titles.
+
 ## [1.0.1] - 2026-12-06
 
 ### Added

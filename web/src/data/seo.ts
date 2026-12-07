@@ -235,7 +235,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     directAnswer:
       'MeetBlip (Blip Desktop) completely skips capture, OCR, and database logging whenever Private/Incognito browsers, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, Windows lock/UAC screens, or the Ctrl+Alt+P pause hotkey are active.',
     details:
-      'Before any optional text reaches a user-supplied Groq or Gemini key, redactText() locally masks emails ([EMAIL]), phone numbers ([PHONE]), URL query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers/OTPs ([NUMBER]).'
+      'In v1.0.2, Windows UI Automation detects Chrome Incognito and Edge InPrivate frames even when page titles omit "(Incognito)", and post-OCR checks scrub any segment whose screen text matches your blocklist. Before optional AI calls, redactText() masks emails ([EMAIL]), phone numbers ([PHONE]), URL query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers/OTPs ([NUMBER]).'
   },
   {
     id: 'what-leaves-device',
@@ -610,7 +610,7 @@ export const PRIVACY_QA_SECTIONS: PrivacyQaSection[] = [
     directAnswer:
       'Without an API key, zero data ever leaves your Windows 11 PC. If you optionally add your own free Groq or Google Gemini key (encrypted locally via Windows DPAPI safeStorage), MeetBlip sends only locally redacted text—never images, passwords, banking pages, or Incognito tabs.',
     bullets: [
-      'Automatic Shield skips Private/Incognito tabs, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, and lock/UAC prompts.',
+      'Automatic Shield skips Private/Incognito tabs (verified via Windows UI Automation even when Chrome/Edge omit "(Incognito)" from site titles), password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, and lock/UAC prompts.',
       'Before any request leaves the PC, redactText() masks emails, phone numbers, URL query parameters, API keys/JWTs, and 6+ digit numbers/OTPs.',
       'Batch classification (every 5 minutes) sends only uncategorized redacted titles and <=300 OCR characters; 22:00 nightly reflections send compiled daily aggregates and up to 10 short redacted labels.',
       'Settings exposes Last Payload Inspection (raw last JSON sent) and Delete all my data (instant local SQLite & key wipe).'
