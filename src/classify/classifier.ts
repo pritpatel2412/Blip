@@ -515,10 +515,12 @@ ${JSON.stringify(items, null, 2)}`;
         goalAlignedMs += dur;
       }
 
-      if (lastApp && lastApp !== seg.app) {
-        switchCount++;
+      if (dur >= 10000) {
+        if (lastApp && lastApp !== seg.app) {
+          switchCount++;
+        }
+        lastApp = seg.app;
       }
-      lastApp = seg.app;
     }
 
     if (totalActiveMs === 0) {
@@ -697,26 +699,32 @@ ${JSON.stringify(items, null, 2)}`;
       }
       if (isGoalAligned) totalGoalAlignedMs += dur;
 
-      if (lastActiveApp && lastActiveApp !== seg.app) {
-        totalSwitchCount++;
+      if (dur >= 10000) {
+        if (lastActiveApp && lastActiveApp !== seg.app) {
+          totalSwitchCount++;
+        }
+        lastActiveApp = seg.app;
       }
-      lastActiveApp = seg.app;
 
       const h = new Date(s).getHours();
       const bucket = hourBuckets[h];
       if (bucket) {
         bucket.totalMs += dur;
         if (isGoalAligned) bucket.goalMs += dur;
-        if (bucket.lastApp && bucket.lastApp !== seg.app) {
-          bucket.switchCount++;
+        if (dur >= 10000) {
+          if (bucket.lastApp && bucket.lastApp !== seg.app) {
+            bucket.switchCount++;
+          }
+          bucket.lastApp = seg.app;
         }
-        bucket.lastApp = seg.app;
       }
     }
 
+    const activeHours = Math.max(1, totalActiveMs / 3600000);
+    const dailySwitchPenalty = Math.min(25, Math.round((totalSwitchCount / activeHours) * 2));
     const focusScore =
       totalActiveMs > 0
-        ? Math.max(0, Math.min(100, Math.round((totalGoalAlignedMs / totalActiveMs) * 100 - Math.min(25, totalSwitchCount * 2))))
+        ? Math.max(0, Math.min(100, Math.round((totalGoalAlignedMs / totalActiveMs) * 100 - dailySwitchPenalty)))
         : 0;
 
     const hourlyFocus: HourlyFocusPoint[] = [];

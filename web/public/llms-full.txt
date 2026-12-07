@@ -7,10 +7,10 @@ MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for 
 
 - Canonical Website: https://meetblip.vercel.app/
 - Public Source Repository (MIT): https://github.com/pritpatel2412/Blip
-- Latest Windows 11 Installer (v1.0.3): https://github.com/pritpatel2412/Blip/releases/latest/download/Blip.Setup.1.0.3.exe
+- Latest Windows 11 Installer (v1.0.4): https://github.com/pritpatel2412/Blip/releases/latest/download/Blip.Setup.1.0.4.exe
 - Author: Prit Patel (https://github.com/pritpatel2412)
 
-## Core Features (v1.0.3)
+## Core Features (v1.0.4)
 - **10 Pixel Companions Across 80 Custom Poses**: Transparent 256x256 sprites for Mochi the Cat, Yuzu the Capybara, Pip the Axolotl, Boba Buddy, Minty the Dragon, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, Sir Pickle the Knight. Each character animates across 8 behavioral states (idle, focused, thinking, celebrate, distracted, alert, sleepy, sleeping), clamped cleanly inside Windows 11 workArea bounds across 100%-150%+ DPI scaling. Global Ctrl+Alt+R resets taskbar docking; Ctrl+Alt+P pauses all capture.
 - **Daily Goals & Gentle Drift Nudges**: Set 1 to 3 daily goals tagged by category and optional app keywords. Continuous off-goal work triggers bounded nudges (default 10m drift threshold, max 6/day) that automatically mute during calls and fullscreen apps.
 - **Focus Sprints**: Launch 25-minute or 50-minute timed focus sprints directly from the taskbar buddy, system tray, or Dashboard.
@@ -27,7 +27,7 @@ MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for 
 
 ## System Requirements
 - **OS**: Windows 11 (64-bit / x64)
-- **Installer / Source**: Community NSIS setup (Blip.Setup.1.0.3.exe) pending SignPath Foundation signing, or launch from MIT source with `git clone https://github.com/pritpatel2412/Blip.git && cd Blip && npm install && npm start`
+- **Installer / Source**: Community NSIS setup (Blip.Setup.1.0.4.exe) pending SignPath Foundation signing, or launch from MIT source with `git clone https://github.com/pritpatel2412/Blip.git && cd Blip && npm install && npm start`
 
 ## Competitor Matrix
 | Dimension | MeetBlip (Blip Desktop) | RescueTime / Rize | ActivityWatch | ManicTime / Memtime |
@@ -134,9 +134,9 @@ Zero bytes leave your PC without an API key. When you configure your own free Gr
 You can verify the exact JSON payload last transmitted inside Settings -> Last Payload Inspection, enable Titles-Only Mode to omit OCR snippets completely, or remove keys anytime to revert to NullProvider offline templates.
 
 ### Why does Windows SmartScreen appear on the installer, and how do I verify it?
-MeetBlip (Blip Desktop) targets 64-bit Windows 11 via Blip.Setup.1.0.3.exe. Current community installers built before SignPath Foundation code signing finishes may trigger Windows SmartScreen warnings because the binary signature is still pending.
+MeetBlip (Blip Desktop) targets 64-bit Windows 11 via Blip.Setup.1.0.4.exe. Current community installers built before SignPath Foundation code signing finishes may trigger Windows SmartScreen warnings because the binary signature is still pending.
 
-You can inspect the repository source, click More info -> Run anyway on the GitHub Release executable (Blip.Setup.1.0.3.exe), or clone https://github.com/pritpatel2412/Blip and run npm install && npm start directly.
+You can inspect the repository source, click More info -> Run anyway on the GitHub Release executable (Blip.Setup.1.0.4.exe), or clone https://github.com/pritpatel2412/Blip and run npm install && npm start directly.
 
 ### How much CPU and RAM does MeetBlip use, and how do I delete my data?
 MeetBlip (Blip Desktop) is verified at 2.27% average idle CPU, 302.8–332.6 MB steady RAM (<400 MB budget), and 4–6 ms p95 capture ticks on a Windows 11 Core i5-1335U laptop, with automatic 7-day OCR deletion and one-click full wipe in Settings.

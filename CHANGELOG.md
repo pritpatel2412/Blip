@@ -2,6 +2,15 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.4] - 2026-12-07
+
+### Fixed
+- Fixed daily Focus Score pinning at `0 / 100` or capping prematurely at `-25` across multi-hour workdays: scaled daily switch penalty in `src/classify/classifier.ts` (`computeTodaySummaryFromDb`) by active hours (`Math.max(1, totalActiveMs / 3600000)`), and excluded brief `<10s` Alt+Tab flyovers from context-switch penalties while preserving exact active-time accounting.
+- Expanded offline built-in `coding` and `learning` keyword rules in `src/classify/rules.json` (`deepseek`, `huggingface`, `vercel`, `supabase`, `cursor`, `windsurf`, `netlify`, `npmjs`, `pypi`, `cloudflare`, `docker`, `react.dev`, `typescriptlang`, etc.) so fresh offline installs without an LLM key classify modern dev/AI workflows immediately instead of defaulting to `Browsing-Unknown`.
+
+### Verified
+- Verified the clean Windows installer runtime bundles all dependencies (`better-sqlite3`, `sql.js`, `tesseract.js` + `eng.traineddata.gz`, and Windows built-in PowerShell/WinRT OCR) with zero external downloads required.
+
 ## [1.0.3] - 2026-12-07
 
 ### Fixed

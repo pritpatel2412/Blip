@@ -61,7 +61,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             </a>
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', borderTop: '1px solid rgba(255,255,255,0.18)', paddingTop: 12 }}>
-            <strong>New in v{APP_VERSION}:</strong> Windows UIA Incognito &amp; InPrivate browser shield · Post-OCR blocklist scrubbing &amp; multiline keywords · Native WinRT OCR &amp; 19× faster SQLite WAL · DPI-locked taskbar bounds (<code style={{ color: '#fff' }}>Ctrl+Alt+R</code>)
+            <strong>New in v{APP_VERSION}:</strong> Smooth active-hour Focus Score scaling &amp; offline dev/AI rules · Windows UIA Incognito &amp; InPrivate shield · Post-OCR blocklist scrubbing · Native WinRT OCR &amp; 19× faster SQLite WAL · DPI-locked taskbar bounds (<code style={{ color: '#fff' }}>Ctrl+Alt+R</code>)
           </div>
         </div>
 

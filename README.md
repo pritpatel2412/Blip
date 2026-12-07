@@ -17,9 +17,9 @@
 - **Living Taskbar Companion:** Ten original pixel-art characters (`256×256` transparent PNGs across 8 behavioral states: `idle`, `focused`, `thinking`, `celebrate`, `distracted`, `alert`, `sleepy`, `sleeping`) with mood (`0–100`), XP, and 3 progression levels, clamped safely within Windows display `workArea` bounds across `100%–150%+` DPI scaling.
 - **Morning Goals & Gentle Drift Nudges:** Pin `1–3` daily goals tagged by category (`coding`, `writing`, `learning`, `communication`, `admin`) and optional app keywords. Continuous off-goal activity triggers bounded nudges (default `10m` threshold, capped at `6/day`) that automatically stay silent during video calls and fullscreen apps.
 - **Built-in Focus Sprints:** Launch `25m` or `50m` timed focus sprints from the taskbar companion menu, system tray, or Dashboard.
-- **Real-Time Local Timeline:** View today's Focus Score, active duration, context switches, category breakdown, hourly focus cadence, and classified activity stream inside the local Dashboard.
+- **Real-Time Local Timeline:** View today's Focus Score (scaled smoothly by active hours with `<10s` alt-tab bounce filtering), active duration, context switches, category breakdown, hourly focus cadence, and classified activity stream inside the local Dashboard.
 - **Nightly Reflections & Weekly Reviews:** At `22:00` local time (with automatic catch-up on launch if your laptop was asleep or off), Blip compiles daily wins, attention pulls, hourly peaks, and week-over-week comparisons using offline code templates or an optional user-supplied API key.
-- **Offline-First Operation:** Core window polling, local rule classification, focus sprints, drift nudges, and template-based nightly/weekly summaries run `100%` offline with no account or API key required.
+- **Offline-First Operation:** Core window polling, expanded local dev/AI classification rules (`rules.json`), focus sprints, drift nudges, and template-based nightly/weekly summaries run `100%` offline with no account or API key required — and zero external runtime downloads needed after installing.
 
 ---
 
