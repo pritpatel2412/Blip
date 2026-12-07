@@ -1,7 +1,7 @@
 {
-  "name": "Blip",
-  "short_name": "Blip",
-  "description": "Blip. Your tiny workday buddy — privacy-first desktop AI focus companion for Windows 11.",
+  "name": "MeetBlip (Blip Desktop)",
+  "short_name": "MeetBlip",
+  "description": "MeetBlip (Blip Desktop) — open-source, privacy-first AI focus companion and pixel pet for Windows 11.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#050507",

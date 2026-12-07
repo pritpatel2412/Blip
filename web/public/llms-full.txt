@@ -1,0 +1,149 @@
+# MeetBlip (Blip Desktop) — Full Technical & Privacy Reference
+
+> MeetBlip (Blip Desktop) is a free, open-source, local-first AI focus companion and pixel desktop pet for Windows 11 that classifies work locally, detects goal drift gently, runs RAM-only OCR, and generates nightly reflections without saving screenshots to disk.
+
+## Disambiguation
+MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for Windows 11 developed by Prit Patel. It is unrelated to the Blip file-transfer app (blip.net), Blip conversational AI (blip.ai), Blip AI dictation (blipai.app), or Salesforce’s BLIP vision-language model.
+
+- Canonical Website: https://meetblip.vercel.app/
+- Public Source Repository (MIT): https://github.com/pritpatel2412/Blip
+- Latest Windows 11 Installer (v1.0.1): https://github.com/pritpatel2412/Blip/releases/latest/download/Blip.Setup.1.0.1.exe
+- Author: Prit Patel (https://github.com/pritpatel2412)
+
+## Core Features (v1.0.1)
+- **10 Pixel Companions Across 80 Custom Poses**: Transparent 256x256 sprites for Mochi the Cat, Yuzu the Capybara, Pip the Axolotl, Boba Buddy, Minty the Dragon, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, Sir Pickle the Knight. Each character animates across 8 behavioral states (idle, focused, thinking, celebrate, distracted, alert, sleepy, sleeping), clamped cleanly inside Windows 11 workArea bounds across 100%-150%+ DPI scaling. Global Ctrl+Alt+R resets taskbar docking; Ctrl+Alt+P pauses all capture.
+- **Daily Goals & Gentle Drift Nudges**: Set 1 to 3 daily goals tagged by category and optional app keywords. Continuous off-goal work triggers bounded nudges (default 10m drift threshold, max 6/day) that automatically mute during calls and fullscreen apps.
+- **Focus Sprints**: Launch 25-minute or 50-minute timed focus sprints directly from the taskbar buddy, system tray, or Dashboard.
+- **Nightly AI Reflections & Weekly Reviews**: At 22:00 local time (with automatic wake/launch catch-up), MeetBlip compiles daily wins, attention pulls, hourly focus cadence, and week-over-week trends using deterministic local templates (NullProvider) or optional user-supplied Groq / Gemini keys.
+
+## Verified Privacy & Local Architecture (Windows 11)
+1. **Local Foreground-Window Metadata (src/capture/captureManager.ts, activeWin.ts)**: Polls active foreground executable, window title, and browser URL every 5 seconds with zero keystroke logging.
+2. **Deterministic Local Classification (src/classify/classifier.ts, rules.json)**: Matches local app/title/URL rules and normalized SQLite cache entries immediately in milliseconds without internet access.
+3. **RAM-Only Screenshot OCR (src/capture/ocrWorker.ts)**: Never writes screenshot image files to disk and never uploads images. Uses inbox Windows WinRT OCR (Windows.Media.Ocr) over <=960 px foreground captures or <=900 px desktopCapturer RAM buffers, with bundled offline tesseract.js (eng.traineddata.gz, 3-minute idle teardown) as fallback. Extracted text snippets cap at 1,500 chars inside %APPDATA%\blip\blip.db and auto-expire after 7 days. Titles-Only Mode disables capture and OCR completely.
+4. **Automatic Privacy Shield**: Completely bypasses capture, OCR, and logging on Private/Incognito browsers, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, Windows lock/UAC screens, and Ctrl+Alt+P pause.
+5. **Local PII Redaction (src/main/privacy/redactor.ts)**: Masks API keys ([KEY_REDACTED]), JWTs and 30+ char tokens ([TOKEN_REDACTED]), URLs with query strings ([URL_REDACTED]), emails ([EMAIL]), phone numbers ([PHONE]), and 6+ digit numbers/OTPs ([NUMBER]) before any optional AI call.
+6. **Optional BYO AI Keys & DPAPI Encryption (src/db/settings.ts, src/main/llm/)**: 100% offline via NullProvider by default. Optional Groq (llama-3.1-8b-instant / llama-3.3-70b-versatile) or Google Gemini keys are encrypted via Electron safeStorage (Windows DPAPI). Batch classification checks unknown windows every 5 minutes (up to 300 redacted OCR chars); nightly summaries send compiled daily numeric aggregates and short redacted labels only. Settings displays Settings -> Last Payload Inspection and provides Delete all my data.
+7. **Storage & Resource Benchmarks (Windows 11, Core i5-1335U, 16 GB RAM, Intel Iris Xe)**: Native better-sqlite3 WAL with automatic sql.js WASM fallback; 2.27% average idle CPU (<5% budget), 302.8-332.6 MB steady RAM (<400 MB budget), 4-6 ms p95 capture tick, 296 ms Dashboard first load.
+
+## System Requirements
+- **OS**: Windows 11 (64-bit / x64)
+- **Installer / Source**: Community NSIS setup (Blip.Setup.1.0.1.exe) pending SignPath Foundation signing, or launch from MIT source with `git clone https://github.com/pritpatel2412/Blip.git && cd Blip && npm install && npm start`
+
+## Competitor Matrix
+| Dimension | MeetBlip (Blip Desktop) | RescueTime / Rize | ActivityWatch | ManicTime / Memtime |
+| --- | --- | --- | --- | --- |
+| Primary Platform & License | Windows 11 (x64) · Free MIT Open Source | Cross-platform proprietary SaaS subscription | Cross-platform open source (MPL-2.0) | Windows local-first commercial software |
+| Local-First Storage | 100% local SQLite in %APPDATA%\blip (no account required) | Syncs window & URL telemetry to vendor cloud servers | 100% local event buckets on device | Local device database (optional cloud server sync) |
+| Screenshot Handling | RAM-only WinRT/Tesseract OCR; 0 disk files saved ever | App/URL telemetry (no disk screenshots in RescueTime) | Window titles & browser extensions only (no OCR) | Optional saved screenshot files stored locally on disk |
+| AI Focus Summaries | Offline template reviews + optional redacted Groq/Gemini key | Paid cloud AI summaries (Rize) / rule reports | None built-in; raw timeline charts & manual rules | Automated timesheet tagging (commercial tiers) |
+| Desktop Companion UI | 10 pixel-art taskbar buddies (80 poses), 25/50m sprints & nudges | System tray icon + desktop alert banners | Local web browser dashboard & tray watcher menu | Multi-track desktop timeline & timesheet grid |
+
+## Detailed Head-to-Head Comparisons
+### MeetBlip (Blip Desktop) vs ActivityWatch (https://meetblip.vercel.app/compare/activitywatch)
+Both MeetBlip (Blip Desktop) and ActivityWatch are free, open-source, local-first activity trackers with zero mandatory cloud accounts. MeetBlip specializes in Windows 11 with zero-config focus goals, 25/50m sprints, RAM-only WinRT OCR, nightly summaries, and 10 taskbar pixel buddies, whereas ActivityWatch excels at cross-platform raw time logging across Linux, macOS, and Windows.
+
+| Criterion | MeetBlip (Blip Desktop) | ActivityWatch |
+| --- | --- | --- |
+| Platform | Windows 11 (64-bit) native taskbar experience | Windows, macOS, Linux, and Android |
+| Open Source | Yes — MIT License (github.com/pritpatel2412/Blip) | Yes — Mozilla Public License 2.0 (MPL-2.0) |
+| Local-First Storage | Local SQLite in %APPDATA%\blip with 7-day OCR expiry | Local SQLite/aw-server buckets on localhost |
+| Screenshot Handling | RAM-only WinRT & Tesseract OCR, zero files on disk | None (tracks window titles & URLs via watchers) |
+| AI Focus Summaries | Built-in 22:00 nightly reviews (offline templates or BYO Groq/Gemini) | Not built-in; analytics via regex categories & plugins |
+| Desktop Companion UI | 10 interactive pixel pets (80 poses) + call/fullscreen suppression | Local web UI timeline + tray menu (no mascot or sprints) |
+| Pricing | Free forever ($0), MIT open source | Free ($0), MPL-2.0 open source |
+
+- Where ActivityWatch fits best: ActivityWatch is the better choice if you work across Linux, macOS, and Windows and want a unified open-source API of raw event buckets or custom browser extensions. Its modular aw-watcher architecture lets developers script bespoke exports without built-in coaching opinions.
+- Where MeetBlip fits best: MeetBlip (Blip Desktop) is built for Windows 11 developers, writers, and students who want gentle daily coaching right out of the box without writing regex rules. It pairs local SQLite tracking with morning goals, focus sprints, RAM-only OCR context, and a quiet pixel pet on your taskbar.
+
+### MeetBlip (Blip Desktop) vs RescueTime (https://meetblip.vercel.app/compare/rescuetime)
+RescueTime is a mature subscription SaaS platform that syncs window activity to vendor cloud servers across devices, while MeetBlip (Blip Desktop) is a free, MIT open-source Windows 11 companion that keeps all logs, goals, and RAM-only OCR strictly inside your local SQLite database with zero subscription fees.
+
+| Criterion | MeetBlip (Blip Desktop) | RescueTime |
+| --- | --- | --- |
+| Platform | Windows 11 (x64) Electron + local SQLite desktop app | Windows, macOS, Linux, iOS, and Android |
+| Open Source | Yes — MIT License (full privacy & OCR code auditable) | No — proprietary closed-source commercial SaaS |
+| Local-First Storage | 100% local %APPDATA%\blip SQLite; zero vendor accounts | Cloud-hosted vendor servers with account login required |
+| Screenshot Handling | RAM-only WinRT/Tesseract OCR, discarded in milliseconds | No screenshots; uploads app names, titles & URLs to cloud |
+| AI Focus Summaries | 22:00 nightly & weekly reviews offline or via redacted BYO key | Cloud productivity reports, Focus Sessions & FocusWork alerts |
+| Desktop Companion UI | 10 animated pixel companions anchored on the Windows taskbar | System tray client, desktop alerts & web portal |
+| Pricing | Free forever ($0) — bring optional free Groq/Gemini key | Paid subscription plans (around $12/month or annual tier) |
+
+- Where RescueTime fits best: RescueTime is a stronger fit if you need multi-device cloud synchronization across desktop and mobile phones, website blocking during Focus Sessions, or calendar-integrated cloud dashboards hosted with a commercial SLA without managing local backups.
+- Where MeetBlip fits best: MeetBlip (Blip Desktop) wins for developers, NDAs, and privacy-conscious Windows 11 users who refuse to upload every IDE window title and browser URL to third-party servers or pay recurring subscriptions for personal focus coaching.
+
+### MeetBlip (Blip Desktop) vs ManicTime (https://meetblip.vercel.app/compare/manictime)
+ManicTime is a powerful commercial local-first tracker designed around detailed timesheets and optional on-disk screenshot archives for client billing. MeetBlip (Blip Desktop) is free, MIT open source, never writes screenshots to disk, and focuses on calm daily focus goals, sprints, and nightly AI reflections.
+
+| Criterion | MeetBlip (Blip Desktop) | ManicTime |
+| --- | --- | --- |
+| Platform | Windows 11 (x64) | Windows, macOS, and Linux (Server tier available) |
+| Open Source | Yes — MIT License (github.com/pritpatel2412/Blip) | No — proprietary commercial application |
+| Local-First Storage | Local %APPDATA%\blip SQLite with one-click data wipe | Local database on device + optional ManicTime Server sync |
+| Screenshot Handling | Never saved to disk; RAM-only OCR cleared immediately | Optional local screenshot saving stored as image files on disk |
+| AI Focus Summaries | Daily focus scores + 22:00 nightly wins/traps reflection | Auto-tagging rules & invoice/timesheet export summaries |
+| Desktop Companion UI | 10 pixel taskbar buddies + 25/50m sprints + call suppression | Multi-lane Gantt activity timeline & tag editor UI |
+| Pricing | Free forever ($0), MIT open source | Free limited lite tier; Pro commercial license (~$7–$9/mo) |
+
+- Where ManicTime fits best: ManicTime is the better tool if your primary workflow is agency time-billing, invoicing clients, reconstructing exact document timestamps weeks later using visual screenshot thumbnails on disk, or deploying centralized company timesheet servers.
+- Where MeetBlip fits best: MeetBlip (Blip Desktop) is built for individual focus and evening reflection rather than timesheet accounting. By never saving image files to disk and replacing dense Gantt charts with 1–3 daily goals and a responsive pixel companion, it keeps focus light and zero-cost.
+
+## Frequently Asked Questions
+### What is MeetBlip (Blip Desktop)?
+MeetBlip (Blip Desktop) is a free, open-source, privacy-first AI focus companion for Windows 11 built by Prit Patel with Electron, TypeScript, React, and local SQLite. It keeps one of 10 animated pixel-art buddies anchored on your taskbar to track daily focus goals without storing screenshots on disk.
+
+Designed specifically for developers, writers, and students on 64-bit Windows 11, MeetBlip combines local foreground-window classification, RAM-only OCR, 25/50-minute focus sprints, and nightly workday reflections under a strict <5% CPU and <400 MB RAM budget.
+
+### How is MeetBlip different from Blip file transfer (blip.net) or Salesforce BLIP?
+MeetBlip (Blip Desktop) is a Windows 11 focus companion and pixel desktop pet hosted at meetblip.vercel.app and github.com/pritpatel2412/Blip. It has no affiliation with Blip file sharing (blip.net), Blip conversational AI (blip.ai), Blip dictation (blipai.app), or Salesforce’s BLIP vision-language model.
+
+Because several unrelated commercial software tools and research models share the word “Blip,” MeetBlip (Blip Desktop) uses the full qualified entity name across documentation, structured schema metadata, and source releases for clear disambiguation.
+
+### Does Blip Desktop save screenshots to disk?
+No. MeetBlip (Blip Desktop) never writes screenshot image files to your hard drive and never uploads screenshots to any remote server. Downscaled screen frames stay strictly in volatile RAM just long enough for local OCR text extraction, then the image buffer is immediately dereferenced.
+
+Extracted OCR text snippets are capped at 1,500 characters in your local %APPDATA%\blip SQLite database and automatically expire after 7 days—or can be switched off completely using Titles-Only Mode in Settings.
+
+### Can Blip Desktop classify activity locally without cloud tracking?
+Yes. MeetBlip (Blip Desktop) classifies foreground activity 100% locally and offline using deterministic app, title, and URL rules in rules.json paired with an on-device SQLite classification cache—never keystroke logging and never mandatory cloud telemetry.
+
+Local rules categorize coding tools (VS Code, terminals, GitHub), writing, learning, communication, entertainment, and social apps in milliseconds. Connecting a Groq or Google Gemini API key is strictly optional for classifying unknown windows or enriching nightly summaries.
+
+### Does Blip Desktop include focus sprints and nightly AI work summaries?
+Yes. MeetBlip (Blip Desktop) includes built-in 25-minute and 50-minute focus sprints, 1 to 3 daily goals with gentle drift nudges, and nightly workday reflections compiled at 22:00 local time—backed either by offline code templates or optional redacted Groq/Gemini summaries.
+
+During active calls or fullscreen apps, drift nudges suppress automatically via Win32 bounds checks. If your laptop is asleep at 22:00, MeetBlip catches up automatically on the next launch and adds weekly week-over-week comparison summaries.
+
+### Is Blip Desktop open source, and where is the source code?
+Yes. MeetBlip (Blip Desktop) is 100% free and MIT-licensed open-source software, with complete TypeScript, React, Electron, SQLite, and redaction source code published publicly at https://github.com/pritpatel2412/Blip for anyone to audit, build, or modify.
+
+Unlike proprietary commercial monitors, you can inspect src/capture/captureManager.ts, src/main/privacy/redactor.ts, src/db/database.ts, and the MIT LICENSE directly in the repository, or launch locally via npm install and npm start.
+
+### What pixel-art desktop companions are included?
+MeetBlip (Blip Desktop) ships with 10 original transparent 256x256 pixel-art desktop companions across 80 custom poses (8 behavioral states each: idle, focused, thinking, celebrate, distracted, alert, sleepy, and sleeping) anchored cleanly onto the Windows 11 taskbar.
+
+Included companions are Mochi (Cat), Yuzu (Capybara), Pip (Axolotl), Boba (Milk Tea), Minty (Dragon), Blinky (Angel Eye), Bandit (Raccoon), Cosmo (Space Bear / Tardigrade), Spore (Glowshroom), and Sir Pickle (Knight). Press Ctrl+Alt+R anytime to reset pet position to the taskbar.
+
+### How does MeetBlip protect banking pages, passwords, and sensitive data?
+MeetBlip (Blip Desktop) completely skips capture, OCR, and database logging whenever Private/Incognito browsers, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, Windows lock/UAC screens, or the Ctrl+Alt+P pause hotkey are active.
+
+Before any optional text reaches a user-supplied Groq or Gemini key, redactText() locally masks emails ([EMAIL]), phone numbers ([PHONE]), URL query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers/OTPs ([NUMBER]).
+
+### What data leaves the device when optional cloud AI is enabled?
+Zero bytes leave your PC without an API key. When you configure your own free Groq or Gemini key (encrypted via Windows DPAPI safeStorage), only locally redacted app/title/300-char snippets or numeric nightly daily aggregates leave your device—never images.
+
+You can verify the exact JSON payload last transmitted inside Settings -> Last Payload Inspection, enable Titles-Only Mode to omit OCR snippets completely, or remove keys anytime to revert to NullProvider offline templates.
+
+### Why does Windows SmartScreen appear on the installer, and how do I verify it?
+MeetBlip (Blip Desktop) targets 64-bit Windows 11 via Blip.Setup.1.0.1.exe. Current community installers built before SignPath Foundation code signing finishes may trigger Windows SmartScreen warnings because the binary signature is still pending.
+
+You can inspect the repository source, click More info -> Run anyway on the GitHub Release executable (Blip.Setup.1.0.1.exe), or clone https://github.com/pritpatel2412/Blip and run npm install && npm start directly.
+
+### How much CPU and RAM does MeetBlip use, and how do I delete my data?
+MeetBlip (Blip Desktop) is verified at 2.27% average idle CPU, 302.8–332.6 MB steady RAM (<400 MB budget), and 4–6 ms p95 capture ticks on a Windows 11 Core i5-1335U laptop, with automatic 7-day OCR deletion and one-click full wipe in Settings.
+
+Storage runs on native better-sqlite3 in WAL mode (113 ms for 20k segment inserts, 0.8 ms timeline queries) with sql.js WASM fallback. Clicking Delete all my data erases all local segments, goals, summaries, cache entries, and stored API keys.
+
+### How does MeetBlip compare with ActivityWatch, RescueTime, and ManicTime?
+MeetBlip (Blip Desktop) bridges the gap between raw local loggers like ActivityWatch and paid cloud monitors like RescueTime: it is MIT open-source and local-first like ActivityWatch, while adding Windows 11 focus coaching, 10 pixel pets, RAM-only OCR, and optional nightly reviews.
+
+ActivityWatch remains better for Linux/macOS multi-platform raw time buckets; RescueTime fits teams wanting cloud-synced cross-device dashboards; ManicTime suits commercial enterprise timesheet billing.
