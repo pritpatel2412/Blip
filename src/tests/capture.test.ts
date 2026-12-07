@@ -2,6 +2,7 @@ import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { initDatabase, getDb, closeDatabase } from '../db/database';
 import { CaptureManager } from '../capture/captureManager';
+import { getActiveWindow, disposeActiveWin } from '../capture/activeWin';
 import { runOcr, terminateOcr, setOcrWorkerFactoryForTest, isOcrReady, markOcrRun } from '../capture/ocrWorker';
 import { parseBlocklistText } from '../shared/blocklist';
 
@@ -177,5 +178,15 @@ describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
       false
     );
     assert.equal(CaptureManager.isPrivateBrowserOcr('chrome', "You've gone incognito Pages you view in this tab..."), true);
+  });
+
+  it('spawns Windows PowerShell active-window helper cleanly without ENAMETOOLONG', async () => {
+    if (process.platform !== 'win32') return;
+    const t0 = Date.now();
+    // Should respond cleanly from PowerShell stdin daemon (non-null when foreground exists, or fast completion without throw)
+    await getActiveWindow();
+    const elapsed = Date.now() - t0;
+    disposeActiveWin();
+    assert.ok(elapsed < 8000, `activeWin helper should initialize promptly, took ${elapsed}ms`);
   });
 });

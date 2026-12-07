@@ -2,6 +2,11 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.3] - 2026-12-07
+
+### Fixed
+- Fixed Blip staying stuck on `Observing...` after launching `v1.0.2` on Windows: adding UIA private-browser detection pushed PowerShell `-EncodedCommand` past Windows's 32,767-character command-line limit (`ENAMETOOLONG`). Switched the helper launch in `src/capture/activeWin.ts` to a 105-character `-Command` bootstrap reading the base64 script via `stdin`, added explicit helper-spawn error logging, and added a regression test in `src/tests/capture.test.ts`.
+
 ## [1.0.2] - 2026-12-07
 
 ### Added

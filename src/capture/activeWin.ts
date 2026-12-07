@@ -1,6 +1,7 @@
 import { spawn, ChildProcessByStdio } from 'child_process';
 import { Writable, Readable } from 'stream';
 import readline from 'readline';
+import { logger } from '../main/logger';
 import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 
 export interface WindowInfo {
@@ -397,16 +398,23 @@ const psPending = new Map<number, (payload: any) => void>();
 let psQueue: Promise<void> = Promise.resolve();
 let activeWinBlocked = false;
 
+const PS_STDIN_BOOTSTRAP =
+  'Invoke-Expression([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine())))';
+
 function ensurePsHelper(): boolean {
   if (process.platform !== 'win32') return false;
   if (psProc && !psProc.killed) return true;
 
   try {
-    const encoded = Buffer.from(PS_DAEMON_SCRIPT, 'utf16le').toString('base64');
-    const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
+    // Pass script over stdin rather than -EncodedCommand so Windows's 32KB command-line cap never triggers ENAMETOOLONG.
+    const proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PS_STDIN_BOOTSTRAP], {
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'ignore']
     });
+    proc.stdin.on('error', () => {
+      // Handled via exit/pending timeout
+    });
+    proc.stdin.write(`${Buffer.from(PS_DAEMON_SCRIPT, 'utf8').toString('base64')}\n`);
     proc.unref();
     psProc = proc;
 
@@ -435,7 +443,8 @@ function ensurePsHelper(): boolean {
     });
 
     return true;
-  } catch {
+  } catch (err) {
+    logger.warn('[ActiveWin] Failed to spawn PowerShell helper:', err);
     psProc = null;
     return false;
   }

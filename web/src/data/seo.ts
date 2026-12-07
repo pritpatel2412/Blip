@@ -235,7 +235,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     directAnswer:
       'MeetBlip (Blip Desktop) completely skips capture, OCR, and database logging whenever Private/Incognito browsers, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, Windows lock/UAC screens, or the Ctrl+Alt+P pause hotkey are active.',
     details:
-      'In v1.0.2, Windows UI Automation detects Chrome Incognito and Edge InPrivate frames even when page titles omit "(Incognito)", and post-OCR checks scrub any segment whose screen text matches your blocklist. Before optional AI calls, redactText() masks emails ([EMAIL]), phone numbers ([PHONE]), URL query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers/OTPs ([NUMBER]).'
+      'Before any optional text reaches a user-supplied Groq or Gemini key, redactText() locally masks emails ([EMAIL]), phone numbers ([PHONE]), URLs with query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers/OTPs ([NUMBER]). On Windows 11, v1.0.3+ inspects browser windows via cached UI Automation over an stdin PowerShell helper so Chrome Incognito and Edge InPrivate tabs are skipped reliably.'
   },
   {
     id: 'what-leaves-device',
