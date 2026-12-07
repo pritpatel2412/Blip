@@ -15,6 +15,7 @@ import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
 import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 import { ActivitySegment } from '../shared/types';
+import { normalizeMatchText } from '../shared/blocklist';
 
 export interface CaptureContext {
   segment: ActivitySegment;
@@ -170,13 +171,13 @@ export class CaptureManager {
   private getNormalizedBlocklist(blocklist: string[]): string[] {
     if (this.blocklistSourceRef !== blocklist) {
       this.blocklistSourceRef = blocklist;
-      this.normalizedBlocklist = blocklist.map((p) => p.toLowerCase().trim()).filter(Boolean);
+      this.normalizedBlocklist = blocklist.map((p) => normalizeMatchText(p).trim()).filter(Boolean);
     }
     return this.normalizedBlocklist;
   }
 
   public isBlocklisted(app: string, title: string, url: string | undefined, blocklist: string[]): boolean {
-    const combined = `${app} ${title} ${url || ''}`.toLowerCase();
+    const combined = normalizeMatchText(`${app} ${title} ${url || ''}`);
     const patterns = this.getNormalizedBlocklist(blocklist);
     for (let i = 0; i < patterns.length; i++) {
       if (combined.includes(patterns[i])) {
@@ -184,6 +185,107 @@ export class CaptureManager {
       }
     }
     return false;
+  }
+
+  public static isSelfWindow(appName: string, windowTitle: string, pid?: number, ownPid?: number): boolean {
+    if (pid && ownPid && pid === ownPid) return true;
+    const cleanApp = (appName || '').toLowerCase().replace(/\.exe$/, '').trim();
+    if (cleanApp === 'blip') return true;
+    const lowerTitle = normalizeMatchText(windowTitle).trim();
+    return (
+      lowerTitle === 'blip' ||
+      lowerTitle.startsWith('blip - your tiny workday buddy') ||
+      lowerTitle.includes('pet - privacy companion')
+    );
+  }
+
+  public static isPrivateBrowserTitle(appName: string, windowTitle: string): boolean {
+    const cleanApp = (appName || '').toLowerCase().replace(/\.exe$/, '').trim();
+    if (
+      cleanApp !== 'chrome' &&
+      cleanApp !== 'msedge' &&
+      cleanApp !== 'brave' &&
+      cleanApp !== 'firefox' &&
+      cleanApp !== 'opera' &&
+      cleanApp !== 'vivaldi' &&
+      cleanApp !== 'waterfox' &&
+      cleanApp !== 'arc' &&
+      cleanApp !== 'chromium' &&
+      cleanApp !== 'floorp' &&
+      cleanApp !== 'librewolf'
+    ) {
+      return false;
+    }
+    const lower = normalizeMatchText(windowTitle).trim();
+    if (
+      lower.includes('incognito') ||
+      lower.includes('inprivate') ||
+      lower.includes('private browsing') ||
+      lower.includes('private window')
+    ) {
+      return true;
+    }
+    return lower.endsWith('(private)') || lower.endsWith('[private]') || lower.endsWith('- private');
+  }
+
+  public static isPrivateBrowserOcr(appName: string, ocrText: string): boolean {
+    if (!ocrText) return false;
+    const cleanApp = (appName || '').toLowerCase().replace(/\.exe$/, '').trim();
+    if (
+      cleanApp !== 'chrome' &&
+      cleanApp !== 'msedge' &&
+      cleanApp !== 'brave' &&
+      cleanApp !== 'firefox' &&
+      cleanApp !== 'opera' &&
+      cleanApp !== 'vivaldi' &&
+      cleanApp !== 'waterfox' &&
+      cleanApp !== 'arc' &&
+      cleanApp !== 'chromium'
+    ) {
+      return false;
+    }
+    const lower = normalizeMatchText(ocrText);
+    return (
+      lower.includes("you've gone incognito") ||
+      lower.includes('youve gone incognito') ||
+      lower.includes('inprivate browsing') ||
+      lower.includes('private browsing')
+    );
+  }
+
+  public shouldSkipWindow(windowInfo: WindowInfo, blocklist: string[], ownPid: number = process.pid): boolean {
+    const appName = windowInfo.app || 'unknown';
+    const windowTitle = windowInfo.title || '';
+    return (
+      CaptureManager.isSystemLockOrUac(appName, windowInfo.processPath) ||
+      CaptureManager.isSelfWindow(appName, windowTitle, windowInfo.pid, ownPid) ||
+      Boolean(windowInfo.isPrivateBrowser) ||
+      CaptureManager.isPrivateBrowserTitle(appName, windowTitle) ||
+      this.isBlocklisted(appName, windowTitle, windowInfo.url, blocklist)
+    );
+  }
+
+  private scrubSegment(segmentId?: number): void {
+    if (this.currentSegment && (!segmentId || this.currentSegment.id === segmentId)) {
+      this.currentSegment = null;
+      this.lastSegmentDbSyncTime = 0;
+    }
+    this.lastCapturedWindow = null;
+    if (!segmentId) return;
+    try {
+      getDb().prepare('DELETE FROM segments WHERE id = ?').run(segmentId);
+    } catch (err) {
+      logger.debug('[Capture] Segment scrub failed:', err);
+    }
+  }
+
+  public handleBlocklistUpdated(blocklist: string[]): void {
+    if (
+      this.currentSegment &&
+      this.isBlocklisted(this.currentSegment.app, this.currentSegment.title || '', undefined, blocklist)
+    ) {
+      this.scrubSegment(this.currentSegment.id);
+    }
   }
 
   private recordCaptureFailure(reason: unknown): void {
@@ -280,16 +382,10 @@ export class CaptureManager {
     const windowUrl = windowInfo.url;
     this.lastIsFullscreen = Boolean(windowInfo.isFullscreen);
 
-    // Skip Blip's own window, Windows lock/UAC prompts, & blocklisted windows completely
-    const lowerTitle = windowTitle.toLowerCase().trim();
-    if (
-      CaptureManager.isSystemLockOrUac(appName, windowInfo.processPath) ||
-      lowerTitle === 'blip' ||
-      lowerTitle.startsWith('blip — your tiny workday buddy') ||
-      lowerTitle.includes('pet - privacy companion') ||
-      this.isBlocklisted(appName, windowTitle, windowUrl, settings.blocklist)
-    ) {
+    // Skip Blip's own window, private/incognito browsers, Windows lock/UAC prompts, & blocklisted windows completely
+    if (this.shouldSkipWindow(windowInfo, settings.blocklist, process.pid)) {
       this.finalizeCurrentSegment();
+      this.lastCapturedWindow = null;
       return;
     }
 
@@ -341,11 +437,10 @@ export class CaptureManager {
               if (process.platform === 'win32' && process.env.BLIP_OCR_ENGINE !== 'tesseract') {
                 const fgOcr = await captureAndOcrForegroundWin(960);
                 if (fgOcr) {
-                  const fgTitleLower = (fgOcr.title || '').toLowerCase().trim();
                   if (
                     CaptureManager.isSystemLockOrUac(fgOcr.app, fgOcr.processPath) ||
-                    fgTitleLower === 'blip' ||
-                    fgTitleLower.startsWith('blip — your tiny workday buddy') ||
+                    CaptureManager.isSelfWindow(fgOcr.app, fgOcr.title) ||
+                    CaptureManager.isPrivateBrowserTitle(fgOcr.app, fgOcr.title) ||
                     this.isBlocklisted(fgOcr.app, fgOcr.title, undefined, settings.blocklist)
                   ) {
                     return null;
@@ -361,9 +456,16 @@ export class CaptureManager {
             };
 
             const snippet = await Promise.race([job(), timeoutPromise]);
-            if (snippet && !this.isStopped && !targetSegment.ocr_snippet && targetSegment.id) {
-              targetSegment.ocr_snippet = snippet;
-              this.updateDbSegmentOcr(targetSegment.id, snippet);
+            if (snippet && !this.isStopped) {
+              if (
+                this.isBlocklisted(appName, snippet, undefined, settings.blocklist) ||
+                CaptureManager.isPrivateBrowserOcr(appName, snippet)
+              ) {
+                this.scrubSegment(targetSegment.id);
+              } else if (!targetSegment.ocr_snippet && targetSegment.id) {
+                targetSegment.ocr_snippet = snippet;
+                this.updateDbSegmentOcr(targetSegment.id, snippet);
+              }
             }
           } catch (err) {
             logger.debug('[Capture] Async OCR failed:', err);

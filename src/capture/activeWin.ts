@@ -8,7 +8,9 @@ export interface WindowInfo {
   title: string;
   url?: string;
   processPath?: string;
+  pid?: number;
   isFullscreen?: boolean;
+  isPrivateBrowser?: boolean;
 }
 
 export interface ForegroundOcrResult {
@@ -112,6 +114,103 @@ public class WinBlip {
 [void][WinBlip]::SetProcessDPIAware()
 [WinBlip]::TrimMemory()
 
+Add-Type -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Windows.Automation;
+
+public class WinBlipPrivacy {
+    private static readonly Dictionary<long, bool> _cache = new Dictionary<long, bool>();
+    private static readonly HashSet<string> _browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+        "chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "waterfox", "arc", "chromium", "floorp", "librewolf"
+    };
+
+    private static bool TitleHasPrivateMarker(string s) {
+        if (string.IsNullOrEmpty(s)) return false;
+        string lower = s.ToLowerInvariant().Replace('\u2013', '-').Replace('\u2014', '-').Trim();
+        if (lower.Contains("incognito") || lower.Contains("inprivate") || lower.Contains("private browsing") || lower.Contains("private window")) {
+            return true;
+        }
+        return lower.EndsWith("(private)") || lower.EndsWith("[private]") || lower.EndsWith("- private");
+    }
+
+    private static bool IsPrivateButtonOrMenu(string s) {
+        if (string.IsNullOrEmpty(s)) return false;
+        string t = s.Trim();
+        return t.Equals("Incognito", StringComparison.OrdinalIgnoreCase) ||
+               t.StartsWith("Incognito", StringComparison.OrdinalIgnoreCase) ||
+               t.IndexOf("InPrivate", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               t.IndexOf("Private browsing", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               t.IndexOf("Private window", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               t.Equals("Private", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsPrivateBrowserWindow(IntPtr hwnd, string appName, string win32Title) {
+        if (hwnd == IntPtr.Zero || string.IsNullOrEmpty(appName)) return false;
+        string cleanApp = appName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            ? appName.Substring(0, appName.Length - 4)
+            : appName;
+        if (!_browsers.Contains(cleanApp)) return false;
+        if (TitleHasPrivateMarker(win32Title)) return true;
+
+        long key = hwnd.ToInt64();
+        bool cached;
+        if (_cache.TryGetValue(key, out cached)) return cached;
+
+        bool detected = false;
+        try {
+            AutomationElement root = AutomationElement.FromHandle(hwnd);
+            if (root != null) {
+                string rootName = "";
+                try { rootName = root.Current.Name ?? ""; } catch {}
+                if (TitleHasPrivateMarker(rootName)) {
+                    detected = true;
+                } else {
+                    var q = new Queue<Tuple<AutomationElement, int>>();
+                    q.Enqueue(Tuple.Create(root, 0));
+                    int visited = 0;
+                    while (q.Count > 0 && visited < 100 && !detected) {
+                        var cur = q.Dequeue();
+                        var el = cur.Item1;
+                        int d = cur.Item2;
+                        visited++;
+                        ControlType ct = null;
+                        string nm = "";
+                        try {
+                            ct = el.Current.ControlType;
+                            nm = el.Current.Name ?? "";
+                        } catch { continue; }
+                        if (ct == ControlType.Document) continue;
+                        if (d > 0 && (ct == ControlType.Pane || ct == ControlType.Window) && TitleHasPrivateMarker(nm)) {
+                            detected = true;
+                            break;
+                        }
+                        if ((ct == ControlType.Button || ct == ControlType.MenuItem) && IsPrivateButtonOrMenu(nm)) {
+                            detected = true;
+                            break;
+                        }
+                        if (d < 7) {
+                            AutomationElement child = null;
+                            try { child = TreeWalker.ControlViewWalker.GetFirstChild(el); } catch {}
+                            while (child != null) {
+                                q.Enqueue(Tuple.Create(child, d + 1));
+                                try { child = TreeWalker.ControlViewWalker.GetNextSibling(child); } catch { child = null; }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch {
+            detected = false;
+        }
+
+        if (_cache.Count >= 64) _cache.Clear();
+        _cache[key] = detected;
+        return detected;
+    }
+}
+"@ -ReferencedAssemblies UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
+
 $script:ocrReady = $false
 $script:ocrFailed = $false
 $script:ocrEngine = $null
@@ -207,11 +306,17 @@ function Read-FgMeta {
             $ch = $cb - $cy
         }
     }
+    $isPrivate = $false
+    try {
+        $isPrivate = [WinBlipPrivacy]::IsPrivateBrowserWindow($h, $appName, $sb.ToString())
+    } catch {}
     return @{
         title = $sb.ToString()
         app = $appName
         processPath = $procPath
+        pid = [int]$procId
         isFullscreen = $isFull
+        isPrivate = $isPrivate
         x = $cx; y = $cy; w = $cw; h = $ch
     }
 }
@@ -233,7 +338,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                     title = $meta.title
                     app = $meta.app
                     processPath = $meta.processPath
+                    pid = $meta.pid
                     isFullscreen = $meta.isFullscreen
+                    isPrivate = $meta.isPrivate
                 }
                 [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
             }
@@ -257,7 +364,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         try {
             $maxW = if ($parts.Length -ge 3 -and $parts[2]) { [int]$parts[2] } else { 960 }
             $meta = Read-FgMeta
-            if ($null -eq $meta -or $meta.w -lt 40 -or $meta.h -lt 40) {
+            if ($null -eq $meta -or $meta.isPrivate -or $meta.w -lt 40 -or $meta.h -lt 40) {
                 [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false}'))
                 continue
             }
@@ -386,7 +493,9 @@ async function queryPsHelper(): Promise<WindowInfo | null> {
       app: parsed.app || 'unknown',
       title: parsed.title || '',
       processPath: parsed.processPath || undefined,
-      isFullscreen: Boolean(parsed.isFullscreen)
+      pid: typeof parsed.pid === 'number' && parsed.pid > 0 ? parsed.pid : undefined,
+      isFullscreen: Boolean(parsed.isFullscreen),
+      isPrivateBrowser: Boolean(parsed.isPrivate)
     };
   }
   return null;

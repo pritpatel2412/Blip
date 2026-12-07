@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Shield, Sparkles, Check, ArrowRight, ArrowLeft } from 'lucide-react';
 import { PET_CATALOG } from '../shared/pets';
+import { parseBlocklistText } from '../shared/blocklist';
 
 interface OnboardingProps {
   onComplete: () => void;
@@ -60,10 +61,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
     }
     setLaunching(true);
     try {
-      const items = blocklistInput
-        .split(',')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
+      const items = parseBlocklistText(blocklistInput);
 
       if (groqKey.trim()) {
         await window.electronAPI.setApiKey('groq', groqKey.trim());

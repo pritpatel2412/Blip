@@ -385,6 +385,9 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
   if (updated.captureIntervalSec !== prev.captureIntervalSec) {
     captureManager.restart();
   }
+  if (JSON.stringify(updated.blocklist) !== JSON.stringify(prev.blocklist)) {
+    captureManager.handleBlocklistUpdated(updated.blocklist);
+  }
   if (updated.pauseHotkey !== prev.pauseHotkey) {
     registerGlobalShortcuts(updated.pauseHotkey);
   }

@@ -105,6 +105,11 @@ export function getSettings(): AppSettings {
 export function saveSettings(partial: Partial<AppSettings>): AppSettings {
   const current = getSettings();
   const updated: AppSettings = { ...current, ...partial };
+  if (Array.isArray(partial.blocklist)) {
+    updated.blocklist = partial.blocklist
+      .map((s) => String(s).replace(/[\u2013\u2014]/g, '-').trim().toLowerCase())
+      .filter(Boolean);
+  }
   if (partial.providerOrder && partial.providerOrder.length > 0) {
     updated.provider = partial.providerOrder[0];
   } else if (partial.provider && !partial.providerOrder) {

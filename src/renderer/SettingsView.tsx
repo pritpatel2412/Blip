@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw } from 'lucide-react';
 import { AppInfo, AppSettings, DailyUsageStat, LastPayloadInspection, LLMProviderName } from '../shared/types';
 import { PET_CATALOG } from '../shared/pets';
+import { parseBlocklistText } from '../shared/blocklist';
 
 interface SettingsProps {
   onClose: () => void;
@@ -33,6 +34,7 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
   const [rulesNotice, setRulesNotice] = useState('');
   const [blocklistText, setBlocklistText] = useState<string | null>(null);
   const blocklistTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingBlocklistRef = React.useRef<string | null>(null);
   const [appInfo, setAppInfo] = useState<AppInfo>({
     name: 'Blip',
     version: '1.0.0',
@@ -55,7 +57,15 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     });
     refreshStats();
     return () => {
-      if (blocklistTimerRef.current) clearTimeout(blocklistTimerRef.current);
+      if (blocklistTimerRef.current) {
+        clearTimeout(blocklistTimerRef.current);
+        blocklistTimerRef.current = null;
+      }
+      if (pendingBlocklistRef.current !== null) {
+        const parsed = parseBlocklistText(pendingBlocklistRef.current);
+        pendingBlocklistRef.current = null;
+        void window.electronAPI.saveSettings({ blocklist: parsed });
+      }
     };
   }, []);
 
@@ -226,7 +236,8 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
               <div>
                 <div style={{ fontWeight: 500, fontSize: 14, marginBottom: 4 }}>Blocklist Keywords</div>
                 <div className="caption-text" style={{ marginBottom: 8 }}>
-                  Matching windows are ignored completely (no screenshot, no OCR, no DB log).
+                  Matching windows are ignored completely (no screenshot, no OCR, no DB log). Incognito / InPrivate
+                  browser windows are also blocked automatically.
                 </div>
                 <textarea
                   rows={3}
@@ -235,31 +246,30 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                   onChange={(e) => {
                     const nextVal = e.target.value;
                     setBlocklistText(nextVal);
+                    pendingBlocklistRef.current = nextVal;
                     if (blocklistTimerRef.current) clearTimeout(blocklistTimerRef.current);
                     blocklistTimerRef.current = setTimeout(() => {
-                      handleSave({
-                        blocklist: nextVal
-                          .split(',')
-                          .map((s) => s.trim().toLowerCase())
-                          .filter(Boolean)
-                      });
-                    }, 450);
+                      blocklistTimerRef.current = null;
+                      pendingBlocklistRef.current = null;
+                      void handleSave({ blocklist: parseBlocklistText(nextVal) });
+                    }, 150);
                   }}
                   onBlur={() => {
                     if (blocklistTimerRef.current) {
                       clearTimeout(blocklistTimerRef.current);
                       blocklistTimerRef.current = null;
-                      const val = blocklistText ?? '';
-                      handleSave({
-                        blocklist: val
-                          .split(',')
-                          .map((s) => s.trim().toLowerCase())
-                          .filter(Boolean)
-                      });
+                    }
+                    if (pendingBlocklistRef.current !== null) {
+                      const val = pendingBlocklistRef.current;
+                      pendingBlocklistRef.current = null;
+                      void handleSave({ blocklist: parseBlocklistText(val) });
                     }
                   }}
                   style={{ fontFamily: 'monospace', fontSize: 12 }}
                 />
+                <div className="caption-text" style={{ fontSize: 11, marginTop: 6 }}>
+                  {settings.blocklist.length} active keywords · Separate with commas or newlines (saves automatically)
+                </div>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

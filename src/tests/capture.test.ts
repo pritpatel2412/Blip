@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { initDatabase, getDb, closeDatabase } from '../db/database';
 import { CaptureManager } from '../capture/captureManager';
 import { runOcr, terminateOcr, setOcrWorkerFactoryForTest, isOcrReady, markOcrRun } from '../capture/ocrWorker';
+import { parseBlocklistText } from '../shared/blocklist';
 
 describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
   beforeEach(async () => {
@@ -107,5 +108,74 @@ describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
     markOcrRun(t);
     assert.equal(isOcrReady(30, t + 5_000), false);
     assert.equal(isOcrReady(30, t + 31_000), true);
+  });
+
+  it('skips Blip self-windows regardless of hyphen or em-dash or PID', () => {
+    assert.equal(CaptureManager.isSelfWindow('Blip', 'Blip - Your tiny workday buddy'), true);
+    assert.equal(CaptureManager.isSelfWindow('electron', 'Blip — Your tiny workday buddy'), true);
+    assert.equal(CaptureManager.isSelfWindow('electron', 'Settings', 4242, 4242), true);
+    assert.equal(CaptureManager.isSelfWindow('Code', 'Visual Studio Code', 9999, 4242), false);
+  });
+
+  it('detects private/incognito browsers robustly without false-positiving normal pages with "private"', () => {
+    const cm = new CaptureManager();
+    const blocklist = ['incognito', 'inprivate', 'private browsing'];
+
+    // Chrome Incognito flagged via Windows UIA even though Win32 title hides "(Incognito)"
+    assert.equal(
+      cm.shouldSkipWindow(
+        {
+          app: 'chrome',
+          title: 'jailbreaks/DeepSeek/deepseek-4-1.md at main - GitHub - Google Chrome',
+          isPrivateBrowser: true
+        },
+        blocklist,
+        99999
+      ),
+      true
+    );
+
+    // Explicit private browser markers
+    assert.equal(CaptureManager.isPrivateBrowserTitle('msedge', 'Search - InPrivate - Microsoft Edge'), true);
+    assert.equal(CaptureManager.isPrivateBrowserTitle('firefox', 'Mozilla Firefox Private Browsing'), true);
+    assert.equal(CaptureManager.isPrivateBrowserTitle('brave', 'DeepSeek Chat - Brave (Private)'), true);
+
+    // Normal browser window whose webpage merely contains the word "Private" must NOT be false-positived
+    assert.equal(
+      CaptureManager.isPrivateBrowserTitle('chrome', 'My Private Notes - Google Docs - Google Chrome'),
+      false
+    );
+    assert.equal(
+      cm.shouldSkipWindow(
+        {
+          app: 'chrome',
+          title: 'My Private Notes - Google Docs - Google Chrome',
+          isPrivateBrowser: false
+        },
+        blocklist,
+        99999
+      ),
+      false
+    );
+  });
+
+  it('parses comma, newline, and semicolon custom blocklist words and matches searches/chats', () => {
+    const parsed = parseBlocklistText('incognito, deepseek\nchatgpt; Private Banking\nIncognito');
+    assert.deepEqual(parsed, ['incognito', 'deepseek', 'chatgpt', 'private banking']);
+
+    const cm = new CaptureManager();
+    assert.equal(
+      cm.isBlocklisted('chrome', 'deepseek-4-1.md - GitHub - Google Chrome', undefined, parsed),
+      true
+    );
+    assert.equal(
+      cm.isBlocklisted('msedge', 'How to bake bread - ChatGPT - Microsoft Edge', undefined, parsed),
+      true
+    );
+    assert.equal(
+      cm.isBlocklisted('chrome', 'TypeScript Docs - Google Chrome', undefined, parsed),
+      false
+    );
+    assert.equal(CaptureManager.isPrivateBrowserOcr('chrome', "You've gone incognito Pages you view in this tab..."), true);
   });
 });
