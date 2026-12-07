@@ -43,11 +43,11 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate }) => {
             WINDOWS 11 FOCUS ARCHITECTURE · 10 COMPANIONS
           </div>
           <h1 className="display-xl" style={{ marginBottom: 12 }}>
-            Calm focus tools on your taskbar.
+            MeetBlip (Blip Desktop) Features on Your Taskbar.
           </h1>
-          <p className="body-text" style={{ maxWidth: 660, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
-            Blip pairs passive local activity understanding with 10 pixel buddies, sprint timers, and quiet nightly
-            reviews—engineered for personal focus rather than noisy surveillance dashboards.
+          <p className="body-text" style={{ maxWidth: 680, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
+            MeetBlip (Blip Desktop) pairs passive local activity understanding with 10 pixel companions, 25/50m focus
+            sprints, and quiet nightly reviews—engineered for personal focus on Windows 11 rather than noisy telemetry.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">

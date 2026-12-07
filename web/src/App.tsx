@@ -4,21 +4,27 @@ import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
 import { FeaturesPage } from './pages/FeaturesPage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
+import { ArchitecturePage } from './pages/ArchitecturePage';
 import { AlternativesPage } from './pages/AlternativesPage';
+import { ComparePage } from './pages/ComparePage';
 import { FaqPage } from './pages/FaqPage';
 import { DownloadPage } from './pages/DownloadPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
-import { ROUTE_SEO, buildJsonLd, normalizeSiteUrl } from './data/seo';
+import { ENTITY_NAME, ROUTE_SEO, buildJsonLd, normalizeSiteUrl } from './data/seo';
 
 export function parseRoute(pathname: string): WebRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/features') return '/features';
   if (clean === '/how-it-works') return '/how-it-works';
-  if (clean === '/alternatives') return '/alternatives';
-  if (clean === '/faq') return '/faq';
-  if (clean === '/download') return '/download';
+  if (clean === '/architecture') return '/architecture';
   if (clean === '/privacy') return '/privacy';
+  if (clean === '/faq') return '/faq';
+  if (clean === '/alternatives') return '/alternatives';
+  if (clean === '/compare/activitywatch') return '/compare/activitywatch';
+  if (clean === '/compare/rescuetime') return '/compare/rescuetime';
+  if (clean === '/compare/manictime') return '/compare/manictime';
+  if (clean === '/download') return '/download';
   if (clean === '/terms') return '/terms';
   return '/';
 }
@@ -63,7 +69,7 @@ export const App: React.FC<AppProps> = ({ initialRoute, siteUrl }) => {
     document.title = seo.title;
     upsertMeta('meta[name="description"]', { name: 'description' }, seo.description);
     upsertMeta('meta[property="og:type"]', { property: 'og:type' }, seo.ogType);
-    upsertMeta('meta[property="og:site_name"]', { property: 'og:site_name' }, 'Blip Desktop');
+    upsertMeta('meta[property="og:site_name"]', { property: 'og:site_name' }, ENTITY_NAME);
     upsertMeta('meta[property="og:title"]', { property: 'og:title' }, seo.title);
     upsertMeta('meta[property="og:description"]', { property: 'og:description' }, seo.description);
     upsertMeta('meta[property="og:url"]', { property: 'og:url' }, canonicalUrl);
@@ -105,11 +111,15 @@ export const App: React.FC<AppProps> = ({ initialRoute, siteUrl }) => {
       <div style={{ flex: 1 }}>
         {route === '/' && <HomePage onNavigate={navigate} />}
         {route === '/features' && <FeaturesPage onNavigate={navigate} />}
+        {route === '/architecture' && <ArchitecturePage onNavigate={navigate} />}
         {route === '/how-it-works' && <HowItWorksPage onNavigate={navigate} />}
-        {route === '/alternatives' && <AlternativesPage onNavigate={navigate} />}
-        {route === '/faq' && <FaqPage onNavigate={navigate} />}
-        {route === '/download' && <DownloadPage onNavigate={navigate} />}
         {route === '/privacy' && <PrivacyPage onNavigate={navigate} />}
+        {route === '/faq' && <FaqPage onNavigate={navigate} />}
+        {route === '/alternatives' && <AlternativesPage onNavigate={navigate} />}
+        {route === '/compare/activitywatch' && <ComparePage slug="activitywatch" onNavigate={navigate} />}
+        {route === '/compare/rescuetime' && <ComparePage slug="rescuetime" onNavigate={navigate} />}
+        {route === '/compare/manictime' && <ComparePage slug="manictime" onNavigate={navigate} />}
+        {route === '/download' && <DownloadPage onNavigate={navigate} />}
         {route === '/terms' && <TermsPage onNavigate={navigate} />}
       </div>
       <Footer onNavigate={navigate} />

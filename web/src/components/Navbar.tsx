@@ -6,10 +6,14 @@ export type WebRoute =
   | '/'
   | '/features'
   | '/how-it-works'
-  | '/alternatives'
-  | '/faq'
-  | '/download'
+  | '/architecture'
   | '/privacy'
+  | '/faq'
+  | '/alternatives'
+  | '/compare/activitywatch'
+  | '/compare/rescuetime'
+  | '/compare/manictime'
+  | '/download'
   | '/terms';
 
 interface NavbarProps {
@@ -62,13 +66,14 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
     textDecoration: 'none',
     fontSize: 13,
     fontWeight: 500,
-    padding: '6px 12px',
+    padding: '6px 11px',
     borderRadius: 'var(--rounded-pill)',
     background: active ? 'var(--surface-2)' : 'transparent',
     boxShadow: active ? 'inset 0 0.5px 0 rgba(255, 255, 255, 0.14)' : 'none',
     transition: 'color 0.16s ease, background 0.16s ease, transform 0.16s ease',
     cursor: 'pointer',
-    border: 'none'
+    border: 'none',
+    whiteSpace: 'nowrap'
   });
 
   const handleNav = (e: React.MouseEvent, route: WebRoute) => {
@@ -79,7 +84,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
   return (
     <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
       <div className="web-container header-inner">
-        {/* Brand */}
         <a
           href="/"
           onClick={(e) => handleNav(e, '/')}
@@ -87,16 +91,17 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
         >
           <img
             src="/assets/brand/blip-logo-64.webp"
-            alt="Blip official desktop companion logo"
+            alt="MeetBlip (Blip Desktop) official companion logo"
             width={30}
             height={30}
             style={{ width: 30, height: 30, borderRadius: 8 }}
           />
-          <span style={{ fontWeight: 700, fontSize: 16, letterSpacing: '-0.025em' }}>Blip</span>
+          <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: '-0.025em' }}>
+            MeetBlip <span style={{ fontWeight: 500, fontSize: 12, color: 'var(--ink-muted)' }}>(Blip Desktop)</span>
+          </span>
         </a>
 
-        {/* Navigation Links */}
-        <nav aria-label="Primary navigation" className="nav-links-desktop" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <nav aria-label="Primary navigation" className="nav-links-desktop" style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <a href="/" onClick={(e) => handleNav(e, '/')} style={navLinkStyle(currentRoute === '/')}>
             Overview
           </a>
@@ -108,18 +113,25 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
             Features
           </a>
           <a
-            href="/how-it-works"
-            onClick={(e) => handleNav(e, '/how-it-works')}
-            style={navLinkStyle(currentRoute === '/how-it-works')}
+            href="/architecture"
+            onClick={(e) => handleNav(e, '/architecture')}
+            style={navLinkStyle(currentRoute === '/architecture' || currentRoute === '/how-it-works')}
           >
-            How It Works
+            Architecture
+          </a>
+          <a
+            href="/privacy"
+            onClick={(e) => handleNav(e, '/privacy')}
+            style={navLinkStyle(currentRoute === '/privacy')}
+          >
+            Privacy
           </a>
           <a
             href="/alternatives"
             onClick={(e) => handleNav(e, '/alternatives')}
-            style={navLinkStyle(currentRoute === '/alternatives')}
+            style={navLinkStyle(currentRoute === '/alternatives' || currentRoute.startsWith('/compare/'))}
           >
-            Alternatives
+            Compare
           </a>
           <a href="/faq" onClick={(e) => handleNav(e, '/faq')} style={navLinkStyle(currentRoute === '/faq')}>
             FAQ
@@ -133,7 +145,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
           </a>
         </nav>
 
-        {/* Primary White Pill CTA */}
         <div className="header-cta-desktop" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <a
             href={DIRECT_INSTALLER_URL}

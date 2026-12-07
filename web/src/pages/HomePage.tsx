@@ -18,7 +18,7 @@ import {
   RELEASES_LATEST_URL,
   GITHUB_REPO_URL
 } from '../data/companions';
-import { COMPARISON_ROWS, FAQ_ITEMS } from '../data/seo';
+import { COMPARISON_ROWS, DISAMBIGUATION_STATEMENT, FAQ_ITEMS, HOME_FAQ_COUNT } from '../data/seo';
 import { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
 
@@ -77,13 +77,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             </div>
 
             <h1 className="display-hero hero-stagger-2" style={{ marginBottom: 22 }}>
-              Your tiny workday buddy.
+              MeetBlip (Blip Desktop). Your tiny workday buddy.
             </h1>
 
-            <p className="body-text hero-stagger-3" style={{ maxWidth: 620, fontSize: 17, color: 'rgba(255,255,255,0.78)', marginBottom: 32 }}>
-              Blip watches your workflow silently in RAM, sits flush on your Windows taskbar with 10 pixel
-              companions, nudges gently when focus drifts, and compiles a private nightly summary — without a
-              single screenshot ever touching disk.
+            <p className="body-text hero-stagger-3" style={{ maxWidth: 660, fontSize: 17, color: 'rgba(255,255,255,0.8)', marginBottom: 32 }}>
+              MeetBlip (Blip Desktop) is an open-source, local-first AI focus companion for Windows 11. Keep one of 10
+              pixel companions on your taskbar, run RAM-only OCR with zero disk screenshots, lock in with 25/50m focus
+              sprints, and compile private nightly reviews.
             </p>
 
             {/* Primary Download & Secondary CTAs */}
@@ -425,10 +425,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <ScrollReveal>
             <div style={{ marginBottom: 22 }}>
               <h2 id="compare-heading" className="display-xl" style={{ marginBottom: 8 }}>
-                Blip vs. Cloud Time Trackers.
+                MeetBlip (Blip Desktop) vs. Cloud Time Trackers.
               </h2>
               <p className="caption-text" style={{ fontSize: 14 }}>
-                Why developers, writers, and students pick local RAM-only focus tracking over subscription SaaS monitors.
+                Why Windows 11 developers, writers, and students pick open-source RAM-only focus tracking over subscription SaaS monitors.
               </p>
             </div>
             <div className="comparison-table-wrap">
@@ -437,7 +437,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   <tr>
                     <th scope="col">Capability</th>
                     <th scope="col" style={{ color: 'var(--ink)' }}>
-                      Blip Desktop (Windows 11)
+                      MeetBlip (Blip Desktop · Windows 11)
                     </th>
                     <th scope="col">Typical Cloud Trackers</th>
                   </tr>
@@ -455,26 +455,59 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             </div>
             <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 18 }}>
               <a
-                href="/alternatives"
+                href="/compare/activitywatch"
                 onClick={(e) => {
                   e.preventDefault();
-                  onNavigate('/alternatives');
+                  onNavigate('/compare/activitywatch');
                 }}
                 className="framer-link"
                 style={{ fontSize: 13 }}
               >
-                Compare vs. RescueTime, Rize, ActivityWatch &amp; ManicTime →
+                vs ActivityWatch →
               </a>
               <a
-                href="/how-it-works"
+                href="/compare/rescuetime"
                 onClick={(e) => {
                   e.preventDefault();
-                  onNavigate('/how-it-works');
+                  onNavigate('/compare/rescuetime');
                 }}
                 className="framer-link"
                 style={{ fontSize: 13 }}
               >
-                Read technical OCR &amp; PII redaction architecture →
+                vs RescueTime →
+              </a>
+              <a
+                href="/compare/manictime"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/compare/manictime');
+                }}
+                className="framer-link"
+                style={{ fontSize: 13 }}
+              >
+                vs ManicTime →
+              </a>
+              <a
+                href="/architecture"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/architecture');
+                }}
+                className="framer-link"
+                style={{ fontSize: 13 }}
+              >
+                Inspect Open-Source Architecture →
+              </a>
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/privacy');
+                }}
+                className="framer-link"
+                style={{ fontSize: 13 }}
+              >
+                Read Privacy Guarantee →
               </a>
             </div>
           </ScrollReveal>
@@ -504,19 +537,22 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             </div>
           </ScrollReveal>
           <div className="two-col-grid">
-            {FAQ_ITEMS.slice(0, 4).map((item, idx) => (
-              <ScrollReveal key={item.id} delayMs={(idx % 2) * 65}>
+            {FAQ_ITEMS.slice(0, HOME_FAQ_COUNT).map((item, idx) => (
+              <ScrollReveal key={item.id} delayMs={(idx % 2) * 55}>
                 <article className="framer-card framer-card-hover" style={{ height: '100%' }}>
                   <h3 className="headline-sm" style={{ marginBottom: 8 }}>
                     {item.question}
                   </h3>
-                  <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.78)' }}>
+                  <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.82)' }}>
                     {item.directAnswer}
                   </p>
                 </article>
               </ScrollReveal>
             ))}
           </div>
+          <p className="caption-text" style={{ marginTop: 18, fontSize: 13, lineHeight: 1.55 }}>
+            {DISAMBIGUATION_STATEMENT}
+          </p>
         </div>
       </section>
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Download, ArrowRight } from 'lucide-react';
-import { FAQ_ITEMS } from '../data/seo';
+import { FAQ_ITEMS, DISAMBIGUATION_STATEMENT } from '../data/seo';
 import { APP_VERSION, DIRECT_INSTALLER_URL } from '../data/companions';
 import type { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
@@ -33,18 +33,18 @@ export const FaqPage: React.FC<FaqPageProps> = ({ onNavigate }) => {
             DIRECT ANSWERS &amp; TECHNICAL REFERENCE
           </div>
           <h1 className="display-xl" style={{ marginBottom: 12 }}>
-            Frequently Asked Questions.
+            MeetBlip (Blip Desktop) Frequently Asked Questions.
           </h1>
-          <p className="body-text" style={{ maxWidth: 680, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
-            Direct technical answers covering RAM-only local OCR, offline usage, API keys, Windows 11 system overhead,
-            SmartScreen, and how Blip differs from cloud trackers.
+          <p className="body-text" style={{ maxWidth: 700, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
+            Direct, verifiable answers covering entity disambiguation, RAM-only Windows WinRT and Tesseract OCR, zero
+            disk screenshots, focus sprints, 10 pixel companions, optional Groq/Gemini keys, and MIT source access.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-              <Download size={16} /> Download Blip v{APP_VERSION}
+              <Download size={16} /> Download MeetBlip v{APP_VERSION}
             </a>
-            <button type="button" onClick={() => onNavigate('/how-it-works')} className="btn-translucent">
-              Read How It Works <ArrowRight size={14} />
+            <button type="button" onClick={() => onNavigate('/architecture')} className="btn-translucent">
+              Inspect Architecture <ArrowRight size={14} />
             </button>
           </div>
         </header>
@@ -68,16 +68,30 @@ export const FaqPage: React.FC<FaqPageProps> = ({ onNavigate }) => {
         </section>
 
         <ScrollReveal>
+          <section className="framer-card" style={{ marginBottom: 20 }}>
+            <h2 className="headline-sm" style={{ marginBottom: 8 }}>
+              Brand Disambiguation Summary
+            </h2>
+            <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
+              {DISAMBIGUATION_STATEMENT}
+            </p>
+          </section>
+        </ScrollReveal>
+
+        <ScrollReveal>
           <section className="framer-card" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16 }}>
             <div>
               <h2 className="headline-sm" style={{ marginBottom: 4 }}>
-                Want technical proof or side-by-side comparisons?
+                Need technical proof or side-by-side comparisons?
               </h2>
-              <p className="caption-text">Explore our redaction architecture or compare Blip with RescueTime and ActivityWatch.</p>
+              <p className="caption-text">Explore our architecture, privacy model, or head-to-head guides.</p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <button type="button" onClick={() => onNavigate('/how-it-works')} className="btn-secondary">
-                How It Works <ArrowRight size={14} />
+              <button type="button" onClick={() => onNavigate('/privacy')} className="btn-secondary">
+                Privacy Policy <ArrowRight size={14} />
+              </button>
+              <button type="button" onClick={() => onNavigate('/compare/activitywatch')} className="btn-secondary">
+                vs ActivityWatch <ArrowRight size={14} />
               </button>
               <a href={DIRECT_INSTALLER_URL} className="btn-primary">
                 <Download size={15} /> Download Windows 11

@@ -31,10 +31,10 @@ export const TermsPage: React.FC<TermsPageProps> = ({ onNavigate }) => {
             <FileText size={15} /> TERMS OF SERVICE
           </div>
           <h1 className="display-xl" style={{ marginBottom: 10 }}>
-            Simple, fair terms.
+            MeetBlip (Blip Desktop) Terms of Service.
           </h1>
           <p className="caption-text" style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>
-            Effective Date: December 2, 2026 · Blip Desktop Companion
+            Effective Date: December 2, 2026 · MeetBlip (Blip Desktop) MIT Open-Source Software
           </p>
         </div>
 

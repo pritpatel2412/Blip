@@ -46,11 +46,11 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             WINDOWS 11 (x64) · RELEASE v{APP_VERSION}
           </div>
           <h1 className="display-xl" style={{ marginBottom: 12 }}>
-            Download Blip.
+            Download MeetBlip (Blip Desktop).
           </h1>
-          <p className="body-text" style={{ maxWidth: 620, marginBottom: 24 }}>
-            Install Blip with the Windows NSIS setup executable or run directly from open source in under a
-            minute. Zero paid subscriptions, zero tracking.
+          <p className="body-text" style={{ maxWidth: 640, marginBottom: 24 }}>
+            Install MeetBlip (Blip Desktop) with the Windows 11 NSIS setup executable or run directly from MIT open
+            source in under a minute. Zero paid subscriptions, zero tracking.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">

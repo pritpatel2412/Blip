@@ -33,18 +33,24 @@ export const AlternativesPage: React.FC<AlternativesPageProps> = ({ onNavigate }
             LOCAL-FIRST VS. CLOUD TIME TRACKERS
           </div>
           <h1 className="display-xl" style={{ marginBottom: 12 }}>
-            Compare Blip Alternatives.
+            MeetBlip (Blip Desktop) Alternatives &amp; Comparisons.
           </h1>
           <p className="body-text" style={{ maxWidth: 700, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
-            Comparing Blip Desktop against RescueTime, Rize, ActivityWatch, and ManicTime across data ownership,
-            offline functionality, RAM-only OCR, focus coaching, and MIT open-source licensing.
+            Comparing MeetBlip (Blip Desktop) against RescueTime, Rize, ActivityWatch, and ManicTime across data
+            ownership, offline functionality, RAM-only OCR, focus coaching, and MIT open-source licensing.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-              <Download size={16} /> Try Blip Free on Windows 11
+              <Download size={16} /> Try MeetBlip Free on Windows 11
             </a>
-            <button type="button" onClick={() => onNavigate('/features')} className="btn-translucent">
-              Explore Features <ArrowRight size={14} />
+            <button type="button" onClick={() => onNavigate('/compare/activitywatch')} className="btn-translucent">
+              vs ActivityWatch <ArrowRight size={14} />
+            </button>
+            <button type="button" onClick={() => onNavigate('/compare/rescuetime')} className="btn-translucent">
+              vs RescueTime <ArrowRight size={14} />
+            </button>
+            <button type="button" onClick={() => onNavigate('/compare/manictime')} className="btn-translucent">
+              vs ManicTime <ArrowRight size={14} />
             </button>
           </div>
         </header>

@@ -65,11 +65,12 @@ export const HowItWorksPage: React.FC<HowItWorksPageProps> = ({ onNavigate }) =>
             VERIFIED TECHNICAL ARCHITECTURE · RAM-ONLY OCR
           </div>
           <h1 className="display-xl" style={{ marginBottom: 12 }}>
-            How Blip protects every frame.
+            How MeetBlip (Blip Desktop) Protects Every Frame.
           </h1>
           <p className="body-text" style={{ maxWidth: 680, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
-            Privacy claims should match auditable code. Inspect the exact boundary between volatile RAM OCR, local
-            regex redaction, %APPDATA% SQLite persistence, and optional cloud AI requests.
+            MeetBlip (Blip Desktop) privacy claims map directly to auditable MIT code. Inspect the exact boundary
+            between volatile RAM OCR, local regex redaction, %APPDATA% SQLite persistence, and optional cloud AI
+            requests.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
