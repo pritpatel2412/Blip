@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   petName: 'Mochi',
   pauseHotkey: 'Ctrl+Alt+P',
   launchAtLogin: false,
+  autoCheckUpdates: true,
   language: 'en'
 };
 

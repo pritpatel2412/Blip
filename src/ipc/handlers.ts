@@ -11,6 +11,7 @@ import { payloadTracker } from '../main/privacy/payloadTracker';
 import { wipeAllUserData, getDb, onDataWipe } from '../db/database';
 import { perfEvent } from '../main/perf/perfInstrument';
 import { getAppVersionSafe } from '../main/migration';
+import { updaterManager } from '../main/updater';
 import { getLocalDateString } from '../shared/date';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
@@ -110,6 +111,10 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   goalManager.onCelebrate((msg) => {
     petStateMachine.triggerCelebrate(msg);
+  });
+
+  updaterManager.subscribe((status) => {
+    sendToWindow(getDashboardWindow(), IPC_CHANNELS.UPDATER_STATUS_CHANGED, status);
   });
 
   // Pet handlers
@@ -400,6 +405,18 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     version: getAppVersionSafe(app.getVersion(), app.getAppPath()),
     tagline: 'Blip. Your tiny workday buddy.'
   }));
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_GET_STATUS, () => {
+    return updaterManager.getStatus();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_CHECK, async () => {
+    return await updaterManager.checkForUpdates(true);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATER_INSTALL, () => {
+    return updaterManager.quitAndInstall();
+  });
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {
     const win = BrowserWindow.fromWebContents(event.sender);

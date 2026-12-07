@@ -2,6 +2,16 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.5] - 2026-12-07
+
+### Added
+- Automatic in-app background updates via `electron-updater` and GitHub Releases (`src/main/updater.ts`): checks cleanly 15s after launch and every 6h without blocking cold startup, downloads `.blockmap` delta updates quietly, notifies via the pet speech bubble / Dashboard banner / tray menu, and installs smoothly on **Restart & Update** (or app quit).
+- User controls for automatic updates in Onboarding (`Confirm Privacy Blocklist` step), **Settings → App & System** (`Automatically check and download Blip updates in the background`), and **Settings → About Blip** (**Check for Updates** / **Restart & Install**), plus `docs/NETWORK.md`.
+
+### Fixed
+- Standardized NSIS installer artifact naming to `Blip-Setup-${version}.${ext}` (`package.json`, `release.yml`, and website download links) so `latest.yml`, `.blockmap`, and GitHub Release download URLs match identically instead of mismatching spaces vs dots.
+- Added post-signing `sha512` and `size` refresh for `release/latest.yml` in `.github/workflows/release.yml` so SignPath-signed installers pass `electron-updater` checksum verification cleanly.
+
 ## [1.0.4] - 2026-12-07
 
 ### Fixed

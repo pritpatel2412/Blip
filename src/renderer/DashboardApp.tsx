@@ -10,7 +10,8 @@ import {
   Sparkles,
   Clock,
   Target,
-  TrendingUp
+  TrendingUp,
+  Download
 } from 'lucide-react';
 import {
   ActivitySegment,
@@ -21,7 +22,8 @@ import {
   PetState,
   ActivityCategory,
   HourlyFocusPoint,
-  CategoryBreakdownItem
+  CategoryBreakdownItem,
+  UpdateStatus
 } from '../shared/types';
 import { getLocalDateString } from '../shared/date';
 
@@ -190,6 +192,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const [petState, setPetState] = useState<PetState>('idle');
   const [isPaused, setIsPaused] = useState(false);
   const [segmentRenderLimit, setSegmentRenderLimit] = useState(40);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
 
   const mountAtRef = useRef(performance.now());
   const firstDataLoadLogged = useRef(false);
@@ -298,6 +301,13 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       );
     });
 
+    window.electronAPI.getUpdateStatus?.().then((s) => {
+      if (s) setUpdateStatus(s);
+    });
+    const unsubUpdate = window.electronAPI.onUpdateStatusChange?.((s) => {
+      setUpdateStatus(s);
+    });
+
     // Perf instrumentation: report long tasks + first data-ready time
     let longTaskObs: PerformanceObserver | null = null;
     try {
@@ -315,6 +325,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
       unsubPet();
+      if (unsubUpdate) unsubUpdate();
       if (longTaskObs) longTaskObs.disconnect();
     };
   }, []);
@@ -568,6 +579,39 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       {/* Main Scrollable Artboard */}
       <main style={{ flex: 1, overflowY: 'auto', padding: '28px 30px' }}>
         <div style={{ maxWidth: 1080, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {updateStatus?.state === 'downloaded' && (
+            <div
+              className="framer-card"
+              style={{
+                padding: '12px 18px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                borderColor: 'rgba(0, 153, 255, 0.35)',
+                background: 'rgba(0, 153, 255, 0.08)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                <Download size={15} color="var(--accent-blue)" />
+                <span>
+                  <strong style={{ color: 'var(--ink)' }}>
+                    Blip v{updateStatus.availableVersion || 'Update'}
+                  </strong>{' '}
+                  is downloaded and ready to install.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void window.electronAPI.installUpdate?.()}
+                className="btn-primary"
+                style={{ padding: '7px 14px', fontSize: 12, flexShrink: 0 }}
+              >
+                Restart &amp; Update
+              </button>
+            </div>
+          )}
+
           {/* TAB 1: TODAY */}
           {activeTab === 'timeline' && (
             <>

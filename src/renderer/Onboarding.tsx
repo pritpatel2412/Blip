@@ -20,6 +20,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
   const [blocklistInput, setBlocklistInput] = useState(
     '1password, bitwarden, keepass, lastpass, bank, chase, hdfc, icici, sbi, incognito, inprivate, private browsing'
   );
+  const [autoCheckUpdates, setAutoCheckUpdates] = useState(true);
   const [launchError, setLaunchError] = useState<string>('');
   const [launching, setLaunching] = useState<boolean>(false);
 
@@ -73,7 +74,8 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
         hasConsented: true,
         petId: selectedPet,
         petName: finalName,
-        blocklist: items
+        blocklist: items,
+        autoCheckUpdates
       });
 
       await window.electronAPI.updatePetProfile({
@@ -408,6 +410,29 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onComplete }) => {
                 style={{ fontFamily: 'monospace', fontSize: 12 }}
               />
             </div>
+
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                borderRadius: 'var(--rounded-md)',
+                background: 'var(--canvas)',
+                border: '1px solid var(--hairline-soft)',
+                cursor: 'pointer'
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={autoCheckUpdates}
+                onChange={(e) => setAutoCheckUpdates(e.target.checked)}
+                style={{ width: 16, height: 16, accentColor: 'var(--accent-blue)' }}
+              />
+              <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                Automatically check and download Blip updates from GitHub Releases (no tracking)
+              </span>
+            </label>
 
             {launchError && <div style={{ marginTop: 10, fontSize: 12, color: '#fb7185' }}>{launchError}</div>}
 

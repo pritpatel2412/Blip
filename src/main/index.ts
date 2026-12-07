@@ -14,6 +14,7 @@ import { llmManager } from './llm';
 import { initOcr, terminateOcr } from '../capture/ocrWorker';
 import { warmActiveWin } from '../capture/activeWin';
 import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
+import { updaterManager } from './updater';
 import { AppSettings } from '../shared/types';
 import { initPerfInstrument, perfEvent, flushPerf } from './perf/perfInstrument';
 import {
@@ -291,14 +292,27 @@ function updateTrayMenu() {
   const isPaused = captureManager.getIsPaused();
   const profile = petStateMachine.getProfile();
   const state = petStateMachine.getState();
-  const key = `${isPaused}|${profile.name}|${profile.mood}|${profile.level}|${state}`;
+  const upd = updaterManager.getStatus();
+  const key = `${isPaused}|${profile.name}|${profile.mood}|${profile.level}|${state}|${upd.state}|${upd.availableVersion || ''}`;
   if (key === lastTrayKey) return;
   lastTrayKey = key;
+
+  const updateReadyItem: Electron.MenuItemConstructorOptions[] =
+    upd.state === 'downloaded'
+      ? [
+          {
+            label: `⬆ Restart & Install v${upd.availableVersion || 'Update'}`,
+            click: () => updaterManager.quitAndInstall()
+          },
+          { type: 'separator' }
+        ]
+      : [];
 
   const contextMenu = Menu.buildFromTemplate([
     { label: `Blip: ${profile.name} (${state}${isPaused ? ' • paused' : ''})`, enabled: false },
     { label: `Mood: ${profile.mood}% | Level: ${profile.level}`, enabled: false },
     { type: 'separator' },
+    ...updateReadyItem,
     {
       label: isPaused ? '▶ Resume Tracking' : '⏸ Pause Tracking',
       click: () => captureManager.setPaused(!isPaused)
@@ -326,6 +340,18 @@ function updateTrayMenu() {
     {
       label: '⚙ Settings',
       click: () => createDashboardWindow('settings')
+    },
+    {
+      label: '🔄 Check for Updates',
+      click: () => {
+        void updaterManager.checkForUpdates(true).then((res) => {
+          if (res.state === 'up-to-date') {
+            petStateMachine.showSpeechBubble(`Already up to date (v${res.currentVersion}) ✓`, 3500);
+          } else if (res.state === 'error' && res.message) {
+            petStateMachine.showSpeechBubble(res.message, 4500);
+          }
+        });
+      }
     },
     { type: 'separator' },
     {
@@ -360,6 +386,7 @@ function createTray() {
 
   captureManager.onPauseChange(() => updateTrayMenu());
   petStateMachine.subscribe(() => updateTrayMenu());
+  updaterManager.subscribe(() => updateTrayMenu());
 }
 
 function registerGlobalShortcuts(pauseHotkey?: string) {
@@ -404,6 +431,9 @@ function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
       petId: updated.petId,
       name: updated.petName
     });
+  }
+  if ((updated.autoCheckUpdates !== false) !== (prev.autoCheckUpdates !== false)) {
+    updaterManager.setAutoCheckEnabled(updated.autoCheckUpdates !== false);
   }
 }
 
@@ -498,6 +528,7 @@ async function bootstrap() {
   captureManager.start();
   classifier.start();
   summaryManager.start();
+  updaterManager.start();
 
   // Perf-harness hooks (no-ops in production)
   if (process.env.BLIP_PERF_OPEN_DASHBOARD === '1') {
@@ -558,6 +589,7 @@ if (!gotTheLock) {
     classifier.stop();
     summaryManager.stop();
     petStateMachine.dispose();
+    updaterManager.dispose();
     terminateOcr();
     closeDatabase();
     flushPerf();

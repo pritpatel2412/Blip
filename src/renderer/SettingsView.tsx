@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw } from 'lucide-react';
-import { AppInfo, AppSettings, DailyUsageStat, LastPayloadInspection, LLMProviderName } from '../shared/types';
+import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw, Download } from 'lucide-react';
+import { AppInfo, AppSettings, DailyUsageStat, LastPayloadInspection, LLMProviderName, UpdateStatus } from '../shared/types';
 import { PET_CATALOG } from '../shared/pets';
 import { parseBlocklistText } from '../shared/blocklist';
 
@@ -40,6 +40,7 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     version: '1.0.0',
     tagline: 'Blip. Your tiny workday buddy.'
   });
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
 
   const refreshStats = () => {
     window.electronAPI.hasApiKey('groq').then(setHasGroqKey);
@@ -55,8 +56,15 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     window.electronAPI.getAppInfo?.().then((info) => {
       if (info) setAppInfo(info);
     });
+    window.electronAPI.getUpdateStatus?.().then((s) => {
+      if (s) setUpdateStatus(s);
+    });
+    const unsubUpdate = window.electronAPI.onUpdateStatusChange?.((s) => {
+      setUpdateStatus(s);
+    });
     refreshStats();
     return () => {
+      if (unsubUpdate) unsubUpdate();
       if (blocklistTimerRef.current) {
         clearTimeout(blocklistTimerRef.current);
         blocklistTimerRef.current = null;
@@ -690,6 +698,18 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
               />
               <span style={{ fontSize: 13, fontWeight: 500 }}>Launch Blip automatically at Windows login</span>
             </label>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={settings.autoCheckUpdates !== false}
+                onChange={(e) => handleSave({ autoCheckUpdates: e.target.checked })}
+                style={{ width: 16, height: 16, accentColor: 'var(--accent-blue)' }}
+              />
+              <span style={{ fontSize: 13, fontWeight: 500 }}>
+                Automatically check and download Blip updates in the background
+              </span>
+            </label>
           </div>
 
           {/* SECTION 4: AUDIT & WIPE */}
@@ -711,9 +731,9 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
             </div>
           </div>
 
-          {/* SECTION 5: ABOUT BLIP */}
+          {/* SECTION 5: ABOUT BLIP & UPDATES */}
           <div className="framer-card" style={{ padding: 24 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <img
                   src="./assets/brand/blip-logo.png"
@@ -727,20 +747,64 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                   <p className="caption-text">{appInfo.tagline}</p>
                 </div>
               </div>
-              <span
-                className="tnum"
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span
+                  className="tnum"
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--ink-secondary)',
+                    background: 'var(--surface-2)',
+                    padding: '4px 10px',
+                    borderRadius: 'var(--rounded-pill)',
+                    border: '1px solid var(--hairline-soft)'
+                  }}
+                >
+                  v{appInfo.version}
+                </span>
+                {updateStatus?.state === 'downloaded' ? (
+                  <button
+                    type="button"
+                    onClick={() => void window.electronAPI.installUpdate?.()}
+                    className="btn-primary"
+                    style={{ fontSize: 12, padding: '7px 14px' }}
+                  >
+                    <Download size={13} /> Restart &amp; Install v{updateStatus.availableVersion}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void window.electronAPI.checkForUpdates?.()}
+                    disabled={updateStatus?.state === 'checking' || updateStatus?.state === 'downloading'}
+                    className="btn-secondary"
+                    style={{ fontSize: 12, padding: '7px 14px' }}
+                  >
+                    <RefreshCw size={13} />{' '}
+                    {updateStatus?.state === 'checking'
+                      ? 'Checking...'
+                      : updateStatus?.state === 'downloading'
+                      ? `Downloading ${updateStatus.progressPercent ?? 0}%`
+                      : 'Check for Updates'}
+                  </button>
+                )}
+              </div>
+            </div>
+            {updateStatus?.message && (
+              <div
+                className="caption-text"
                 style={{
+                  marginTop: 12,
                   fontSize: 12,
-                  color: 'var(--ink-secondary)',
-                  background: 'var(--surface-2)',
-                  padding: '4px 10px',
-                  borderRadius: 'var(--rounded-pill)',
-                  border: '1px solid var(--hairline-soft)'
+                  color:
+                    updateStatus.state === 'error'
+                      ? '#fb7185'
+                      : updateStatus.state === 'downloaded'
+                      ? 'var(--accent-blue)'
+                      : 'var(--ink-muted)'
                 }}
               >
-                v{appInfo.version}
-              </span>
-            </div>
+                {updateStatus.message}
+              </div>
+            )}
           </div>
         </div>
       </main>

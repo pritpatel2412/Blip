@@ -1,6 +1,6 @@
 {
   "name": "blip",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Blip. Your tiny workday buddy.",
   "author": "Prit Patel",
   "license": "MIT",
@@ -50,7 +50,7 @@
       "signExecutable": false
     },
     "nsis": {
-      "artifactName": "Blip Setup ${version}.${ext}",
+      "artifactName": "Blip-Setup-${version}.${ext}",
       "shortcutName": "Blip",
       "installerIcon": "assets/brand/icon.ico",
       "uninstallerIcon": "assets/brand/icon.ico",
@@ -58,11 +58,19 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "pritpatel2412",
+        "repo": "Blip"
+      }
+    ],
     "npmRebuild": false
   },
   "dependencies": {
     "active-win": "^8.2.1",
     "better-sqlite3": "^12.11.1",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^1.84.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

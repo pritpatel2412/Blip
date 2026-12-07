@@ -105,6 +105,7 @@ export interface AppSettings {
   petName: string;                 // default "Mochi"
   pauseHotkey: string;             // default "Ctrl+Alt+P"
   launchAtLogin: boolean;          // default false
+  autoCheckUpdates?: boolean;      // default true (opt-out in Onboarding/Settings)
   language: string;                // default "en"
   overlayPosition?: { x: number; y: number };
 }
@@ -186,4 +187,23 @@ export interface AppInfo {
   name: string;
   version: string;
   tagline: string;
+}
+
+export type UpdateState =
+  | 'idle'
+  | 'disabled'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'up-to-date'
+  | 'error';
+
+export interface UpdateStatus {
+  state: UpdateState;
+  currentVersion: string;
+  availableVersion?: string;
+  progressPercent?: number;
+  lastCheckedAt?: number;
+  message?: string;
 }

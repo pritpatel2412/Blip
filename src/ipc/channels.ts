@@ -45,5 +45,10 @@ export const IPC_CHANNELS = {
   WINDOW_QUIT: 'window:quit',
   APP_GET_INFO: 'app:getInfo',
 
+  UPDATER_GET_STATUS: 'updater:getStatus',
+  UPDATER_CHECK: 'updater:check',
+  UPDATER_INSTALL: 'updater:install',
+  UPDATER_STATUS_CHANGED: 'updater:statusChanged',
+
   PERF_LOG: 'perf:log'
 };

@@ -19,7 +19,7 @@
 - **Built-in Focus Sprints:** Launch `25m` or `50m` timed focus sprints from the taskbar companion menu, system tray, or Dashboard.
 - **Real-Time Local Timeline:** View today's Focus Score (scaled smoothly by active hours with `<10s` alt-tab bounce filtering), active duration, context switches, category breakdown, hourly focus cadence, and classified activity stream inside the local Dashboard.
 - **Nightly Reflections & Weekly Reviews:** At `22:00` local time (with automatic catch-up on launch if your laptop was asleep or off), Blip compiles daily wins, attention pulls, hourly peaks, and week-over-week comparisons using offline code templates or an optional user-supplied API key.
-- **Offline-First Operation:** Core window polling, expanded local dev/AI classification rules (`rules.json`), focus sprints, drift nudges, and template-based nightly/weekly summaries run `100%` offline with no account or API key required — and zero external runtime downloads needed after installing.
+- **Offline-First Operation & Auto-Updates:** Core window polling, expanded local dev/AI classification rules (`rules.json`), focus sprints, drift nudges, and template-based nightly/weekly summaries run `100%` offline with no account or API key required — and zero external runtime downloads needed after installing. Optional automatic in-app updates via GitHub Releases (`electron-updater`, `.blockmap` deltas) keep Blip current cleanly and can be toggled anytime in Onboarding or Settings.
 
 ---
 
@@ -80,7 +80,7 @@ Without an API key, zero bytes leave your machine for AI features. When an API k
 ## Windows Compatibility & Controls
 
 - **Supported OS:** Windows 11 (64-bit / `x64`). The Electron app uses Win32 active-window inspection (`src/capture/activeWin.ts`), Windows DPAPI key storage (`safeStorage`), and inbox Windows WinRT OCR (`Windows.Media.Ocr`).
-- **Installer Signing Advisory:** Community NSIS installers (`Blip Setup <version>.exe`) are unsigned pending SignPath Foundation code signing and may trigger a Windows SmartScreen prompt. Choose **More info → Run anyway** or build and launch directly from this MIT repository.
+- **Installer Signing Advisory:** Community NSIS installers (`Blip-Setup-<version>.exe`) are unsigned pending SignPath Foundation code signing and may trigger a Windows SmartScreen prompt. Choose **More info → Run anyway** or build and launch directly from this MIT repository.
 
 ### Taskbar & Hotkey Controls
 
@@ -143,7 +143,7 @@ npm test
 # Compile better-sqlite3 for the local Electron ABI (also invoked automatically by `npm run dist`)
 npm run rebuild
 
-# Build unsigned Windows 11 NSIS installer -> release/Blip Setup <version>.exe
+# Build unsigned Windows 11 NSIS installer -> release/Blip-Setup-<version>.exe
 npm run dist
 ```
 

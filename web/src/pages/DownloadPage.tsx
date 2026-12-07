@@ -54,14 +54,14 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-              <Download size={16} /> Download Blip Setup {APP_VERSION}.exe
+              <Download size={16} /> Download Blip-Setup-{APP_VERSION}.exe
             </a>
             <a href={RELEASES_LATEST_URL} target="_blank" rel="noreferrer" className="btn-translucent">
               View Release Notes <ExternalLink size={14} />
             </a>
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', borderTop: '1px solid rgba(255,255,255,0.18)', paddingTop: 12 }}>
-            <strong>New in v{APP_VERSION}:</strong> Smooth active-hour Focus Score scaling &amp; offline dev/AI rules · Windows UIA Incognito &amp; InPrivate shield · Post-OCR blocklist scrubbing · Native WinRT OCR &amp; 19× faster SQLite WAL · DPI-locked taskbar bounds (<code style={{ color: '#fff' }}>Ctrl+Alt+R</code>)
+            <strong>New in v{APP_VERSION}:</strong> Automatic in-app background updates via GitHub Releases (one-click Restart &amp; Update) · Smooth active-hour Focus Score scaling &amp; offline dev/AI rules · Windows UIA Incognito &amp; InPrivate shield · Native WinRT OCR &amp; 19× faster SQLite WAL
           </div>
         </div>
 

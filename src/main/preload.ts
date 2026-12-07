@@ -13,6 +13,7 @@ import type {
   PetProfile,
   PetStatePayload,
   TimelineResponse,
+  UpdateStatus,
   WeeklyReviewData
 } from '../shared/types';
 
@@ -90,6 +91,14 @@ const api = {
     return () => ipcRenderer.removeListener('route:navigate', listener);
   },
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:getInfo'),
+  getUpdateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:getStatus'),
+  checkForUpdates: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:check'),
+  installUpdate: (): Promise<boolean> => ipcRenderer.invoke('updater:install'),
+  onUpdateStatusChange: (callback: (status: UpdateStatus) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, status: UpdateStatus) => callback(status);
+    ipcRenderer.on('updater:statusChanged', listener);
+    return () => ipcRenderer.removeListener('updater:statusChanged', listener);
+  },
   quitApp: () => ipcRenderer.send('window:quit'),
 
   // Performance instrumentation (no-op unless BLIP_PERF_DIR is set in main)
