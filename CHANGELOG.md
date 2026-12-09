@@ -2,6 +2,13 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.6] - 2026-12-09
+
+### Added
+- **Year in Blips** lazy-loaded Dashboard tab (`src/main/activity/*`, `src/renderer/activity/*`, `src/strings/year-in-blips.en.json`): a 53-week Monday-start local dark-mode activity heatmap over existing SQLite data (`segments`, `goals`, `daily_summaries`, `settings.yearInBlips`) with zero schema changes.
+- Metric segmented toggle (`Focus minutes` | `Goals done`), self-calibrated quartile levels (`15m` minimum, fixed fallback under 8 active days), level legend (`napping`, `warming up`, `cruising`, `in the zone`, `legend`), hollow dotted squares for days with zero recorded activity, and "How is this counted?" popover.
+- Streak tracking (configurable threshold defaulting to `30m`), best-day pet crown, one-time `7`/`14`/`30`-day celebrate pose milestones, offline pet messages, stats cards, keyboard arrow navigation, clicked-day drilldown panel (hourly bars, Focus Score, goals done, nightly recap), Settings off switch, and privacy-allowlisted PNG share card (`Save as image`).
+
 ## [1.0.5] - 2026-12-07
 
 ### Added

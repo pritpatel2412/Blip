@@ -1,0 +1,75 @@
+{
+  "tabLabel": "Year in Blips",
+  "title": "Your Year in Blips",
+  "subtitle": "Daily rhythm built locally from your activity history",
+  "emptyTitle": "Your Year in Blips starts here",
+  "emptyBody": "Your first square appears after today's first focus session.",
+  "metrics": {
+    "focusMinutes": "Focus minutes",
+    "goalsDone": "Goals done"
+  },
+  "howCounted": {
+    "button": "How is this counted?",
+    "title": "How Blip counts each day",
+    "focusRule": "Focus minutes count time spent in your active goals' categories or app keywords (or Coding, Writing, and Learning when no goals are set), matching your daily summaries.",
+    "goalsRule": "Goals done counts completed daily goals vs total goals planned for that date.",
+    "levelsRule": "Levels 1–4 adapt to your own non-zero days over the last 365 days using quartiles (with a 15-minute minimum for Level 1). With fewer than 8 active days, fixed starter thresholds are used.",
+    "emptyDaysRule": "Hollow dotted squares mean no activity was recorded that day — Blip may have been paused, or your PC was off.",
+    "privacyNote": "Computed 100% locally in SQLite. Never uploads titles, URLs, or goal text."
+  },
+  "levels": {
+    "lessLabel": "Less",
+    "moreLabel": "More",
+    "noDataLabel": "No activity recorded",
+    "noDataSub": "Blip may have been paused, or the PC was off.",
+    "names": {
+      "0": "napping",
+      "1": "warming up",
+      "2": "cruising",
+      "3": "in the zone",
+      "4": "legend"
+    }
+  },
+  "stats": {
+    "currentStreak": "Current streak",
+    "longestStreak": "Longest streak",
+    "bestDay": "Best day",
+    "totalHours": "Total focus",
+    "bestWeekday": "Best weekday",
+    "busiestHour": "Busiest hour",
+    "daysUnit": "d",
+    "hoursUnit": "h"
+  },
+  "petMessages": {
+    "milestone7": "{{pet}} is celebrating a 7-day focus streak!",
+    "milestone14": "{{pet}} can't believe 14 straight focus days!",
+    "milestone30": "{{pet}} crowns a 30-day focus streak!",
+    "bestWeekday": "{{pet}} is proud of your {{weekday}}",
+    "bestDayFallback": "{{pet}} remembers your {{hours}}h best day",
+    "default": "{{pet}} is cheering on every steady block"
+  },
+  "dayPanel": {
+    "selectPrompt": "Click or press Enter on any day square to inspect its hourly cadence.",
+    "noActivityHeading": "No activity recorded",
+    "noActivityBody": "Blip may have been paused, or the PC was off.",
+    "hourlyTitle": "Focus minutes by hour",
+    "focusScoreLabel": "Focus Score",
+    "goalsLabel": "Goals completed",
+    "recapTitle": "Nightly recap",
+    "noRecap": "No nightly recap was saved for this date.",
+    "closeLabel": "Close day details"
+  },
+  "share": {
+    "button": "Save as image",
+    "saving": "Saving card...",
+    "saved": "Saved PNG share card",
+    "privacyHint": "Exports dates, totals, levels, and streaks only — never titles, URLs, or goal text.",
+    "cardSubtitle": "YEAR IN BLIPS"
+  },
+  "settings": {
+    "sectionTitle": "Year in Blips",
+    "enableLabel": "Show \"Year in Blips\" tab in Dashboard",
+    "streakThresholdLabel": "Daily streak minimum (focus minutes)",
+    "whyExplanation": "Why: Controls whether the yearly heatmap tab appears and how many on-goal focus minutes count toward your daily streak (default 30 min)."
+  }
+}

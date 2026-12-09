@@ -108,6 +108,11 @@ export interface AppSettings {
   autoCheckUpdates?: boolean;      // default true (opt-out in Onboarding/Settings)
   language: string;                // default "en"
   overlayPosition?: { x: number; y: number };
+  yearInBlips?: {
+    enabled: boolean;
+    streakThresholdMin: number;
+    shownStreakMilestones: number[];
+  };
 }
 
 export interface RedactionResult {

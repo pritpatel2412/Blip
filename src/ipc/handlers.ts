@@ -12,6 +12,11 @@ import { wipeAllUserData, getDb, onDataWipe } from '../db/database';
 import { perfEvent } from '../main/perf/perfInstrument';
 import { getAppVersionSafe } from '../main/migration';
 import { updaterManager } from '../main/updater';
+import {
+  handleYearInBlipsRequest,
+  isValidDashboardSender,
+  parseYearInBlipsRequest
+} from '../main/activity';
 import { getLocalDateString } from '../shared/date';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
@@ -416,6 +421,14 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   ipcMain.handle(IPC_CHANNELS.UPDATER_INSTALL, () => {
     return updaterManager.quitAndInstall();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ACTIVITY_YEAR_GRAPH, async (event, rawReq: unknown) => {
+    if (!isValidDashboardSender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for Year in Blips.');
+    }
+    const req = parseYearInBlipsRequest(rawReq);
+    return await handleYearInBlipsRequest(req, getDashboardWindow);
   });
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {

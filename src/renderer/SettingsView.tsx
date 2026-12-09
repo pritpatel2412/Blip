@@ -3,6 +3,7 @@ import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw,
 import { AppInfo, AppSettings, DailyUsageStat, LastPayloadInspection, LLMProviderName, UpdateStatus } from '../shared/types';
 import { PET_CATALOG } from '../shared/pets';
 import { parseBlocklistText } from '../shared/blocklist';
+import ybStrings from '../strings/year-in-blips.en.json';
 
 interface SettingsProps {
   onClose: () => void;
@@ -710,6 +711,55 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 Automatically check and download Blip updates in the background
               </span>
             </label>
+
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--hairline-soft)' }}>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{ybStrings.settings.sectionTitle}</div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={settings.yearInBlips?.enabled !== false}
+                  onChange={(e) =>
+                    handleSave({
+                      yearInBlips: {
+                        enabled: e.target.checked,
+                        streakThresholdMin: settings.yearInBlips?.streakThresholdMin ?? 30,
+                        shownStreakMilestones: settings.yearInBlips?.shownStreakMilestones ?? []
+                      }
+                    })
+                  }
+                  style={{ width: 16, height: 16, accentColor: '#FF6B4A' }}
+                />
+                <span style={{ fontSize: 13, fontWeight: 500 }}>{ybStrings.settings.enableLabel}</span>
+              </label>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 10 }}>
+                <label className="caption-text" htmlFor="yb-streak-threshold">
+                  {ybStrings.settings.streakThresholdLabel}
+                </label>
+                <input
+                  id="yb-streak-threshold"
+                  type="number"
+                  min={5}
+                  max={240}
+                  className="framer-input"
+                  style={{ width: 88 }}
+                  value={settings.yearInBlips?.streakThresholdMin ?? 30}
+                  onChange={(e) =>
+                    handleSave({
+                      yearInBlips: {
+                        enabled: settings.yearInBlips?.enabled !== false,
+                        streakThresholdMin: Number(e.target.value) || 30,
+                        shownStreakMilestones: settings.yearInBlips?.shownStreakMilestones ?? []
+                      }
+                    })
+                  }
+                />
+              </div>
+
+              <div className="caption-text" style={{ fontSize: 11, marginTop: 8 }}>
+                {ybStrings.settings.whyExplanation}
+              </div>
+            </div>
           </div>
 
           {/* SECTION 4: AUDIT & WIPE */}

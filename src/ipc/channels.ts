@@ -50,5 +50,7 @@ export const IPC_CHANNELS = {
   UPDATER_INSTALL: 'updater:install',
   UPDATER_STATUS_CHANGED: 'updater:statusChanged',
 
+  ACTIVITY_YEAR_GRAPH: 'activity:yearGraph',
+
   PERF_LOG: 'perf:log'
 };

@@ -49,7 +49,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pauseHotkey: 'Ctrl+Alt+P',
   launchAtLogin: false,
   autoCheckUpdates: true,
-  language: 'en'
+  language: 'en',
+  yearInBlips: {
+    enabled: true,
+    streakThresholdMin: 30,
+    shownStreakMilestones: []
+  }
 };
 
 let settingsCache: AppSettings | null = null;
@@ -80,6 +85,13 @@ export function getSettings(): AppSettings {
   try {
     const parsed = JSON.parse(row.value);
     const merged: AppSettings = { ...DEFAULT_SETTINGS, ...parsed };
+    merged.yearInBlips = {
+      enabled: parsed?.yearInBlips?.enabled !== false,
+      streakThresholdMin: Math.max(5, Math.min(240, Math.round(Number(parsed?.yearInBlips?.streakThresholdMin ?? 30)))),
+      shownStreakMilestones: Array.isArray(parsed?.yearInBlips?.shownStreakMilestones)
+        ? parsed.yearInBlips.shownStreakMilestones.map(Number).filter(Number.isFinite).slice(0, 10)
+        : []
+    };
     if (!Array.isArray(merged.providerOrder) || merged.providerOrder.length === 0) {
       merged.providerOrder = [merged.provider, 'gemini', 'null'].filter(
         (v, i, arr) => arr.indexOf(v) === i
@@ -106,6 +118,18 @@ export function getSettings(): AppSettings {
 export function saveSettings(partial: Partial<AppSettings>): AppSettings {
   const current = getSettings();
   const updated: AppSettings = { ...current, ...partial };
+  if (partial.yearInBlips) {
+    const prevYb = current.yearInBlips || DEFAULT_SETTINGS.yearInBlips!;
+    const rawThreshold = partial.yearInBlips.streakThresholdMin ?? prevYb.streakThresholdMin;
+    const rawMilestones = partial.yearInBlips.shownStreakMilestones ?? prevYb.shownStreakMilestones;
+    updated.yearInBlips = {
+      enabled: partial.yearInBlips.enabled ?? prevYb.enabled,
+      streakThresholdMin: Math.max(5, Math.min(240, Math.round(Number(rawThreshold) || 30))),
+      shownStreakMilestones: Array.isArray(rawMilestones)
+        ? Array.from(new Set(rawMilestones.map(Number).filter(Number.isFinite))).slice(0, 10)
+        : []
+    };
+  }
   if (Array.isArray(partial.blocklist)) {
     updated.blocklist = partial.blocklist
       .map((s) => String(s).replace(/[\u2013\u2014]/g, '-').trim().toLowerCase())

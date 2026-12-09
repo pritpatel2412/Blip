@@ -16,6 +16,7 @@ import type {
   UpdateStatus,
   WeeklyReviewData
 } from '../shared/types';
+import type { YearInBlipsIpcRequest } from '../main/activity/types';
 
 // Keep channel literals inline and types via `import type` so preload works under Chromium sandbox: true
 const api = {
@@ -63,6 +64,7 @@ const api = {
     ipcRenderer.invoke('summary:generateDaily', date),
   getWeeklyReview: (): Promise<WeeklyReviewData> => ipcRenderer.invoke('summary:getWeekly'),
   getTodayTimeline: (): Promise<TimelineResponse> => ipcRenderer.invoke('timeline:getToday'),
+  yearInBlips: (req: YearInBlipsIpcRequest): Promise<any> => ipcRenderer.invoke('activity:yearGraph', req),
 
   // Settings & Privacy
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke('settings:get'),

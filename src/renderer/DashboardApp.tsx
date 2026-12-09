@@ -26,6 +26,9 @@ import {
   UpdateStatus
 } from '../shared/types';
 import { getLocalDateString } from '../shared/date';
+import ybStrings from '../strings/year-in-blips.en.json';
+
+const YearInBlipsTab = React.lazy(() => import('./activity/YearInBlipsTab'));
 
 interface DashboardProps {
   onOpenSettings: () => void;
@@ -69,7 +72,8 @@ const DASHBOARD_TABS = [
   { id: 'timeline', label: 'Today' },
   { id: 'goals', label: 'Goals & Focus' },
   { id: 'summary', label: 'Nightly' },
-  { id: 'weekly', label: 'Weekly' }
+  { id: 'weekly', label: 'Weekly' },
+  { id: 'year', label: ybStrings.tabLabel }
 ] as const;
 
 const ROW_STYLE: React.CSSProperties = {
@@ -147,7 +151,8 @@ const SegmentRow = React.memo<{ seg: ActivitySegment }>(({ seg }) => (
 ));
 
 export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
-  const [activeTab, setActiveTab] = useState<'timeline' | 'goals' | 'summary' | 'weekly'>('timeline');
+  const [activeTab, setActiveTab] = useState<'timeline' | 'goals' | 'summary' | 'weekly' | 'year'>('timeline');
+  const [showYearTab, setShowYearTab] = useState<boolean>(true);
 
   const [timeline, setTimeline] = useState<{
     date: string;
@@ -299,6 +304,13 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
           ? prev
           : p.profile
       );
+    });
+
+    window.electronAPI.getSettings?.().then((s) => {
+      if (s?.yearInBlips?.enabled === false) {
+        setShowYearTab(false);
+        setActiveTab((prev) => (prev === 'year' ? 'timeline' : prev));
+      }
     });
 
     window.electronAPI.getUpdateStatus?.().then((s) => {
@@ -530,7 +542,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
             border: '1px solid var(--hairline-soft)'
           }}
         >
-          {DASHBOARD_TABS.map((tab) => {
+          {DASHBOARD_TABS.filter((tab) => tab.id !== 'year' || showYearTab).map((tab) => {
             const selected = activeTab === tab.id;
             return (
               <button
@@ -545,6 +557,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                   fontSize: 13,
                   fontWeight: 500,
                   letterSpacing: '-0.01em',
+                  whiteSpace: 'nowrap',
                   cursor: 'pointer',
                   transition: 'background 0.15s ease, color 0.15s ease'
                 }}
@@ -1304,6 +1317,18 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                 </>
               )}
             </>
+          )}
+          {/* TAB 5: YEAR IN BLIPS (lazy loaded) */}
+          {activeTab === 'year' && showYearTab && (
+            <React.Suspense
+              fallback={
+                <div className="framer-card" style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                  Loading {ybStrings.tabLabel}...
+                </div>
+              }
+            >
+              <YearInBlipsTab />
+            </React.Suspense>
           )}
         </div>
       </main>

@@ -1,0 +1,119 @@
+.yb-root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: #F6F3EE;
+}
+
+.yb-card {
+  background: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.yb-square {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.12s ease, outline-color 0.12s ease;
+  flex-shrink: 0;
+}
+
+.yb-square:hover {
+  transform: scale(1.18);
+  z-index: 2;
+}
+
+.yb-square:focus-visible {
+  outline: 2px solid #F6F3EE;
+  outline-offset: 2px;
+  z-index: 3;
+}
+
+.yb-square--selected {
+  outline: 2px solid #F6F3EE;
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.yb-square--l0 {
+  background: #1A1A22;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.yb-square--no-data {
+  background: transparent;
+  border: 1.5px dashed rgba(246, 243, 238, 0.28);
+}
+
+.yb-square--hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@keyframes yb-today-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 74, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.18);
+  }
+}
+
+.yb-square--today {
+  animation: yb-today-pulse 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yb-square,
+  .yb-square--today {
+    transition: none;
+    animation: none;
+  }
+}
+
+.yb-segmented {
+  display: inline-flex;
+  background: #050507;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 100px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.yb-segmented-btn {
+  border: none;
+  border-radius: 100px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  color: #A1A1AA;
+}
+
+.yb-segmented-btn--active {
+  background: #1A1A22;
+  color: #F6F3EE;
+}
+
+.yb-best-crown {
+  position: absolute;
+  top: -7px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #FF6B4A;
+  color: #1F1A17;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 11px;
+  text-align: center;
+  pointer-events: none;
+}
