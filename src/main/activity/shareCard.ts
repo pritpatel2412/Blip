@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { AllowlistedShareCardInput, ActivityHeatmapResponse, HeatmapLevel } from './types';
-import { DARK_HEATMAP_PALETTE } from './levels';
+import { getPetHeatmapPalette } from './levels';
 
 const CARD_WIDTH = 960;
 const CARD_HEIGHT = 360;
@@ -395,7 +395,7 @@ export function buildAllowlistedShareCardInput(heatmap: ActivityHeatmapResponse)
 }
 
 export function renderShareCardPng(input: AllowlistedShareCardInput): Buffer {
-  const palette = DARK_HEATMAP_PALETTE;
+  const palette = getPetHeatmapPalette(input.petId);
   const canvas = new PixelCanvas(CARD_WIDTH, CARD_HEIGHT, palette.canvas);
 
   // Outer card surface (#111114)

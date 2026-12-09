@@ -6,6 +6,7 @@ import strings from '../../strings/year-in-blips.en.json';
 interface DayDetailPanelProps {
   detail: ActivityDayDetail | null;
   loading: boolean;
+  accentColor: string;
   onClose: () => void;
 }
 
@@ -30,7 +31,7 @@ function formatMinutesLabel(mins: number): string {
   return `${mins} m`;
 }
 
-export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ detail, loading, onClose }) => {
+export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ detail, loading, accentColor, onClose }) => {
   if (!detail && !loading) {
     return (
       <div className="yb-card" data-testid="yb-day-panel-empty" style={{ padding: 18 }}>
@@ -108,7 +109,7 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ detail, loading,
               <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#A1A1AA' }}>
                 <Clock size={12} /> Focus
               </div>
-              <div className="tnum" style={{ fontSize: 18, fontWeight: 600, color: '#FF6B4A', marginTop: 4 }}>
+              <div className="tnum" style={{ fontSize: 18, fontWeight: 600, color: accentColor, marginTop: 4 }}>
                 {formatMinutesLabel(detail.focusMinutes)}
               </div>
             </div>
@@ -158,7 +159,7 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ detail, loading,
                         maxWidth: 14,
                         height: `${heightPct}%`,
                         borderRadius: 3,
-                        background: h.focusMinutes > 0 ? '#FF6B4A' : '#1A1A22'
+                        background: h.focusMinutes > 0 ? accentColor : '#1A1A22'
                       }}
                     />
                     <span className="tnum" style={{ fontSize: 9, color: '#A1A1AA', marginTop: 3 }}>

@@ -11,7 +11,7 @@ import {
   parseDateKeyToUtcMs,
   pickPetMessage,
   pickUnseenMilestone,
-  DARK_HEATMAP_PALETTE,
+  getPetHeatmapPalette,
   RawDayAggregate
 } from './levels';
 import {
@@ -285,7 +285,7 @@ export class YearActivityAggregator {
         message,
         milestoneReached
       },
-      palette: DARK_HEATMAP_PALETTE,
+      palette: getPetHeatmapPalette(petId),
       hasAnyData: Boolean(firstRecordedDate) && days.some((d) => !d.isFuture && !d.isBeforeFirstDay && !d.isNoData)
     };
 

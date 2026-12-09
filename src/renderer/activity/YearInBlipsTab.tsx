@@ -12,6 +12,15 @@ import { DayDetailPanel } from './DayDetailPanel';
 import strings from '../../strings/year-in-blips.en.json';
 import './yearInBlips.css';
 
+function hexToRgbTuple(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '255, 107, 74';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `${r}, ${g}, ${b}`;
+}
+
 function formatHourLabel(hour: number | null): string {
   if (hour === null || hour < 0 || hour > 23) return '—';
   const suffix = hour >= 12 ? 'PM' : 'AM';
@@ -139,8 +148,15 @@ export const YearInBlipsTab: React.FC = () => {
     );
   }
 
+  const accent = data.palette.accent;
+  const accentSoft = data.palette.levels[4];
+  const rootStyle = {
+    '--yb-accent': accent,
+    '--yb-pulse-rgb': hexToRgbTuple(accent)
+  } as React.CSSProperties;
+
   return (
-    <div className="yb-root" data-testid="year-in-blips-tab">
+    <div className="yb-root" data-testid="year-in-blips-tab" data-pet-id={data.pet.petId} style={rootStyle}>
       {/* Header Row: Pet Banner + Controls */}
       <div className="yb-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -164,7 +180,7 @@ export const YearInBlipsTab: React.FC = () => {
                     fontWeight: 600,
                     padding: '2px 8px',
                     borderRadius: 100,
-                    background: '#FF6B4A',
+                    background: accent,
                     color: '#1F1A17'
                   }}
                 >
@@ -172,7 +188,7 @@ export const YearInBlipsTab: React.FC = () => {
                 </span>
               )}
             </div>
-            <p className="body-text" data-testid="yb-pet-message" style={{ color: '#FFAD91', marginTop: 3 }}>
+            <p className="body-text" data-testid="yb-pet-message" style={{ color: accentSoft, marginTop: 3 }}>
               {data.pet.message}
             </p>
           </div>
@@ -216,7 +232,7 @@ export const YearInBlipsTab: React.FC = () => {
             disabled={savingShare}
             onClick={() => void handleSaveShareImage()}
             data-testid="yb-save-share"
-            style={{ fontSize: 12, padding: '8px 14px', background: '#FF6B4A', color: '#1F1A17' }}
+            style={{ fontSize: 12, padding: '8px 14px', background: accent, color: '#1F1A17' }}
           >
             <ImageDown size={13} /> {savingShare ? strings.share.saving : strings.share.button}
           </button>
@@ -227,7 +243,7 @@ export const YearInBlipsTab: React.FC = () => {
         <div
           data-testid="yb-share-status"
           className="yb-card"
-          style={{ padding: '10px 16px', fontSize: 12, color: '#FFAD91', borderColor: 'rgba(255, 107, 74, 0.4)' }}
+          style={{ padding: '10px 16px', fontSize: 12, color: accentSoft, borderColor: accent }}
         >
           {shareMessage} — {strings.share.privacyHint}
         </div>
@@ -261,7 +277,7 @@ export const YearInBlipsTab: React.FC = () => {
           <p className="body-text" style={{ fontSize: 12, color: '#A1A1AA' }}>
             • <strong style={{ color: '#F6F3EE' }}>Empty days:</strong> {strings.howCounted.emptyDaysRule}
           </p>
-          <p className="caption-text" style={{ color: '#FFAD91', marginTop: 2 }}>
+          <p className="caption-text" style={{ color: accentSoft, marginTop: 2 }}>
             {strings.howCounted.privacyNote}
           </p>
         </div>
@@ -271,7 +287,7 @@ export const YearInBlipsTab: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 10 }}>
         <div className="yb-card" style={{ padding: 14 }}>
           <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#A1A1AA' }}>
-            <Flame size={12} color="#FF6B4A" /> {strings.stats.currentStreak}
+            <Flame size={12} color={accent} /> {strings.stats.currentStreak}
           </div>
           <div className="tnum" data-testid="yb-stat-current-streak" style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>
             {data.stats.currentStreak}
@@ -281,7 +297,7 @@ export const YearInBlipsTab: React.FC = () => {
 
         <div className="yb-card" style={{ padding: 14 }}>
           <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#A1A1AA' }}>
-            <Trophy size={12} color="#FFAD91" /> {strings.stats.longestStreak}
+            <Trophy size={12} color={accentSoft} /> {strings.stats.longestStreak}
           </div>
           <div className="tnum" data-testid="yb-stat-longest-streak" style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>
             {data.stats.longestStreak}
@@ -291,7 +307,7 @@ export const YearInBlipsTab: React.FC = () => {
 
         <div className="yb-card" style={{ padding: 14 }}>
           <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#A1A1AA' }}>
-            <Star size={12} color="#FF6B4A" /> {strings.stats.bestDay}
+            <Star size={12} color={accent} /> {strings.stats.bestDay}
           </div>
           <div className="tnum" data-testid="yb-stat-best-day" style={{ fontSize: 15, fontWeight: 600, marginTop: 6 }}>
             {formatBestDay(data.stats.bestDayDate, data.stats.bestDayMinutes)}
@@ -300,7 +316,7 @@ export const YearInBlipsTab: React.FC = () => {
 
         <div className="yb-card" style={{ padding: 14 }}>
           <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#A1A1AA' }}>
-            <Clock size={12} color="#FF6B4A" /> {strings.stats.totalHours}
+            <Clock size={12} color={accent} /> {strings.stats.totalHours}
           </div>
           <div className="tnum" data-testid="yb-stat-total-hours" style={{ fontSize: 20, fontWeight: 600, marginTop: 4 }}>
             {data.stats.totalFocusHours}
@@ -310,7 +326,7 @@ export const YearInBlipsTab: React.FC = () => {
 
         <div className="yb-card" style={{ padding: 14 }}>
           <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#A1A1AA' }}>
-            <Calendar size={12} color="#FFAD91" /> {strings.stats.bestWeekday}
+            <Calendar size={12} color={accentSoft} /> {strings.stats.bestWeekday}
           </div>
           <div data-testid="yb-stat-best-weekday" style={{ fontSize: 15, fontWeight: 600, marginTop: 6 }}>
             {data.stats.bestWeekday || '—'}
@@ -319,7 +335,7 @@ export const YearInBlipsTab: React.FC = () => {
 
         <div className="yb-card" style={{ padding: 14 }}>
           <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#A1A1AA' }}>
-            <Zap size={12} color="#FF6B4A" /> {strings.stats.busiestHour}
+            <Zap size={12} color={accent} /> {strings.stats.busiestHour}
           </div>
           <div className="tnum" data-testid="yb-stat-busiest-hour" style={{ fontSize: 18, fontWeight: 600, marginTop: 5 }}>
             {formatHourLabel(data.stats.busiestHour)}
@@ -344,6 +360,7 @@ export const YearInBlipsTab: React.FC = () => {
       <DayDetailPanel
         detail={dayDetail}
         loading={detailLoading}
+        accentColor={accent}
         onClose={() => {
           setSelectedDate(null);
           setDayDetail(null);

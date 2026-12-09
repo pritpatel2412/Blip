@@ -5,6 +5,7 @@ import { initDatabase, closeDatabase, getDb } from '../db/database';
 import { classifier } from '../classify/classifier';
 import { aggregateDaySegments } from '../summary/summaryAggregator';
 import { saveSettings } from '../db/settings';
+import { PET_CATALOG } from '../shared/pets';
 import {
   addCalendarDays,
   assignHeatmapLevel,
@@ -12,6 +13,7 @@ import {
   computeLevelThresholds,
   computeStreaks,
   getHeatmapDateWindow,
+  getPetHeatmapPalette,
   parseDateKeyToUtcMs
 } from '../main/activity/levels';
 import { yearActivityAggregator } from '../main/activity/aggregator';
@@ -228,6 +230,34 @@ describe('Year in Blips — Levels, Streaks, Boundaries, Parity, Validation & Pr
     const ok = parseYearInBlipsRequest({ action: 'summary', metric: 'goals_done', localToday: '2026-12-09' });
     assert.strictEqual(ok.action, 'summary');
     assert.strictEqual(ok.metric, 'goals_done');
+  });
+
+  test('provides distinct WCAG-compliant (>= 3:1 vs card #111114) palettes for all 10 pets', () => {
+    const rel = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      const weights = [0.2126, 0.7152, 0.0722];
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255].reduce((acc, ch, i) => {
+        const s = ch / 255;
+        return acc + (s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)) * weights[i];
+      }, 0);
+    };
+    const cr = (a: string, b: string) => {
+      const la = rel(a);
+      const lb = rel(b);
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+
+    const accents = new Set<string>();
+    for (const pet of PET_CATALOG) {
+      const pal = getPetHeatmapPalette(pet.id);
+      assert.ok(!accents.has(pal.accent), `Duplicate accent for ${pet.id}`);
+      accents.add(pal.accent);
+      for (let i = 1; i <= 4; i++) {
+        assert.ok(cr(pal.levels[i], '#111114') >= 3.0, `${pet.id} L${i} must be >= 3:1 vs card`);
+      }
+      assert.ok(cr(pal.levels[3], '#1F1A17') >= 4.5, `${pet.id} L3 must support >= 4.5:1 dark ink`);
+    }
+    assert.strictEqual(accents.size, 10);
   });
 
   test('performance: aggregates 3 years of seeded data (<15k rows) well under 500ms', async () => {

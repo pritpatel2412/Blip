@@ -309,6 +309,35 @@ async function run() {
     assert.ok(!pngBytes.toString('utf8').includes('E2E_PRIVATE_'));
     fs.copyFileSync(shareTarget, path.join(screensDir, 'year-share-card.png'));
 
+    // Capture all 10 pet theme previews cleanly
+    const petGalleryDir = path.join(screensDir, 'pet-themes');
+    fs.mkdirSync(petGalleryDir, { recursive: true });
+    const pets = [
+      { id: 'cat', name: 'Mochi' },
+      { id: 'capybara', name: 'Yuzu' },
+      { id: 'axolotl', name: 'Pip' },
+      { id: 'boba', name: 'Boba' },
+      { id: 'dragon', name: 'Minty' },
+      { id: 'eyeball', name: 'Blinky' },
+      { id: 'raccoon', name: 'Bandit' },
+      { id: 'tardigrade', name: 'Cosmo' },
+      { id: 'mushroom', name: 'Spore' },
+      { id: 'pickle', name: 'Sir Pickle' }
+    ];
+    for (const pet of pets) {
+      await dashWin.evaluate(async (p) => {
+        await window.electronAPI.saveSettings({ petId: p.id, petName: p.name });
+      }, pet);
+      await dashWin.reload({ waitUntil: 'domcontentloaded' });
+      await dashWin.getByRole('button', { name: 'Year in Blips' }).click();
+      await dashWin.locator(`[data-testid="year-in-blips-tab"][data-pet-id="${pet.id}"]`).waitFor({ state: 'visible', timeout: 8000 });
+      await dashWin.screenshot({ path: path.join(petGalleryDir, `${pet.id}.png`) });
+    }
+    // Restore Mochi before off-switch check
+    await dashWin.evaluate(async () => {
+      await window.electronAPI.saveSettings({ petId: 'cat', petName: 'Mochi' });
+    });
+
     // Settings off switch hides Year in Blips tab cleanly
     await dashWin.getByTitle('Settings').click();
     const toggle = dashWin.getByLabel('Show "Year in Blips" tab in Dashboard');

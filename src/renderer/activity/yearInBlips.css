@@ -58,10 +58,10 @@
 
 @keyframes yb-today-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 107, 74, 0.55);
+    box-shadow: 0 0 0 0 rgba(var(--yb-pulse-rgb, 255, 107, 74), 0.58);
   }
   50% {
-    box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.18);
+    box-shadow: 0 0 0 3px rgba(var(--yb-pulse-rgb, 255, 107, 74), 0.18);
   }
 }
 
@@ -109,7 +109,7 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #FF6B4A;
+  background: var(--yb-accent, #FF6B4A);
   color: #1F1A17;
   font-size: 8px;
   font-weight: 700;
