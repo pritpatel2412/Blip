@@ -61,7 +61,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             </a>
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', borderTop: '1px solid rgba(255,255,255,0.18)', paddingTop: 12 }}>
-            <strong>New in v{APP_VERSION}:</strong> Automatic in-app background updates via GitHub Releases (one-click Restart &amp; Update) · Smooth active-hour Focus Score scaling &amp; offline dev/AI rules · Windows UIA Incognito &amp; InPrivate shield · Native WinRT OCR &amp; 19× faster SQLite WAL
+            <strong>New in v{APP_VERSION}:</strong> Year in Blips 53-week dark activity heatmap &amp; 10 pet-themed share cards · Automatic in-app background updates via GitHub Releases · Smooth active-hour Focus Score scaling &amp; offline dev/AI rules · Windows UIA Incognito &amp; InPrivate shield
           </div>
         </div>
 
