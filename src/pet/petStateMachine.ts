@@ -1,4 +1,11 @@
-import { PetState, PetProfile, ActivityCategory, ActivitySegment, SpeechBubblePayload } from '../shared/types';
+import {
+  PetState,
+  PetProfile,
+  ActivityCategory,
+  ActivitySegment,
+  SpeechBubblePayload,
+  SpeechBubbleContext
+} from '../shared/types';
 import { getDb, onDataWipe } from '../db/database';
 import { getSettings } from '../db/settings';
 import { getRandomNudgeTemplate } from './nudgeTemplates';
@@ -464,6 +471,21 @@ export class PetStateMachine {
       xp: prof.xp + 50
     });
     this.showSpeechBubble(message, 6000);
+  }
+
+  public dismissSpeechBubble(onlyKind?: SpeechBubblePayload['kind']) {
+    if (!this.speechBubble) return;
+    if (onlyKind && this.speechBubble.kind !== onlyKind) return;
+    if (this.bubbleTimeout) {
+      clearTimeout(this.bubbleTimeout);
+      this.bubbleTimeout = undefined;
+    }
+    this.speechBubble = undefined;
+    this.emitChange();
+  }
+
+  public showTeachBubble(text: string, context: SpeechBubbleContext, promptId: string, durationMs = 15000) {
+    this.showSpeechBubble(text, durationMs, { kind: 'teach', context, promptId });
   }
 
   public showSpeechBubble(

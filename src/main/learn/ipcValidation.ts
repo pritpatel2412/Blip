@@ -9,6 +9,7 @@ import {
   UserRuleVerdict
 } from '../../shared/learn/types';
 import { sanitizePlainText } from '../../shared/learn/normalize';
+import { normalizeDenylistEntry } from './ocrDenylist';
 
 const VALID_SCOPES = new Set<UserRuleScope>(['app', 'domain', 'keyword']);
 const VALID_VERDICTS = new Set<UserRuleVerdict>(['on-goal', 'drift']);
@@ -96,6 +97,24 @@ export function parseRecordFeedbackRequest(raw: unknown): RecordFeedbackRequest 
   return { verdict: v };
 }
 
+export function parseSnoozeTeachMeRequest(raw: unknown): { scope: 'app' | 'domain'; matcher: string } {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Invalid teach-me snooze payload.');
+  }
+  const obj = raw as Record<string, unknown>;
+  const scope = obj.scope === 'domain' ? 'domain' : obj.scope === 'app' ? 'app' : null;
+  if (!scope) {
+    throw new Error('Invalid teach-me snooze scope.');
+  }
+  if (typeof obj.matcher !== 'string' || !obj.matcher.trim() || obj.matcher.length > 512) {
+    throw new Error('Invalid teach-me snooze matcher.');
+  }
+  return {
+    scope,
+    matcher: sanitizePlainText(obj.matcher)
+  };
+}
+
 export function parseLearnSettingsPatch(raw: unknown): LearnSettingsPatch {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid learn settings payload.');
@@ -117,6 +136,32 @@ export function parseLearnSettingsPatch(raw: unknown): LearnSettingsPatch {
     }
     if (Object.keys(togglePatch).length > 0) {
       patch.toggles = togglePatch;
+    }
+  }
+  if (obj.ocrDenylist && typeof obj.ocrDenylist === 'object') {
+    const dl = obj.ocrDenylist as Record<string, unknown>;
+    const sanitizeList = (arr: unknown): string[] | undefined => {
+      if (!Array.isArray(arr)) return undefined;
+      const out: string[] = [];
+      const seen = new Set<string>();
+      for (const item of arr) {
+        if (typeof item !== 'string') continue;
+        const norm = normalizeDenylistEntry(item);
+        if (norm && !seen.has(norm)) {
+          seen.add(norm);
+          out.push(norm);
+          if (out.length >= 200) break;
+        }
+      }
+      return out;
+    };
+    const customApps = sanitizeList(dl.customApps);
+    const disabledDefaults = sanitizeList(dl.disabledDefaults);
+    if (customApps !== undefined || disabledDefaults !== undefined) {
+      patch.ocrDenylist = {
+        ...(customApps !== undefined ? { customApps } : {}),
+        ...(disabledDefaults !== undefined ? { disabledDefaults } : {})
+      };
     }
   }
   return patch;

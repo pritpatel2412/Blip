@@ -11,8 +11,10 @@ const Database = require('better-sqlite3');
 const rootDir = path.resolve(import.meta.dirname, '..');
 const screensDir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-2');
 const screensPhase3Dir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-3');
+const screensPhase4Dir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-4');
 fs.mkdirSync(screensDir, { recursive: true });
 fs.mkdirSync(screensPhase3Dir, { recursive: true });
+fs.mkdirSync(screensPhase4Dir, { recursive: true });
 
 function localDateStr(d) {
   const y = d.getFullYear();
@@ -299,6 +301,37 @@ async function main() {
     });
     assert.equal(focusAfterFair.overlayFocused, false, 'Overlay must NEVER steal focus when Fair is clicked');
 
+    // Phase 4 Teach-me bubble: [On-goal] [Drift] [Skip] + non-focus-stealing + 7-day Skip snooze
+    await app.evaluate(async ({ app: eApp }) => {
+      const mod = process.getBuiltinModule('module');
+      const pathMod = process.getBuiltinModule('path');
+      const req = mod.createRequire(pathMod.join(eApp.getAppPath(), 'package.json'));
+      const { petStateMachine } = req('./dist-electron/pet/petStateMachine.js');
+      petStateMachine.showTeachBubble(
+        'Is news.ycombinator.com on-goal?',
+        {
+          app: 'chrome.exe',
+          title: 'Hacker News - news.ycombinator.com',
+          category: 'browsing-unknown',
+          suggestedApp: 'chrome',
+          suggestedDomain: 'news.ycombinator.com',
+          suggestedKeyword: 'Hacker News'
+        },
+        'tm_e2e_1'
+      );
+    });
+    await overlayPage.waitForSelector('text=Is news.ycombinator.com on-goal?', { timeout: 6000 });
+    await overlayPage.waitForSelector('button:has-text("Skip")', { timeout: 6000 });
+    await overlayPage.screenshot({ path: path.join(screensPhase4Dir, 'overlay-teach-me-bubble.png') });
+    await overlayPage.locator('button:has-text("Skip")').first().click();
+    await new Promise((r) => setTimeout(r, 250));
+    const focusAfterSkip = await app.evaluate(({ BrowserWindow }) => {
+      const wins = BrowserWindow.getAllWindows();
+      const ov = wins.find((w) => w.webContents.getURL().includes('#overlay'));
+      return { overlayFocused: ov?.isFocused() ?? true };
+    });
+    assert.equal(focusAfterSkip.overlayFocused, false, 'Overlay must NEVER steal focus when Skip is clicked');
+
     // Trigger nudge again and click [On-goal] on Overlay -> undo pill appears -> rule applied on next capture tick!
     await triggerTestNudge();
     await overlayPage.waitForSelector('button:has-text("On-goal")', { timeout: 6000 });
@@ -396,6 +429,13 @@ async function main() {
     await new Promise((r) => setTimeout(r, 250));
     await dashPage.screenshot({ path: path.join(screensPhase3Dir, 'settings-idle-smoothing.png') });
 
+    // Phase 4 Settings: Capture & OCR denylist custom entry add
+    await dashPage.waitForSelector('text=Apps Blip never reads screen text from', { timeout: 6000 });
+    await dashPage.locator('#learn-denylist-add-input').fill('mail.fastmail.com');
+    await dashPage.locator('#learn-denylist-add-input').locator('..').locator('button:has-text("Add")').click();
+    await dashPage.waitForSelector('[data-denylist-custom="mail.fastmail.com"]', { timeout: 6000 });
+    await dashPage.screenshot({ path: path.join(screensPhase4Dir, 'settings-ocr-denylist.png') });
+
     // Close Settings, open Goals & Focus -> test Phase 3 Goal template pills
     await dashPage.locator('button:has-text("Dashboard")').first().click();
     await dashPage.locator('button:has-text("Goals & Focus")').first().click();
@@ -424,11 +464,20 @@ async function main() {
       await restarted.dashPage.waitForSelector('text=youtube.com', { timeout: 6000 });
       assert.equal(await restarted.dashPage.locator('[data-rule-id] >> text=slack').count(), 0);
       assert.equal(await restarted.dashPage.locator('#learn-idle-threshold-input').inputValue(), '240');
+      await restarted.dashPage.waitForSelector('[data-denylist-custom="mail.fastmail.com"]', { timeout: 6000 });
+      const snoozedPersisted = await restarted.app.evaluate(({ app: eApp }) => {
+        const mod = process.getBuiltinModule('module');
+        const pathMod = process.getBuiltinModule('path');
+        const req = mod.createRequire(pathMod.join(eApp.getAppPath(), 'package.json'));
+        const { learnStore } = req('./dist-electron/main/learn/index.js');
+        return learnStore.getLearnSettings().teachMe.snoozed.some((s) => s.matcher === 'news.ycombinator.com');
+      });
+      assert.equal(snoozedPersisted, true, 'Teach-me Skip 7-day snooze should persist across restart');
     } finally {
       await restarted.app.close();
     }
 
-    console.log('E2E Phase 2 + 3 (Overlay, Corrections, Undo, My corrections, Goal Templates, Idle/Smoothing Settings, Restart persistence): PASS');
+    console.log('E2E Phase 2 + 3 + 4 (Overlay, Corrections, Undo, Goal Templates, Idle/Smoothing, Teach-me, OCR Denylist, Restart persistence): PASS');
   } finally {
     try {
       await app.close();

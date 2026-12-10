@@ -10,13 +10,69 @@ import {
 import { runOcr, isOcrReady, markOcrRun } from './ocrWorker';
 import { getSettings } from '../db/settings';
 import { getDb } from '../db/database';
-import { classifier } from '../classify/classifier';
+import { classifier, ClassificationResult } from '../classify/classifier';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
 import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 import { ActivitySegment } from '../shared/types';
 import { normalizeMatchText } from '../shared/blocklist';
-import { learnStore } from '../main/learn';
+import { learnStore, isOcrDenylisted } from '../main/learn';
+
+export interface OcrCaptureDeps {
+  captureWinFn: (maxWidth: number) => Promise<{ app: string; processPath?: string; title: string; text: string } | null>;
+  captureThumbnailFn: () => Promise<Buffer | null>;
+  runOcrFn: (buf: Buffer, minSec: number) => Promise<string | null>;
+  markOcrRunFn: () => void;
+  isDenylistedFn?: (app: string, title: string, url?: string) => boolean;
+  isStoppedFn?: () => boolean;
+}
+
+/**
+ * Guarded OCR helper that skips screen capture & OCR immediately when titlesOnlyMode
+ * or Phase 4 OCR denylist matches, while metadata-only window logging still proceeds.
+ */
+export async function runGuardedOcrCapture(
+  params: {
+    appName: string;
+    windowTitle: string;
+    windowUrl?: string;
+    titlesOnlyMode: boolean;
+    blocklist: string[];
+    ocrMinSec: number;
+    platform?: NodeJS.Platform;
+    ocrEngineEnv?: string;
+  },
+  deps: OcrCaptureDeps
+): Promise<string | null> {
+  if (params.titlesOnlyMode) return null;
+  const checkDeny = deps.isDenylistedFn ?? isOcrDenylisted;
+  if (checkDeny(params.appName, params.windowTitle, params.windowUrl)) {
+    return null;
+  }
+
+  const platform = params.platform ?? process.platform;
+  const ocrEngineEnv = params.ocrEngineEnv ?? process.env.BLIP_OCR_ENGINE;
+
+  if (platform === 'win32' && ocrEngineEnv !== 'tesseract') {
+    const fgOcr = await deps.captureWinFn(960);
+    if (fgOcr) {
+      if (
+        CaptureManager.isSystemLockOrUac(fgOcr.app, fgOcr.processPath) ||
+        CaptureManager.isSelfWindow(fgOcr.app, fgOcr.title) ||
+        CaptureManager.isPrivateBrowserTitle(fgOcr.app, fgOcr.title) ||
+        CaptureManager.matchesBlocklist(fgOcr.app, fgOcr.title, undefined, params.blocklist)
+      ) {
+        return null;
+      }
+      deps.markOcrRunFn();
+      return fgOcr.text;
+    }
+  }
+
+  const imageBuffer = await deps.captureThumbnailFn();
+  if (!imageBuffer || (deps.isStoppedFn && deps.isStoppedFn())) return null;
+  return await deps.runOcrFn(imageBuffer, params.ocrMinSec);
+}
 
 export interface CaptureContext {
   segment: ActivitySegment;
@@ -46,6 +102,7 @@ export class CaptureManager {
   private pauseListeners: PauseListener[] = [];
   private intervalMs: number = 5000;
   private lastSeenRuleCacheVersion: number = -1;
+  private lastClassificationSource: ClassificationResult['source'] = 'fallback';
 
   // Precomputed lowercased blocklist cache
   private blocklistSourceRef: string[] | null = null;
@@ -126,6 +183,28 @@ export class CaptureManager {
 
   public getLastIdleSeconds(): number {
     return this.lastIdleSeconds;
+  }
+
+  public getLastClassificationSource(): ClassificationResult['source'] {
+    return this.lastClassificationSource;
+  }
+
+  public static matchesBlocklist(
+    appName: string,
+    title: string,
+    url: string | undefined,
+    blocklist: string[]
+  ): boolean {
+    const haystack = normalizeMatchText(`${appName} ${title} ${url || ''}`);
+    for (const raw of blocklist) {
+      const k = normalizeMatchText(raw).trim();
+      if (k && haystack.includes(k)) return true;
+    }
+    return false;
+  }
+
+  public async recordActiveWindowForTest(appName: string, windowTitle: string, url?: string, now: number = Date.now()): Promise<void> {
+    this.recordActiveSegment(appName, windowTitle, url, '', now, 0, false);
   }
 
   public isLastWindowFullscreen(): boolean {
@@ -412,9 +491,11 @@ export class CaptureManager {
     }
 
     // 2. Run screenshot + OCR asynchronously off-tick so capture tick latency stays minimal
+    const isDenylistedForOcr = isOcrDenylisted(appName, windowTitle, windowUrl);
     if (
       shouldScreenshot &&
       !settings.titlesOnlyMode &&
+      !isDenylistedForOcr &&
       !this.ocrInFlight &&
       now >= this.captureBackoffUntil &&
       targetSegment
@@ -423,7 +504,6 @@ export class CaptureManager {
       this.lastScreenshotTime = now;
       setImmediate(() => {
         void (async () => {
-          let imageBuffer: Buffer | null = null;
           let ocrTimer: NodeJS.Timeout | undefined;
           try {
             const timeoutPromise = new Promise<null>((resolve) => {
@@ -434,28 +514,24 @@ export class CaptureManager {
               if (ocrTimer.unref) ocrTimer.unref();
             });
 
-            const job = async (): Promise<string | null> => {
-              // Fast Windows path: capture foreground window via GDI -> WinRT OCR (avoids desktopCapturer GPU allocation)
-              if (process.platform === 'win32' && process.env.BLIP_OCR_ENGINE !== 'tesseract') {
-                const fgOcr = await captureAndOcrForegroundWin(960);
-                if (fgOcr) {
-                  if (
-                    CaptureManager.isSystemLockOrUac(fgOcr.app, fgOcr.processPath) ||
-                    CaptureManager.isSelfWindow(fgOcr.app, fgOcr.title) ||
-                    CaptureManager.isPrivateBrowserTitle(fgOcr.app, fgOcr.title) ||
-                    this.isBlocklisted(fgOcr.app, fgOcr.title, undefined, settings.blocklist)
-                  ) {
-                    return null;
-                  }
-                  markOcrRun();
-                  return fgOcr.text;
+            const job = () =>
+              runGuardedOcrCapture(
+                {
+                  appName,
+                  windowTitle,
+                  windowUrl,
+                  titlesOnlyMode: settings.titlesOnlyMode,
+                  blocklist: settings.blocklist,
+                  ocrMinSec
+                },
+                {
+                  captureWinFn: captureAndOcrForegroundWin,
+                  captureThumbnailFn: () => this.takeScreenshotThumbnail(),
+                  runOcrFn: runOcr,
+                  markOcrRunFn: markOcrRun,
+                  isStoppedFn: () => this.isStopped
                 }
-              }
-
-              imageBuffer = await this.takeScreenshotThumbnail();
-              if (!imageBuffer || this.isStopped) return null;
-              return await runOcr(imageBuffer, ocrMinSec);
-            };
+              );
 
             const snippet = await Promise.race([job(), timeoutPromise]);
             if (snippet && !this.isStopped) {
@@ -473,7 +549,6 @@ export class CaptureManager {
             logger.debug('[Capture] Async OCR failed:', err);
           } finally {
             if (ocrTimer) clearTimeout(ocrTimer);
-            imageBuffer = null;
             this.ocrInFlight = false;
           }
         })();
@@ -533,6 +608,7 @@ export class CaptureManager {
       if (ruleChanged) {
         this.lastSeenRuleCacheVersion = curRuleVer;
         const quick = classifier.quickClassify(app, title, url, now);
+        this.lastClassificationSource = quick.source;
         this.currentSegment.category = quick.category;
         this.currentSegment.label = quick.label;
       }
@@ -548,6 +624,7 @@ export class CaptureManager {
       this.lastSeenRuleCacheVersion = curRuleVer;
       this.finalizeCurrentSegment();
       const quick = classifier.quickClassify(app, title, url, now);
+      this.lastClassificationSource = quick.source;
       this.currentSegment = {
         start_ts: now,
         end_ts: now,

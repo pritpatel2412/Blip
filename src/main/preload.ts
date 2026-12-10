@@ -97,6 +97,8 @@ const api = {
   deleteUserRule: (id: string): Promise<boolean> => ipcRenderer.invoke('learn:deleteRule', id),
   recordNudgeFeedback: (req: RecordFeedbackRequest): Promise<RecordFeedbackResult> =>
     ipcRenderer.invoke('learn:recordFeedback', req),
+  snoozeTeachMe: (req: { scope: 'app' | 'domain'; matcher: string }): Promise<boolean> =>
+    ipcRenderer.invoke('learn:snoozeTeachMe', req),
 
   // Settings & Privacy
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke('settings:get'),

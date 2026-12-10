@@ -61,6 +61,7 @@ export const IPC_CHANNELS = {
   LEARN_UPDATE_RULE: 'learn:updateRule',
   LEARN_DELETE_RULE: 'learn:deleteRule',
   LEARN_RECORD_FEEDBACK: 'learn:recordFeedback',
+  LEARN_SNOOZE_TEACH_ME: 'learn:snoozeTeachMe',
 
   PERF_LOG: 'perf:log'
 };

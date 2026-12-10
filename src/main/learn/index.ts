@@ -6,3 +6,5 @@ export * from './ipcValidation';
 export * from './idleGuard';
 export * from './smoothing';
 export * from './focusAttribution';
+export * from './ocrDenylist';
+export * from './teachMe';

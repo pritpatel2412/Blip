@@ -21,8 +21,11 @@ import {
   parseLearnSettingsPatch,
   parseRecordFeedbackRequest,
   parseRuleId,
+  parseSnoozeTeachMeRequest,
   parseUndoToken,
-  parseUpdateRuleRequest
+  parseUpdateRuleRequest,
+  resetOcrDenylistCache,
+  teachMeScheduler
 } from '../main/learn';
 import {
   handleYearInBlipsRequest,
@@ -148,6 +151,30 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
           }
         : undefined
     );
+
+    const suppressedForTeach =
+      ctx.idleSeconds >= learn.idleThresholdSec ||
+      isFullscreen ||
+      isInCall ||
+      ctx.segment.category === 'idle' ||
+      Boolean(petStateMachine.getSpeechBubble());
+    const teachCandidate = teachMeScheduler.recordAndMaybePrompt({
+      nowMs,
+      dateStr: getLocalDateString(nowMs),
+      app: ctx.segment.app,
+      title: ctx.segment.title,
+      classificationSource: captureManager.getLastClassificationSource(),
+      category: ctx.segment.category,
+      deltaSec: Math.max(1, getSettings().captureIntervalSec || 5),
+      isSuppressed: suppressedForTeach
+    });
+    if (teachCandidate) {
+      petStateMachine.showTeachBubble(
+        teachCandidate.question,
+        teachCandidate.context,
+        teachCandidate.promptId
+      );
+    }
   });
 
   goalManager.onDrift((reason) => {
@@ -501,6 +528,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     }
     const patch = parseLearnSettingsPatch(rawPatch);
     const updated = learnStore.saveLearnSettings(patch);
+    resetOcrDenylistCache();
     broadcastLearnSettings();
     return updated;
   });
@@ -567,6 +595,17 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     }
     broadcastLearnSettings();
     return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_SNOOZE_TEACH_ME, (event, rawReq: unknown) => {
+    if (!isValidBlipSender(event, getOverlayWindow, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const req = parseSnoozeTeachMeRequest(rawReq);
+    const ok = teachMeScheduler.snoozeMatcher(req.scope, req.matcher);
+    petStateMachine.dismissSpeechBubble('teach');
+    broadcastLearnSettings();
+    return ok;
   });
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {

@@ -405,9 +405,15 @@ export const PetOverlay: React.FC = () => {
       {/* Speech Bubble */}
       {speechBubble && (() => {
         const isNudge = speechBubble.kind === 'nudge';
+        const isTeach = speechBubble.kind === 'teach';
         const showLearn = isNudge && learnSettings?.masterEnabled !== false;
         const canRules = showLearn && learnSettings?.toggles?.userRules !== false && Boolean(speechBubble.context);
         const canFeedback = showLearn && learnSettings?.toggles?.nudgeFeedback !== false;
+        const canTeach =
+          isTeach &&
+          learnSettings?.masterEnabled !== false &&
+          learnSettings?.toggles?.teachMe !== false &&
+          Boolean(speechBubble.context);
         const ctx = speechBubble.context;
         const chosenMatcher =
           ctx && nudgeScope === 'domain'
@@ -432,16 +438,34 @@ export const PetOverlay: React.FC = () => {
           }
         };
 
+        const teachScope: 'app' | 'domain' = ctx?.suggestedDomain ? 'domain' : 'app';
+        const teachMatcher = ctx?.suggestedDomain || ctx?.suggestedApp || '';
+
+        const handleTeachChoice = async (verdict: UserRuleVerdict) => {
+          if (!teachMatcher) return;
+          const res = await window.electronAPI?.applyCorrection({
+            scope: teachScope,
+            matcher: teachMatcher,
+            verdict,
+            alsoFixToday: true
+          });
+          if (res?.ok && res.undoToken) {
+            if (overlayUndoTimerRef.current) clearTimeout(overlayUndoTimerRef.current);
+            setOverlayUndo({ token: res.undoToken, label: `${teachMatcher} = ${verdict}` });
+            overlayUndoTimerRef.current = setTimeout(() => setOverlayUndo(null), 10000);
+          }
+        };
+
         return (
           <div
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
             style={{
-              maxWidth: isNudge && showLearn ? 224 : 204,
+              maxWidth: (isNudge && showLearn) || canTeach ? 224 : 204,
               background: '#F6F3EE',
               color: '#1F1A17',
               borderRadius: 12,
-              padding: isNudge && showLearn ? '6px 8px' : '7px 10px',
+              padding: (isNudge && showLearn) || canTeach ? '6px 8px' : '7px 10px',
               fontSize: 11,
               fontWeight: 600,
               lineHeight: 1.3,
@@ -590,6 +614,63 @@ export const PetOverlay: React.FC = () => {
                   }}
                 >
                   Not fair
+                </button>
+              </div>
+            )}
+
+            {canTeach && (
+              <div style={{ marginTop: 6, display: 'flex', justifyContent: 'center', gap: 4 }}>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); void handleTeachChoice('on-goal'); }}
+                  style={{
+                    background: '#FF6B4A',
+                    color: '#1F1A17',
+                    border: 'none',
+                    borderRadius: 6,
+                    padding: '2px 7px',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  On-goal
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); void handleTeachChoice('drift'); }}
+                  style={{
+                    background: '#1F1A17',
+                    color: '#F6F3EE',
+                    border: 'none',
+                    borderRadius: 6,
+                    padding: '2px 7px',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Drift
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (teachMatcher) {
+                      void window.electronAPI?.snoozeTeachMe({ scope: teachScope, matcher: teachMatcher });
+                    }
+                  }}
+                  style={{
+                    background: '#ECE7E0',
+                    color: '#1F1A17',
+                    border: '1px solid #c7bfb5',
+                    borderRadius: 6,
+                    padding: '2px 6px',
+                    fontSize: 10,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Skip
                 </button>
               </div>
             )}

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { LearnSettingsState, LearnToggles, UserRule, UserRuleVerdict } from '../../shared/learn/types';
+import { LearnSettingsState, LearnToggles, OcrDenylistConfig, UserRule, UserRuleVerdict } from '../../shared/learn/types';
 import strings from '../../strings/blip-learns.en.json';
 import { MyCorrectionsPanel } from './MyCorrectionsPanel';
+import { OcrDenylistPanel } from './OcrDenylistPanel';
 
 export const BlipLearnsSettingsCard: React.FC = () => {
   const [learnSettings, setLearnSettings] = useState<LearnSettingsState | null>(null);
@@ -63,14 +64,21 @@ export const BlipLearnsSettingsCard: React.FC = () => {
     setLearnSettings(updated);
   };
 
+  const updateDenylist = async (ocrDenylist: OcrDenylistConfig) => {
+    const updated = await window.electronAPI.saveLearnSettings({ ocrDenylist });
+    setLearnSettings(updated);
+  };
+
   const toggleRows: Array<{
-    key: 'userRules' | 'nudgeFeedback' | 'idleGuard' | 'smoothing';
+    key: 'userRules' | 'nudgeFeedback' | 'idleGuard' | 'smoothing' | 'teachMe' | 'ocrDenylist';
     info: { label: string; why: string };
   }> = [
     { key: 'userRules', info: strings.toggles.userRules },
     { key: 'nudgeFeedback', info: strings.toggles.nudgeFeedback },
     { key: 'idleGuard', info: strings.toggles.idleGuard },
-    { key: 'smoothing', info: strings.toggles.smoothing }
+    { key: 'smoothing', info: strings.toggles.smoothing },
+    { key: 'teachMe', info: strings.toggles.teachMe },
+    { key: 'ocrDenylist', info: strings.toggles.ocrDenylist }
   ];
 
   return (
@@ -200,6 +208,13 @@ export const BlipLearnsSettingsCard: React.FC = () => {
         disabled={!learnSettings.masterEnabled || !learnSettings.toggles.userRules}
         onUpdateVerdict={handleUpdateVerdict}
         onDeleteRule={handleDeleteRule}
+      />
+
+      {/* Capture & OCR Denylist */}
+      <OcrDenylistPanel
+        config={learnSettings.ocrDenylist}
+        disabled={!learnSettings.masterEnabled || !learnSettings.toggles.ocrDenylist}
+        onChange={(next) => void updateDenylist(next)}
       />
     </div>
   );
