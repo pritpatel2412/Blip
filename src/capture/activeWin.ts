@@ -19,6 +19,7 @@ export interface ForegroundOcrResult {
   title: string;
   processPath?: string;
   text: string;
+  skipped?: boolean;
 }
 
 // Persistent PowerShell helper handles both fast Win32 active-window reads (~1.6ms)
@@ -167,10 +168,11 @@ public class WinBlipPrivacy {
                 if (TitleHasPrivateMarker(rootName)) {
                     detected = true;
                 } else {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
                     var q = new Queue<Tuple<AutomationElement, int>>();
                     q.Enqueue(Tuple.Create(root, 0));
                     int visited = 0;
-                    while (q.Count > 0 && visited < 100 && !detected) {
+                    while (q.Count > 0 && visited < 40 && sw.ElapsedMilliseconds < 200 && !detected) {
                         var cur = q.Dequeue();
                         var el = cur.Item1;
                         int d = cur.Item2;
@@ -190,10 +192,10 @@ public class WinBlipPrivacy {
                             detected = true;
                             break;
                         }
-                        if (d < 7) {
+                        if (d < 4 && sw.ElapsedMilliseconds < 200) {
                             AutomationElement child = null;
                             try { child = TreeWalker.ControlViewWalker.GetFirstChild(el); } catch {}
-                            while (child != null) {
+                            while (child != null && sw.ElapsedMilliseconds < 200) {
                                 q.Enqueue(Tuple.Create(child, d + 1));
                                 try { child = TreeWalker.ControlViewWalker.GetNextSibling(child); } catch { child = null; }
                             }
@@ -368,7 +370,8 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             $maxW = if ($parts.Length -ge 3 -and $parts[2]) { [int]$parts[2] } else { 960 }
             $meta = Read-FgMeta
             if ($null -eq $meta -or $meta.isPrivate -or $meta.w -lt 40 -or $meta.h -lt 40) {
-                [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false}'))
+                $skipReason = if ($null -ne $meta -and $meta.isPrivate) { 'private' } else { 'unavailable' }
+                [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":true,"skipped":true,"reason":"' + $skipReason + '"}'))
                 continue
             }
             if (-not (Ensure-WinRtOcr)) {
@@ -532,6 +535,7 @@ export async function captureAndOcrForegroundWin(maxWidth: number = 960): Promis
   const start = isPerfEnabled() ? Date.now() : 0;
   const parsed = await sendPsCommand<{
     ok?: boolean;
+    skipped?: boolean;
     app?: string;
     title?: string;
     processPath?: string;
@@ -539,6 +543,9 @@ export async function captureAndOcrForegroundWin(maxWidth: number = 960): Promis
   }>(`OCR_WIN|${maxWidth}`, psWarmed ? 12000 : 22000);
 
   if (!parsed?.ok) return null;
+  if (parsed.skipped) {
+    return { app: '', title: '', text: '', skipped: true };
+  }
   const cleaned = (parsed.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500);
   if (isPerfEnabled()) {
     perfEvent('ocr', Date.now() - start, cleaned.length ? 'winrt-win' : 'winrt-win-empty');

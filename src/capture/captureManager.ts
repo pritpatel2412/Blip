@@ -19,7 +19,7 @@ import { normalizeMatchText } from '../shared/blocklist';
 import { learnStore, isOcrDenylisted } from '../main/learn';
 
 export interface OcrCaptureDeps {
-  captureWinFn: (maxWidth: number) => Promise<{ app: string; processPath?: string; title: string; text: string } | null>;
+  captureWinFn: (maxWidth: number) => Promise<{ app: string; processPath?: string; title: string; text: string; skipped?: boolean } | null>;
   captureThumbnailFn: () => Promise<Buffer | null>;
   runOcrFn: (buf: Buffer, minSec: number) => Promise<string | null>;
   markOcrRunFn: () => void;
@@ -57,6 +57,7 @@ export async function runGuardedOcrCapture(
     const fgOcr = await deps.captureWinFn(960);
     if (fgOcr) {
       if (
+        fgOcr.skipped ||
         CaptureManager.isSystemLockOrUac(fgOcr.app, fgOcr.processPath) ||
         CaptureManager.isSelfWindow(fgOcr.app, fgOcr.title) ||
         CaptureManager.isPrivateBrowserTitle(fgOcr.app, fgOcr.title) ||

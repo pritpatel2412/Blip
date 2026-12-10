@@ -35,6 +35,9 @@ const YearInBlipsTab = React.lazy(() => import('./activity/YearInBlipsTab'));
 const RuleCorrectionModal = lazy(() =>
   import('./learn/RuleCorrectionModal').then((m) => ({ default: m.RuleCorrectionModal }))
 );
+const LearnedSummaryCard = lazy(() =>
+  import('./learn/LearnedSummaryCard').then((m) => ({ default: m.LearnedSummaryCard }))
+);
 
 interface DashboardProps {
   onOpenSettings: () => void;
@@ -1003,6 +1006,10 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                   />
                 </Suspense>
               )}
+
+              <Suspense fallback={null}>
+                <LearnedSummaryCard refreshToken={timeline.segments.length} />
+              </Suspense>
             </>
           )}
 

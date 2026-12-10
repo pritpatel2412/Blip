@@ -12,9 +12,11 @@ const rootDir = path.resolve(import.meta.dirname, '..');
 const screensDir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-2');
 const screensPhase3Dir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-3');
 const screensPhase4Dir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-4');
+const screensPhase5Dir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-5');
 fs.mkdirSync(screensDir, { recursive: true });
 fs.mkdirSync(screensPhase3Dir, { recursive: true });
 fs.mkdirSync(screensPhase4Dir, { recursive: true });
+fs.mkdirSync(screensPhase5Dir, { recursive: true });
 
 function localDateStr(d) {
   const y = d.getFullYear();
@@ -242,7 +244,12 @@ async function main() {
   for (const chunk of indexChunks) {
     const code = fs.readFileSync(path.join(assetsDir, chunk), 'utf8');
     assert.ok(!code.includes('No personal rules yet'), 'MyCorrectionsPanel must stay lazy-loaded out of entry chunk');
+    assert.ok(!code.includes('Nudges you called fair'), 'LearnedSummaryCard must stay lazy-loaded out of entry chunk');
   }
+  assert.ok(
+    assetFiles.some((f) => f.includes('LearnedSummaryCard')),
+    'Expected dedicated lazy chunk for LearnedSummaryCard'
+  );
   assert.ok(
     assetFiles.some((f) => f.includes('MyCorrectionsPanel') || f.includes('BlipLearnsSettingsCard')),
     'Expected dedicated lazy chunk for BlipLearnsSettingsCard'
@@ -255,6 +262,11 @@ async function main() {
   const { app, overlayPage, dashPage } = await launchApp(tmpDir);
 
   try {
+    // Phase 5 Empty state check on Today tab before adding rules/feedback
+    await dashPage.waitForSelector('[data-testid="learned-summary-card"]', { timeout: 8000 });
+    await dashPage.waitForSelector('text=Corrections made: 0', { timeout: 6000 });
+    await dashPage.waitForSelector('text=No nudge ratings yet', { timeout: 6000 });
+
     // 1. Focus Dashboard and verify interactive Overlay buttons do NOT steal keyboard focus
     await dashPage.bringToFront();
     await dashPage.locator('button:has-text("Goals & Focus")').focus();
@@ -395,6 +407,14 @@ async function main() {
     await dashPage.locator('button:has-text("Save rule")').click();
     await new Promise((r) => setTimeout(r, 300));
 
+    // Phase 5 Populated LearnedSummaryCard check (corrections, top rule, fair ratio 100%)
+    await dashPage.waitForSelector('text=Corrections made: 1', { timeout: 6000 });
+    await dashPage.waitForSelector('[data-learned-rule="youtube.com"]', { timeout: 6000 });
+    await dashPage.waitForSelector('text=Nudges you called fair: 100%', { timeout: 6000 });
+    const learnedCardEl = dashPage.locator('[data-testid="learned-summary-card"]');
+    await learnedCardEl.scrollIntoViewIfNeeded();
+    await dashPage.screenshot({ path: path.join(screensPhase5Dir, 'dashboard-learned-card.png') });
+
     const slackRow = dashPage.locator('.activity-segment-row', { hasText: '#general - Workspace' }).first();
     await slackRow.locator('button:has-text("Drift")').click();
     await dashPage.locator('button:has-text("This app")').click();
@@ -477,7 +497,7 @@ async function main() {
       await restarted.app.close();
     }
 
-    console.log('E2E Phase 2 + 3 + 4 (Overlay, Corrections, Undo, Goal Templates, Idle/Smoothing, Teach-me, OCR Denylist, Restart persistence): PASS');
+    console.log('E2E Phase 2 + 3 + 4 + 5 (Overlay, Corrections, Undo, Goal Templates, Idle/Smoothing, Teach-me, OCR Denylist, LearnedSummaryCard, Restart persistence): PASS');
   } finally {
     try {
       await app.close();
