@@ -45,6 +45,7 @@ export class CaptureManager {
   private listeners: SegmentListener[] = [];
   private pauseListeners: PauseListener[] = [];
   private intervalMs: number = 5000;
+  private lastSeenRuleCacheVersion: number = -1;
 
   // Precomputed lowercased blocklist cache
   private blocklistSourceRef: string[] | null = null;
@@ -519,6 +520,8 @@ export class CaptureManager {
     idleSeconds: number,
     isFullscreen: boolean
   ) {
+    const curRuleVer = learnStore.getCacheVersion();
+    const ruleChanged = curRuleVer !== this.lastSeenRuleCacheVersion;
     if (
       this.currentSegment &&
       this.currentSegment.app === app &&
@@ -527,17 +530,24 @@ export class CaptureManager {
       now - this.currentSegment.end_ts <= 15000
     ) {
       this.currentSegment.end_ts = now;
+      if (ruleChanged) {
+        this.lastSeenRuleCacheVersion = curRuleVer;
+        const quick = classifier.quickClassify(app, title, url, now);
+        this.currentSegment.category = quick.category;
+        this.currentSegment.label = quick.label;
+      }
       if (ocrSnippet && !this.currentSegment.ocr_snippet) {
         this.currentSegment.ocr_snippet = ocrSnippet;
       }
-      if (ocrSnippet || now - this.lastSegmentDbSyncTime >= 30000) {
+      if (ruleChanged || ocrSnippet || now - this.lastSegmentDbSyncTime >= 30000) {
         this.updateDbSegment(this.currentSegment);
         this.lastSegmentDbSyncTime = now;
       }
       this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen);
     } else {
+      this.lastSeenRuleCacheVersion = curRuleVer;
       this.finalizeCurrentSegment();
-      const quick = classifier.quickClassify(app, title, url);
+      const quick = classifier.quickClassify(app, title, url, now);
       this.currentSegment = {
         start_ts: now,
         end_ts: now,

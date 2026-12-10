@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { PetState, PetProfile, ActivitySummarySnapshot } from '../shared/types';
+import { PetState, PetProfile, ActivitySummarySnapshot, SpeechBubblePayload } from '../shared/types';
+import type { LearnSettingsState, UserRuleScope, UserRuleVerdict } from '../shared/learn/types';
 
 const CATEGORY_EMOJI: Record<string, string> = {
   coding: '💻',
@@ -35,7 +36,11 @@ export const PetOverlay: React.FC = () => {
     mood: 80,
     xp: 0
   });
-  const [speechBubble, setSpeechBubble] = useState<{ text: string; durationMs: number } | null>(null);
+  const [speechBubble, setSpeechBubble] = useState<SpeechBubblePayload | null>(null);
+  const [learnSettings, setLearnSettings] = useState<LearnSettingsState | null>(null);
+  const [nudgeScope, setNudgeScope] = useState<UserRuleScope>('app');
+  const [overlayUndo, setOverlayUndo] = useState<{ token: string; label: string } | null>(null);
+  const overlayUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [currentActivity, setCurrentActivity] = useState<ActivitySummarySnapshot | null>(null);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -94,6 +99,13 @@ export const PetOverlay: React.FC = () => {
       if (res) setIsPaused(res.isPaused);
     });
 
+    window.electronAPI?.getLearnSettings?.().then((ls) => {
+      if (ls) setLearnSettings(ls);
+    });
+    const unsubLearn = window.electronAPI?.onLearnSettingsChange?.((ls) => {
+      setLearnSettings(ls);
+    });
+
     const unsubPet = window.electronAPI?.onPetStateChange((payload) => {
       const transitioned = prevPetStateRef.current !== payload.state || Boolean(payload.speechBubble);
       prevPetStateRef.current = payload.state;
@@ -108,6 +120,9 @@ export const PetOverlay: React.FC = () => {
           : payload.profile
       );
       setSpeechBubble(payload.speechBubble || null);
+      if (payload.speechBubble?.kind === 'nudge' && payload.speechBubble.context) {
+        setNudgeScope(payload.speechBubble.context.suggestedDomain ? 'domain' : 'app');
+      }
       if (payload.currentActivity) {
         const act = payload.currentActivity;
         setCurrentActivity((prev) =>
@@ -151,6 +166,8 @@ export const PetOverlay: React.FC = () => {
     return () => {
       if (unsubPet) unsubPet();
       if (unsubSeg) unsubSeg();
+      if (unsubLearn) unsubLearn();
+      if (overlayUndoTimerRef.current) clearTimeout(overlayUndoTimerRef.current);
       if (squashTimerRef.current) clearTimeout(squashTimerRef.current);
       if (tapRef.current.timer) clearTimeout(tapRef.current.timer);
       if (dragRef.current.rafId !== null) cancelAnimationFrame(dragRef.current.rafId);
@@ -337,46 +354,262 @@ export const PetOverlay: React.FC = () => {
         }
       `}</style>
 
-      {/* Speech Bubble */}
-      {speechBubble && (
+      {/* Undo pill for quick overlay rule correction (10s window) */}
+      {overlayUndo && (
         <div
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
           style={{
-            maxWidth: 204,
-            background: 'rgba(255, 255, 255, 0.97)',
-            color: '#050507',
-            borderRadius: 12,
-            padding: '7px 10px',
-            fontSize: 11,
-            fontWeight: 600,
-            lineHeight: 1.35,
-            boxShadow: '0 8px 22px rgba(0,0,0,0.28)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            background: '#111114',
+            color: '#F6F3EE',
+            border: '1px solid #FF6B4A',
+            borderRadius: 10,
+            padding: '4px 8px',
             marginBottom: 4,
-            textAlign: 'center',
-            position: 'relative',
-            animation: 'popIn 0.22s ease-out',
-            border: '1px solid #cbd5e1',
-            zIndex: 15,
-            pointerEvents: 'auto'
+            fontSize: 10,
+            pointerEvents: 'auto',
+            zIndex: 18
           }}
         >
-          {speechBubble.text}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: -6,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              width: 0,
-              height: 0,
-              borderLeft: '6px solid transparent',
-              borderRight: '6px solid transparent',
-              borderTop: '6px solid rgba(255, 255, 255, 0.97)'
+          <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {overlayUndo.label}
+          </span>
+          <button
+            type="button"
+            onClick={async (e) => {
+              e.stopPropagation();
+              const tok = overlayUndo.token;
+              if (overlayUndoTimerRef.current) clearTimeout(overlayUndoTimerRef.current);
+              setOverlayUndo(null);
+              await window.electronAPI?.undoCorrection(tok);
             }}
-          />
+            style={{
+              background: '#FF6B4A',
+              color: '#1F1A17',
+              border: 'none',
+              borderRadius: 6,
+              padding: '2px 7px',
+              fontSize: 10,
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+          >
+            Undo
+          </button>
         </div>
       )}
+
+      {/* Speech Bubble */}
+      {speechBubble && (() => {
+        const isNudge = speechBubble.kind === 'nudge';
+        const showLearn = isNudge && learnSettings?.masterEnabled !== false;
+        const canRules = showLearn && learnSettings?.toggles?.userRules !== false && Boolean(speechBubble.context);
+        const canFeedback = showLearn && learnSettings?.toggles?.nudgeFeedback !== false;
+        const ctx = speechBubble.context;
+        const chosenMatcher =
+          ctx && nudgeScope === 'domain'
+            ? ctx.suggestedDomain || ctx.suggestedApp
+            : ctx && nudgeScope === 'keyword'
+              ? ctx.suggestedKeyword
+              : ctx?.suggestedApp || '';
+
+        const handleOverlayRule = async (verdict: UserRuleVerdict) => {
+          if (!chosenMatcher) return;
+          const activeScope = nudgeScope === 'domain' && !ctx?.suggestedDomain ? 'app' : nudgeScope;
+          const res = await window.electronAPI?.applyCorrection({
+            scope: activeScope,
+            matcher: chosenMatcher,
+            verdict,
+            alsoFixToday: false
+          });
+          if (res?.ok && res.undoToken) {
+            if (overlayUndoTimerRef.current) clearTimeout(overlayUndoTimerRef.current);
+            setOverlayUndo({ token: res.undoToken, label: `${chosenMatcher} = ${verdict}` });
+            overlayUndoTimerRef.current = setTimeout(() => setOverlayUndo(null), 10000);
+          }
+        };
+
+        return (
+          <div
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+            style={{
+              maxWidth: isNudge && showLearn ? 224 : 204,
+              background: '#F6F3EE',
+              color: '#1F1A17',
+              borderRadius: 12,
+              padding: isNudge && showLearn ? '6px 8px' : '7px 10px',
+              fontSize: 11,
+              fontWeight: 600,
+              lineHeight: 1.3,
+              boxShadow: '0 8px 22px rgba(0,0,0,0.28)',
+              marginBottom: 4,
+              textAlign: 'center',
+              position: 'relative',
+              animation: 'popIn 0.22s ease-out',
+              border: '1px solid #d6d0c7',
+              zIndex: 15,
+              pointerEvents: 'auto'
+            }}
+          >
+            <div>{speechBubble.text}</div>
+
+            {canRules && ctx && (
+              <div style={{ marginTop: 5, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 3 }}>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setNudgeScope('app'); }}
+                    style={{
+                      fontSize: 10,
+                      padding: '1px 5px',
+                      borderRadius: 5,
+                      border: nudgeScope === 'app' ? '1px solid #FF6B4A' : '1px solid #c7bfb5',
+                      background: nudgeScope === 'app' ? '#1F1A17' : '#ECE7E0',
+                      color: nudgeScope === 'app' ? '#F6F3EE' : '#1F1A17',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    This app
+                  </button>
+                  {ctx.suggestedDomain && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setNudgeScope('domain'); }}
+                      style={{
+                        fontSize: 10,
+                        padding: '1px 5px',
+                        borderRadius: 5,
+                        border: nudgeScope === 'domain' ? '1px solid #FF6B4A' : '1px solid #c7bfb5',
+                        background: nudgeScope === 'domain' ? '#1F1A17' : '#ECE7E0',
+                        color: nudgeScope === 'domain' ? '#F6F3EE' : '#1F1A17',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      This site
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setNudgeScope('keyword'); }}
+                    style={{
+                      fontSize: 10,
+                      padding: '1px 5px',
+                      borderRadius: 5,
+                      border: nudgeScope === 'keyword' ? '1px solid #FF6B4A' : '1px solid #c7bfb5',
+                      background: nudgeScope === 'keyword' ? '#1F1A17' : '#ECE7E0',
+                      color: nudgeScope === 'keyword' ? '#F6F3EE' : '#1F1A17',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Keyword
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 500,
+                    color: '#57504B',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}
+                >
+                  I'll remember: {chosenMatcher} = on-goal/drift
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 4 }}>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); void handleOverlayRule('on-goal'); }}
+                    style={{
+                      background: '#FF6B4A',
+                      color: '#1F1A17',
+                      border: 'none',
+                      borderRadius: 6,
+                      padding: '2px 7px',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    On-goal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); void handleOverlayRule('drift'); }}
+                    style={{
+                      background: '#1F1A17',
+                      color: '#F6F3EE',
+                      border: 'none',
+                      borderRadius: 6,
+                      padding: '2px 7px',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Drift
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {canFeedback && (
+              <div style={{ marginTop: 4, display: 'flex', justifyContent: 'center', gap: 4 }}>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); void window.electronAPI?.recordNudgeFeedback({ verdict: 'fair' }); }}
+                  style={{
+                    background: '#ECE7E0',
+                    color: '#1F1A17',
+                    border: '1px solid #c7bfb5',
+                    borderRadius: 6,
+                    padding: '2px 6px',
+                    fontSize: 10,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Fair
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); void window.electronAPI?.recordNudgeFeedback({ verdict: 'not-fair' }); }}
+                  style={{
+                    background: '#ECE7E0',
+                    color: '#1F1A17',
+                    border: '1px solid #c7bfb5',
+                    borderRadius: 6,
+                    padding: '2px 6px',
+                    fontSize: 10,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Not fair
+                </button>
+              </div>
+            )}
+
+            <div
+              style={{
+                position: 'absolute',
+                bottom: -6,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                width: 0,
+                height: 0,
+                borderLeft: '6px solid transparent',
+                borderRight: '6px solid transparent',
+                borderTop: '6px solid #F6F3EE'
+              }}
+            />
+          </div>
+        );
+      })()}
 
       {/* Hover Live Activity & Quick Action Bar */}
       {isHovered && !speechBubble && (

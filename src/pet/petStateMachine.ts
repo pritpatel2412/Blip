@@ -1,10 +1,11 @@
-import { PetState, PetProfile, ActivityCategory, ActivitySegment } from '../shared/types';
+import { PetState, PetProfile, ActivityCategory, ActivitySegment, SpeechBubblePayload } from '../shared/types';
 import { getDb, onDataWipe } from '../db/database';
 import { getSettings } from '../db/settings';
 import { getRandomNudgeTemplate } from './nudgeTemplates';
 import { llmManager } from '../main/llm';
 import { logger } from '../main/logger';
 import { getLocalDateString } from '../shared/date';
+import { learnStore, buildBubbleContext } from '../main/learn';
 
 export interface ActivitySummarySnapshot {
   app: string;
@@ -27,7 +28,7 @@ export type PetChangeListener = (payload: PetChangePayload) => void;
 export class PetStateMachine {
   private currentState: PetState = 'idle';
   private prePulseState: PetState = 'idle';
-  private speechBubble?: { text: string; durationMs: number };
+  private speechBubble?: SpeechBubblePayload;
   private bubbleTimeout?: NodeJS.Timeout;
   private thinkingPulseTimeout?: NodeJS.Timeout;
   private listeners: PetChangeListener[] = [];
@@ -425,7 +426,18 @@ export class PetStateMachine {
     }
 
     this.transitionTo('alert');
-    this.showSpeechBubble(nudgeMessage, 8000);
+    const interactiveEnabled =
+      learnStore.isFeatureEnabled('userRules') || learnStore.isFeatureEnabled('nudgeFeedback');
+    if (interactiveEnabled && appName) {
+      const context = buildBubbleContext(
+        appName,
+        windowTitle,
+        this.currentActivity?.category || 'browsing-unknown'
+      );
+      this.showSpeechBubble(nudgeMessage, 16000, { kind: 'nudge', context });
+    } else {
+      this.showSpeechBubble(nudgeMessage, 8000);
+    }
     return true;
   }
 
@@ -439,11 +451,15 @@ export class PetStateMachine {
     this.showSpeechBubble(message, 6000);
   }
 
-  public showSpeechBubble(text: string, durationMs: number = 6000) {
+  public showSpeechBubble(
+    text: string,
+    durationMs: number = 6000,
+    options?: Omit<SpeechBubblePayload, 'text' | 'durationMs'>
+  ) {
     if (this.bubbleTimeout) {
       clearTimeout(this.bubbleTimeout);
     }
-    this.speechBubble = { text, durationMs };
+    this.speechBubble = options ? { text, durationMs, ...options } : { text, durationMs };
     this.emitChange();
 
     this.bubbleTimeout = setTimeout(() => {
@@ -477,7 +493,7 @@ export class PetStateMachine {
   private emitChange() {
     const profile = this.getProfile();
     const act = this.currentActivity;
-    const key = `${this.currentState}|${profile.petId}|${profile.name}|${profile.level}|${profile.mood}|${profile.xp}|${this.speechBubble?.text || ''}|${act?.app || ''}|${act?.category || ''}|${act?.label || ''}`;
+    const key = `${this.currentState}|${profile.petId}|${profile.name}|${profile.level}|${profile.mood}|${profile.xp}|${this.speechBubble?.text || ''}|${this.speechBubble?.kind || ''}|${this.speechBubble?.promptId || ''}|${this.speechBubble?.context?.suggestedApp || ''}|${act?.app || ''}|${act?.category || ''}|${act?.label || ''}`;
     if (key === this.lastEmitKey) return;
     this.lastEmitKey = key;
 

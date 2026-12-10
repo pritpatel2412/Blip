@@ -17,6 +17,18 @@ import type {
   WeeklyReviewData
 } from '../shared/types';
 import type { YearInBlipsIpcRequest } from '../main/activity/types';
+import type {
+  ApplyCorrectionRequest,
+  ApplyCorrectionResult,
+  LearnSettingsPatch,
+  LearnSettingsState,
+  RecordFeedbackRequest,
+  RecordFeedbackResult,
+  UndoCorrectionResult,
+  UpdateRuleRequest,
+  UserRule,
+  UserRulesStoreState
+} from '../shared/learn/types';
 
 // Keep channel literals inline and types via `import type` so preload works under Chromium sandbox: true
 const api = {
@@ -65,6 +77,26 @@ const api = {
   getWeeklyReview: (): Promise<WeeklyReviewData> => ipcRenderer.invoke('summary:getWeekly'),
   getTodayTimeline: (): Promise<TimelineResponse> => ipcRenderer.invoke('timeline:getToday'),
   yearInBlips: (req: YearInBlipsIpcRequest): Promise<any> => ipcRenderer.invoke('activity:yearGraph', req),
+
+  // Learn ("Blip learns you")
+  getLearnSettings: (): Promise<LearnSettingsState> => ipcRenderer.invoke('learn:getSettings'),
+  saveLearnSettings: (partial: LearnSettingsPatch): Promise<LearnSettingsState> =>
+    ipcRenderer.invoke('learn:saveSettings', partial),
+  onLearnSettingsChange: (callback: (state: LearnSettingsState) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, state: LearnSettingsState) => callback(state);
+    ipcRenderer.on('learn:settingsChanged', listener);
+    return () => ipcRenderer.removeListener('learn:settingsChanged', listener);
+  },
+  getUserRules: (): Promise<UserRulesStoreState> => ipcRenderer.invoke('learn:getRules'),
+  applyCorrection: (req: ApplyCorrectionRequest): Promise<ApplyCorrectionResult> =>
+    ipcRenderer.invoke('learn:applyCorrection', req),
+  undoCorrection: (undoToken: string): Promise<UndoCorrectionResult> =>
+    ipcRenderer.invoke('learn:undoCorrection', undoToken),
+  updateUserRule: (req: UpdateRuleRequest): Promise<UserRule | null> =>
+    ipcRenderer.invoke('learn:updateRule', req),
+  deleteUserRule: (id: string): Promise<boolean> => ipcRenderer.invoke('learn:deleteRule', id),
+  recordNudgeFeedback: (req: RecordFeedbackRequest): Promise<RecordFeedbackResult> =>
+    ipcRenderer.invoke('learn:recordFeedback', req),
 
   // Settings & Privacy
   getSettings: (): Promise<AppSettings> => ipcRenderer.invoke('settings:get'),

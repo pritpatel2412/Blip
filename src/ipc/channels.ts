@@ -52,5 +52,15 @@ export const IPC_CHANNELS = {
 
   ACTIVITY_YEAR_GRAPH: 'activity:yearGraph',
 
+  LEARN_GET_SETTINGS: 'learn:getSettings',
+  LEARN_SAVE_SETTINGS: 'learn:saveSettings',
+  LEARN_SETTINGS_CHANGED: 'learn:settingsChanged',
+  LEARN_GET_RULES: 'learn:getRules',
+  LEARN_APPLY_CORRECTION: 'learn:applyCorrection',
+  LEARN_UNDO_CORRECTION: 'learn:undoCorrection',
+  LEARN_UPDATE_RULE: 'learn:updateRule',
+  LEARN_DELETE_RULE: 'learn:deleteRule',
+  LEARN_RECORD_FEEDBACK: 'learn:recordFeedback',
+
   PERF_LOG: 'perf:log'
 };

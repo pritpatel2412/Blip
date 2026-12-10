@@ -4,6 +4,7 @@ import strings from '../../strings/blip-learns.en.json';
 import { LEARN_CONFIG, createDefaultLearnSettings } from '../../shared/learn/learnConfig';
 import { normalizeMatcher, sanitizePlainText } from '../../shared/learn/normalize';
 import {
+  LearnSettingsPatch,
   LearnSettingsState,
   LearnToggles,
   UpsertUserRuleInput,
@@ -190,7 +191,7 @@ export class LearnStore {
     return defaults;
   }
 
-  public saveLearnSettings(partial: Partial<LearnSettingsState>): LearnSettingsState {
+  public saveLearnSettings(partial: LearnSettingsPatch): LearnSettingsState {
     const cur = this.getLearnSettings();
     const updated: LearnSettingsState = {
       ...cur,

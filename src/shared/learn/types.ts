@@ -77,4 +77,53 @@ export interface UpsertUserRuleResult {
   error?: string;
 }
 
+export interface ApplyCorrectionRequest {
+  scope: UserRuleScope;
+  matcher: string;
+  verdict: UserRuleVerdict;
+  alsoFixToday?: boolean;
+}
+
+export interface ApplyCorrectionResult {
+  ok: boolean;
+  error?: string;
+  rule?: UserRule;
+  undoToken?: string;
+  undoExpiresAt?: number;
+  updatedTodayCount?: number;
+  message?: string;
+}
+
+export interface UndoCorrectionResult {
+  ok: boolean;
+  error?: string;
+  restoredCount?: number;
+  message?: string;
+}
+
+export interface UpdateRuleRequest {
+  id: string;
+  verdict: UserRuleVerdict;
+}
+
+export interface RecordFeedbackRequest {
+  verdict: 'fair' | 'not-fair';
+}
+
+export interface RecordFeedbackResult {
+  ok: boolean;
+  counters: NudgeFeedbackCounters;
+  reaction?: string;
+}
+
+export interface LearnSettingsPatch {
+  version?: number;
+  masterEnabled?: boolean;
+  toggles?: Partial<LearnToggles>;
+  idleThresholdSec?: number;
+  nudgeFeedback?: Partial<NudgeFeedbackCounters>;
+  teachMe?: Partial<TeachMeState>;
+  ocrDenylist?: Partial<OcrDenylistConfig>;
+}
+
 export type GoalTemplateId = 'coding' | 'writing' | 'studying' | 'design';

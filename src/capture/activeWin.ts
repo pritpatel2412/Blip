@@ -398,6 +398,7 @@ let psRl: readline.Interface | null = null;
 let psNextId = 1;
 const psPending = new Map<number, (payload: any) => void>();
 let psQueue: Promise<void> = Promise.resolve();
+let psWarmed = false;
 let activeWinBlocked = false;
 
 const PS_STDIN_BOOTSTRAP =
@@ -424,6 +425,7 @@ function ensurePsHelper(): boolean {
     psRl.on('line', (line) => {
       try {
         const parsed = JSON.parse(line.trim());
+        psWarmed = true;
         const reqId = Number(parsed?.id);
         const cb = psPending.get(reqId);
         if (cb) {
@@ -438,6 +440,7 @@ function ensurePsHelper(): boolean {
     proc.on('exit', () => {
       psProc = null;
       psRl = null;
+      psWarmed = false;
       for (const [, cb] of psPending) {
         cb(null);
       }
@@ -533,7 +536,7 @@ export async function captureAndOcrForegroundWin(maxWidth: number = 960): Promis
     title?: string;
     processPath?: string;
     text?: string;
-  }>(`OCR_WIN|${maxWidth}`, 12000);
+  }>(`OCR_WIN|${maxWidth}`, psWarmed ? 12000 : 22000);
 
   if (!parsed?.ok) return null;
   const cleaned = (parsed.text || '').replace(/\s+/g, ' ').trim().slice(0, 1500);
@@ -619,6 +622,7 @@ export async function getActiveWindow(): Promise<WindowInfo | null> {
 }
 
 export function disposeActiveWin(): void {
+  psWarmed = false;
   if (psRl) {
     psRl.close();
     psRl = null;
