@@ -16,6 +16,7 @@ import { logger } from '../main/logger';
 import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 import { ActivitySegment } from '../shared/types';
 import { normalizeMatchText } from '../shared/blocklist';
+import { learnStore } from '../main/learn';
 
 export interface CaptureContext {
   segment: ActivitySegment;
@@ -481,6 +482,7 @@ export class CaptureManager {
     if (isPerfEnabled()) {
       perfEvent('tick-total', Date.now() - tickStart, appName);
     }
+    learnStore.maybeFlushHits(now);
   }
 
   private handleIdleTick(now: number, idleSeconds: number) {

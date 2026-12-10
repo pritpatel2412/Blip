@@ -212,6 +212,8 @@ public class WinBlipPrivacy {
 }
 "@ -ReferencedAssemblies UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
 
+[WinBlip]::TrimMemory()
+
 $script:ocrReady = $false
 $script:ocrFailed = $false
 $script:ocrEngine = $null

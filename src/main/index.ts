@@ -15,6 +15,7 @@ import { initOcr, terminateOcr } from '../capture/ocrWorker';
 import { warmActiveWin } from '../capture/activeWin';
 import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { updaterManager } from './updater';
+import { learnStore } from './learn';
 import { AppSettings } from '../shared/types';
 import { initPerfInstrument, perfEvent, flushPerf } from './perf/perfInstrument';
 import {
@@ -591,6 +592,7 @@ if (!gotTheLock) {
     petStateMachine.dispose();
     updaterManager.dispose();
     terminateOcr();
+    learnStore.flushHitsNow();
     closeDatabase();
     flushPerf();
   });

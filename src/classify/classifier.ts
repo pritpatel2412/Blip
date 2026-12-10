@@ -6,6 +6,7 @@ import { getSettings } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
+import { learnStore, resolveUserRuleOverride } from '../main/learn';
 import {
   ActivityCategory,
   ActivitySegment,
@@ -31,7 +32,9 @@ export interface ClassificationResult {
   category: ActivityCategory;
   label: string;
   confidence: number;
-  source: 'rule' | 'cache' | 'llm' | 'fallback';
+  source: 'user-rule' | 'rule' | 'cache' | 'llm' | 'fallback';
+  userVerdict?: 'on-goal' | 'drift';
+  userRuleId?: string;
 }
 
 const VALID_CATEGORIES: Set<ActivityCategory> = new Set([
@@ -71,6 +74,7 @@ export class Classifier {
   constructor() {
     this.compileRules();
     onDataWipe(() => this.memCache.clear());
+    learnStore.onChange(() => this.memCache.clear());
   }
 
   public clearCache(): void {
@@ -254,7 +258,17 @@ export class Classifier {
     }
   }
 
-  public quickClassify(app: string, title: string, url?: string): ClassificationResult {
+  /**
+   * Classifies a window synchronously by precedence:
+   * 1. User rule (`settings.userRules`, O(1)/O(k))
+   * 2. Built-in / user-edited `rules.json`
+   * 3. Normalized `classification_cache`
+   * 4. Fallback `'browsing-unknown'`
+   */
+  public quickClassify(app: string, title: string, url?: string, nowMs: number = Date.now()): ClassificationResult {
+    const fromUserRule = resolveUserRuleOverride(app, title, url, null, nowMs, true);
+    if (fromUserRule) return fromUserRule;
+
     const fromRule = this.classifyByRule(app, title, url);
     if (fromRule) return fromRule;
 
@@ -364,7 +378,10 @@ export class Classifier {
 
       const stillUnknown: typeof rows = [];
       for (const r of rows) {
-        const hit = this.classifyByRule(r.app, r.title) || this.classifyByCache(r.app, r.title);
+        const hit =
+          resolveUserRuleOverride(r.app, r.title, undefined, null, Date.now(), false) ||
+          this.classifyByRule(r.app, r.title) ||
+          this.classifyByCache(r.app, r.title);
         if (hit) {
           db.prepare('UPDATE segments SET category = ?, label = ? WHERE id = ?').run(hit.category, hit.label, r.id);
         } else {

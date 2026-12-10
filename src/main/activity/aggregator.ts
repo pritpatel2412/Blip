@@ -2,6 +2,7 @@ import { getDb, onDataWipe } from '../../db/database';
 import { getSettings } from '../../db/settings';
 import { ActivityCategory } from '../../shared/types';
 import { getLocalDateString } from '../../shared/date';
+import { learnStore } from '../learn';
 import { getLocalDayBounds, getTargetsForDate, getGoalsSummaryByDate, computeSegmentStatsForDay, RawSegmentRow } from './dayDetail';
 import {
   addCalendarDays,
@@ -32,6 +33,12 @@ export class YearActivityAggregator {
 
   constructor() {
     onDataWipe(() => this.clearCache());
+    learnStore.onChange(() => this.invalidateTodayCache());
+  }
+
+  public invalidateTodayCache(): void {
+    this.pastDayCache.delete(getLocalDateString());
+    this.responseCache.clear();
   }
 
   public clearCache(): void {

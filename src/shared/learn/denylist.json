@@ -1,0 +1,41 @@
+{
+  "messaging": [
+    "slack",
+    "teams",
+    "ms-teams",
+    "discord",
+    "whatsapp",
+    "telegram",
+    "signal",
+    "skype",
+    "web.whatsapp.com",
+    "discord.com",
+    "app.slack.com",
+    "teams.microsoft.com",
+    "web.telegram.org"
+  ],
+  "email": [
+    "outlook",
+    "olk",
+    "thunderbird",
+    "mailspring",
+    "mail.google.com",
+    "outlook.live.com",
+    "outlook.office.com",
+    "mail.yahoo.com",
+    "mail.proton.me"
+  ],
+  "hr_finance": [
+    "workday",
+    "bamboohr",
+    "gusto",
+    "rippling",
+    "adp",
+    "quickbooks",
+    "xero",
+    "myworkdayjobs.com",
+    "app.gusto.com",
+    "app.rippling.com",
+    "payroll.intuit.com"
+  ]
+}

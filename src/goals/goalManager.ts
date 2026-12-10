@@ -3,6 +3,7 @@ import { getSettings } from '../db/settings';
 import { logger } from '../main/logger';
 import { Goal, ActivityCategory, ActivitySegment } from '../shared/types';
 import { getLocalDateString } from '../shared/date';
+import { learnStore } from '../main/learn';
 
 export interface FocusSession {
   isActive: boolean;
@@ -149,6 +150,10 @@ export class GoalManager {
   }
 
   public isSegmentOnGoal(segment: ActivitySegment): boolean {
+    const userOverride = learnStore.lookupRule(segment.app, segment.title);
+    if (userOverride) {
+      return userOverride.verdict === 'on-goal';
+    }
     const { categories, apps } = this.getActiveOnGoalTargets();
     if (categories.includes(segment.category)) return true;
     const lowerApp = (segment.app || '').toLowerCase();

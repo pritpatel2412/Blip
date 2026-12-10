@@ -692,7 +692,7 @@ export async function wipeAllUserData(): Promise<void> {
     DELETE FROM daily_summaries;
     DELETE FROM daily_usage;
     DELETE FROM classification_cache;
-    DELETE FROM settings WHERE key LIKE 'api_key_%';
+    DELETE FROM settings WHERE key LIKE 'api_key_%' OR key IN ('userRules', 'learn');
     UPDATE pet SET level = 1, mood = 80, xp = 0;
   `);
   for (const listener of wipeListeners) {

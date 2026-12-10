@@ -12,6 +12,7 @@ import { wipeAllUserData, getDb, onDataWipe } from '../db/database';
 import { perfEvent } from '../main/perf/perfInstrument';
 import { getAppVersionSafe } from '../main/migration';
 import { updaterManager } from '../main/updater';
+import { learnStore } from '../main/learn';
 import {
   handleYearInBlipsRequest,
   isValidDashboardSender,
@@ -67,6 +68,7 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     weeklyCache = null;
   };
   onDataWipe(invalidateReadCaches);
+  learnStore.onChange(invalidateReadCaches);
 
   // Send pet updates directly to overlay; throttle dashboard updates (dashboard already polls 5s)
   petStateMachine.subscribe((payload) => {
