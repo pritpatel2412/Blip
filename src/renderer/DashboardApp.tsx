@@ -26,6 +26,7 @@ import {
   UpdateStatus
 } from '../shared/types';
 import type { ApplyCorrectionResult, UserRuleVerdict } from '../shared/learn/types';
+import { GOAL_TEMPLATES, GoalTemplateId } from '../shared/learn/goalTemplates';
 import { getLocalDateString } from '../shared/date';
 import ybStrings from '../strings/year-in-blips.en.json';
 import learnStrings from '../strings/blip-learns.en.json';
@@ -1074,6 +1075,33 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                 </p>
 
                 <form onSubmit={handleAddGoal} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 22 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="caption-text">Templates:</span>
+                    {GOAL_TEMPLATES.map((tpl) => (
+                      <button
+                        type="button"
+                        key={tpl.id}
+                        data-testid={`goal-template-${tpl.id}`}
+                        onClick={() => {
+                          setNewGoalCategories([...tpl.categories]);
+                          setNewGoalApps(tpl.apps.join(', '));
+                        }}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 'var(--rounded-pill)',
+                          border: '1px solid var(--hairline-soft)',
+                          background: 'var(--surface-2)',
+                          color: 'var(--ink)',
+                          fontSize: 12,
+                          fontWeight: 500,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {learnStrings.templates[tpl.id as GoalTemplateId]}
+                      </button>
+                    ))}
+                  </div>
+
                   <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                     <div style={{ flex: 1, minWidth: 240 }}>
                       <label htmlFor="goal-title-input" className="caption-text" style={{ display: 'block', marginBottom: 6 }}>

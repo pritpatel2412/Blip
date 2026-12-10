@@ -3,6 +3,7 @@ import { clearSettingsCache, saveSettings, getSettings } from '../../db/settings
 import { Classifier } from '../../classify/classifier';
 import { GoalManager } from '../../goals/goalManager';
 import { PetStateMachine } from '../../pet/petStateMachine';
+import { learnStore } from '../../main/learn';
 import { ActivitySegment, PetState } from '../../shared/types';
 import { REPLAY_PERSONAS, ReplayPersona } from './personas';
 
@@ -42,8 +43,10 @@ export interface PersonaReplayResult {
   transitions: PetStateTransition[];
 }
 
+export type ReplayEngineMode = 'v1.0.6-baseline' | 'toggles-off' | 'v1.0.7-learn';
+
 export interface ReplaySuiteOutput {
-  engineMode: 'v1.0.6-baseline';
+  engineMode: ReplayEngineMode;
   date: string;
   tickSec: number;
   personas: PersonaReplayResult[];
@@ -63,9 +66,13 @@ function createMulberry32(seed: number): () => number {
  * Replays one persona tick-by-tick (5s intervals) through the current v1.0.6
  * Classifier, GoalManager, and PetStateMachine with deterministic fake clock & RNG.
  */
-export async function runPersonaBaseline(persona: ReplayPersona): Promise<PersonaReplayResult> {
+export async function runPersonaBaseline(
+  persona: ReplayPersona,
+  mode: ReplayEngineMode = 'v1.0.6-baseline'
+): Promise<PersonaReplayResult> {
   clearSettingsCache();
   await initDatabase(':memory:');
+  learnStore.resetInMemory();
 
   const startMs = new Date(`${REPLAY_FIXED_DATE}T09:00:00`).getTime();
   let simNow = startMs;
@@ -88,10 +95,32 @@ export async function runPersonaBaseline(persona: ReplayPersona): Promise<Person
       titlesOnlyMode: true
     });
 
+    if (mode === 'v1.0.6-baseline') {
+      learnStore.saveLearnSettings({ masterEnabled: false });
+    } else if (mode === 'toggles-off') {
+      learnStore.saveLearnSettings({
+        masterEnabled: true,
+        toggles: {
+          userRules: false,
+          nudgeFeedback: false,
+          idleGuard: false,
+          smoothing: false,
+          teachMe: false,
+          ocrDenylist: false
+        }
+      });
+    } else {
+      learnStore.saveLearnSettings({ masterEnabled: true });
+    }
+
     const classifier = new Classifier();
     const goalManager = new GoalManager();
     const petStateMachine = new PetStateMachine();
     const settings = getSettings();
+
+    goalManager.onWelcomeBack((msg) => {
+      petStateMachine.showSpeechBubble(msg, 6500);
+    });
 
     goalManager.addGoal(persona.goal.text, persona.goal.categories, persona.goal.apps || []);
 
@@ -205,14 +234,36 @@ export async function runPersonaBaseline(persona: ReplayPersona): Promise<Person
           lastCtxCat = currentSeg.category;
 
           const targets = goalManager.getActiveOnGoalTargets();
-          goalManager.checkSegmentDrift({ ...currentSeg }, simNow);
+          const isFullscreen = Boolean(block.isFullscreen);
+          const inCall = petStateMachine.isMeetingOrFullscreen(currentSeg.app, currentSeg.title, isFullscreen);
+          const ls = learnStore.getLearnSettings();
+          goalManager.checkSegmentDrift(
+            { ...currentSeg },
+            simNow,
+            mode === 'v1.0.7-learn'
+              ? {
+                  idleSeconds: effectiveIdle,
+                  isFullscreen,
+                  inCall
+                }
+              : undefined
+          );
           petStateMachine.evaluateSegment(
             { ...currentSeg },
             targets.categories,
-            goalManager.getContinuousOffGoalMinutes(simNow),
+            mode === 'v1.0.7-learn'
+              ? goalManager.getEffectiveOffGoalMinutes(simNow)
+              : goalManager.getContinuousOffGoalMinutes(simNow),
             effectiveIdle,
             targets.apps,
-            simNow
+            simNow,
+            ls.masterEnabled && mode === 'v1.0.7-learn'
+              ? {
+                  isOnGoalOverride: ls.toggles.userRules ? goalManager.isSegmentOnGoal(currentSeg) : undefined,
+                  smoothedDrifting: goalManager.getSmoothedVisualDrifting(),
+                  isAwayFrozen: goalManager.isAwayFrozen()
+                }
+              : undefined
           );
 
           const st = petStateMachine.getState();
@@ -292,19 +343,22 @@ export async function runPersonaBaseline(persona: ReplayPersona): Promise<Person
   } finally {
     Date.now = origDateNow;
     Math.random = origMathRandom;
+    learnStore.resetInMemory();
     closeDatabase();
     clearSettingsCache();
   }
 }
 
-/** Runs all 5 reference personas sequentially and returns deterministic golden output. */
-export async function runAllBaselinePersonas(): Promise<ReplaySuiteOutput> {
+/** Runs all 5 reference personas sequentially under the requested engine mode. */
+export async function runAllBaselinePersonas(
+  mode: ReplayEngineMode = 'v1.0.6-baseline'
+): Promise<ReplaySuiteOutput> {
   const results: PersonaReplayResult[] = [];
   for (const p of REPLAY_PERSONAS) {
-    results.push(await runPersonaBaseline(p));
+    results.push(await runPersonaBaseline(p, mode));
   }
   return {
-    engineMode: 'v1.0.6-baseline',
+    engineMode: mode,
     date: REPLAY_FIXED_DATE,
     tickSec: REPLAY_TICK_SEC,
     personas: results

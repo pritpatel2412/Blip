@@ -10,7 +10,9 @@ const Database = require('better-sqlite3');
 
 const rootDir = path.resolve(import.meta.dirname, '..');
 const screensDir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-2');
+const screensPhase3Dir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-3');
 fs.mkdirSync(screensDir, { recursive: true });
+fs.mkdirSync(screensPhase3Dir, { recursive: true });
 
 function localDateStr(d) {
   const y = d.getFullYear();
@@ -384,6 +386,28 @@ async function main() {
     assert.equal(await dashPage.locator('[data-rule-id] >> text=youtube.com').count(), 1);
     await dashPage.screenshot({ path: path.join(screensDir, 'settings-my-corrections.png') });
 
+    // Phase 3 Settings: Idle & break guard + Focus loop smoothing + idleThresholdSec persistence
+    await dashPage.waitForSelector('text=Idle & break guard', { timeout: 6000 });
+    await dashPage.waitForSelector('text=Focus loop smoothing', { timeout: 6000 });
+    const thresholdInput = dashPage.locator('#learn-idle-threshold-input');
+    assert.equal(await thresholdInput.inputValue(), '180');
+    await thresholdInput.fill('240');
+    await thresholdInput.blur();
+    await new Promise((r) => setTimeout(r, 250));
+    await dashPage.screenshot({ path: path.join(screensPhase3Dir, 'settings-idle-smoothing.png') });
+
+    // Close Settings, open Goals & Focus -> test Phase 3 Goal template pills
+    await dashPage.locator('button:has-text("Dashboard")').first().click();
+    await dashPage.locator('button:has-text("Goals & Focus")').first().click();
+    await dashPage.waitForSelector('[data-testid="goal-template-coding"]', { timeout: 6000 });
+    await dashPage.locator('[data-testid="goal-template-coding"]').click();
+    const appsInput = dashPage.locator('#goal-apps-input');
+    assert.ok((await appsInput.inputValue()).includes('windowsterminal'), 'Coding template should pre-fill apps');
+    await dashPage.locator('#goal-title-input').fill('Ship templated sprint');
+    await dashPage.locator('button[type="submit"]:has-text("Add Goal")').click();
+    await dashPage.waitForSelector('text=Ship templated sprint', { timeout: 6000 });
+    await dashPage.screenshot({ path: path.join(screensPhase3Dir, 'goals-templates.png') });
+
     // Close app, verify past segment stayed unchanged on disk
     await app.close();
 
@@ -392,18 +416,19 @@ async function main() {
     checkDb.close();
     assert.equal(pastRow.category, 'entertainment', 'Past days must NEVER be rewritten');
 
-    // 4. Restart Electron with same userDataDir -> verify youtube.com persisted and slack stayed deleted
+    // 4. Restart Electron with same userDataDir -> verify youtube.com + idleThresholdSec=240 persisted
     const restarted = await launchApp(tmpDir);
     try {
       await restarted.dashPage.locator('button[title="Settings"]').click();
       await restarted.dashPage.waitForSelector('text=My corrections', { timeout: 8000 });
       await restarted.dashPage.waitForSelector('text=youtube.com', { timeout: 6000 });
       assert.equal(await restarted.dashPage.locator('[data-rule-id] >> text=slack').count(), 0);
+      assert.equal(await restarted.dashPage.locator('#learn-idle-threshold-input').inputValue(), '240');
     } finally {
       await restarted.app.close();
     }
 
-    console.log('E2E Phase 2 (Overlay non-focus-steal, Nudge [On-goal]/[Fair], Next-tick apply, AlsoFixToday, Undo, My corrections, Restart persistence): PASS');
+    console.log('E2E Phase 2 + 3 (Overlay, Corrections, Undo, My corrections, Goal Templates, Idle/Smoothing Settings, Restart persistence): PASS');
   } finally {
     try {
       await app.close();

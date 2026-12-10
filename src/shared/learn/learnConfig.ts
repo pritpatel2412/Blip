@@ -22,7 +22,9 @@ export const LEARN_CONFIG = {
   smoothingEnterDriftRatio: 0.7,
   smoothingSupportAppGraceSec: 30,
   smoothingRecoverOnGoalSec: 40,
-  smoothingNudgeCooldownMin: 18,
+  smoothingRecoverRatio: 0.75,
+  smoothingNudgeCooldownMin: 20,
+  unknownDriftWeight: 0.65,
   defaultTickSec: 5,
 
   // Phase 4: Teach-me prompt bounds

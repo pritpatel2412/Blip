@@ -221,7 +221,12 @@ export class PetStateMachine {
     continuousOffGoalMinutes: number,
     systemIdleSeconds: number,
     onGoalApps: string[] = [],
-    now: number = Date.now()
+    now: number = Date.now(),
+    learnOpts?: {
+      isOnGoalOverride?: boolean;
+      smoothedDrifting?: boolean | null;
+      isAwayFrozen?: boolean;
+    }
   ) {
     this.currentActivity = {
       app: segment.app,
@@ -259,11 +264,17 @@ export class PetStateMachine {
 
     const lowerApp = (segment.app || '').toLowerCase();
     const isOnGoal =
-      onGoalCategories.includes(segment.category) ||
-      onGoalApps.some((a) => lowerApp.includes(a.toLowerCase()));
+      learnOpts?.isOnGoalOverride !== undefined
+        ? learnOpts.isOnGoalOverride
+        : onGoalCategories.includes(segment.category) ||
+          onGoalApps.some((a) => lowerApp.includes(a.toLowerCase()));
 
     if (isOnGoal) {
       this.offGoalSince = null;
+      if (learnOpts?.isAwayFrozen) {
+        this.emitChange();
+        return;
+      }
       if (!this.focusedSince) {
         this.focusedSince = segment.start_ts || now;
       }
@@ -295,7 +306,11 @@ export class PetStateMachine {
         this.offGoalSince = segment.start_ts || now;
       }
       const offGoalSec = (now - this.offGoalSince) / 1000;
-      if (continuousOffGoalMinutes >= 10 || (isMediaOrSocial && offGoalSec >= 15)) {
+      const shouldDistract =
+        learnOpts?.smoothedDrifting !== undefined && learnOpts.smoothedDrifting !== null
+          ? learnOpts.smoothedDrifting
+          : continuousOffGoalMinutes >= 10 || (isMediaOrSocial && offGoalSec >= 15);
+      if (shouldDistract) {
         if (this.currentState !== 'distracted' && this.currentState !== 'celebrate' && this.currentState !== 'alert') {
           this.transitionTo('distracted');
         } else {

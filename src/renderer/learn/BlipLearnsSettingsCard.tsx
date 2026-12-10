@@ -57,9 +57,20 @@ export const BlipLearnsSettingsCard: React.FC = () => {
     await reloadAll();
   };
 
-  const toggleRows: Array<{ key: 'userRules' | 'nudgeFeedback'; info: { label: string; why: string } }> = [
+  const updateIdleThresholdSec = async (rawVal: number) => {
+    const clamped = Math.max(30, Math.min(1800, Math.round(rawVal || 180)));
+    const updated = await window.electronAPI.saveLearnSettings({ idleThresholdSec: clamped });
+    setLearnSettings(updated);
+  };
+
+  const toggleRows: Array<{
+    key: 'userRules' | 'nudgeFeedback' | 'idleGuard' | 'smoothing';
+    info: { label: string; why: string };
+  }> = [
     { key: 'userRules', info: strings.toggles.userRules },
-    { key: 'nudgeFeedback', info: strings.toggles.nudgeFeedback }
+    { key: 'nudgeFeedback', info: strings.toggles.nudgeFeedback },
+    { key: 'idleGuard', info: strings.toggles.idleGuard },
+    { key: 'smoothing', info: strings.toggles.smoothing }
   ];
 
   return (
@@ -137,6 +148,50 @@ export const BlipLearnsSettingsCard: React.FC = () => {
             </div>
           </label>
         ))}
+      </div>
+
+      {/* Idle Freeze Threshold Control */}
+      <div
+        style={{
+          marginTop: 12,
+          padding: '10px 12px',
+          borderRadius: 10,
+          border: '1px solid var(--hairline-soft)',
+          background: '#0B0B0E',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          opacity: learnSettings.masterEnabled && learnSettings.toggles.idleGuard ? 1 : 0.55
+        }}
+      >
+        <label
+          htmlFor="learn-idle-threshold-input"
+          style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink)' }}
+        >
+          {strings.idle.idleThresholdLabel}
+        </label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <input
+            id="learn-idle-threshold-input"
+            type="number"
+            min={30}
+            max={1800}
+            step={30}
+            disabled={!learnSettings.masterEnabled || !learnSettings.toggles.idleGuard}
+            value={learnSettings.idleThresholdSec}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) {
+                setLearnSettings({ ...learnSettings, idleThresholdSec: v });
+              }
+            }}
+            onBlur={(e) => void updateIdleThresholdSec(Number(e.target.value))}
+            className="framer-input"
+            style={{ width: 90, padding: '4px 8px', fontSize: 12 }}
+          />
+          <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>s</span>
+        </div>
       </div>
 
       {/* My Corrections List */}

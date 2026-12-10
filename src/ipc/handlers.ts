@@ -122,15 +122,31 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
       sendToWindow(getOverlayWindow(), IPC_CHANNELS.CAPTURE_SEGMENT_UPDATED, ctx.segment);
     }
 
+    const nowMs = Date.now();
+    const isFullscreen = captureManager.isLastWindowFullscreen();
+    const isInCall = petStateMachine.isMeetingOrFullscreen(ctx.segment.app, ctx.segment.title, isFullscreen);
     const targets = goalManager.getActiveOnGoalTargets();
-    goalManager.checkSegmentDrift(ctx.segment);
+    goalManager.checkSegmentDrift(ctx.segment, nowMs, {
+      idleSeconds: ctx.idleSeconds,
+      isFullscreen,
+      inCall: isInCall
+    });
 
+    const learn = learnStore.getLearnSettings();
     petStateMachine.evaluateSegment(
       ctx.segment,
       targets.categories,
-      goalManager.getContinuousOffGoalMinutes(),
+      goalManager.getEffectiveOffGoalMinutes(nowMs),
       ctx.idleSeconds,
-      targets.apps
+      targets.apps,
+      nowMs,
+      learn.masterEnabled
+        ? {
+            isOnGoalOverride: learn.toggles.userRules ? goalManager.isSegmentOnGoal(ctx.segment) : undefined,
+            smoothedDrifting: goalManager.getSmoothedVisualDrifting(),
+            isAwayFrozen: goalManager.isAwayFrozen()
+          }
+        : undefined
     );
   });
 
@@ -146,6 +162,10 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   goalManager.onCelebrate((msg) => {
     petStateMachine.triggerCelebrate(msg);
+  });
+
+  goalManager.onWelcomeBack((msg) => {
+    petStateMachine.showSpeechBubble(msg, 6500);
   });
 
   updaterManager.subscribe((status) => {

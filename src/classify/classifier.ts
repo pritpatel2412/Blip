@@ -6,7 +6,7 @@ import { getSettings } from '../db/settings';
 import { llmManager } from '../main/llm';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
-import { learnStore, resolveUserRuleOverride } from '../main/learn';
+import { learnStore, resolveUserRuleOverride, accumulateDaySegments } from '../main/learn';
 import {
   ActivityCategory,
   ActivitySegment,
@@ -675,67 +675,13 @@ ${JSON.stringify(items, null, 2)}`;
       }
     }
 
-    const goalCatSet = new Set<ActivityCategory>(goalCategories);
-    const lowerApps = goalApps.map((a) => a.toLowerCase());
-    const hasAppFilter = lowerApps.length > 0;
-    const catMs = new Map<ActivityCategory, number>();
-    let totalActiveMs = 0;
-    let totalGoalAlignedMs = 0;
-    let totalSwitchCount = 0;
-    let lastActiveApp = '';
-
-    const hourBuckets = Array.from({ length: 24 }, (_, hour) => ({
-      hour,
-      totalMs: 0,
-      goalMs: 0,
-      switchCount: 0,
-      lastApp: ''
-    }));
-
-    for (let i = 0; i < rows.length; i++) {
-      const seg = rows[i];
-      if (seg.category === 'idle') continue;
-      const s = Math.max(seg.start_ts, startOfDay);
-      const e = Math.min(seg.end_ts, endOfDay);
-      const dur = Math.max(0, e - s);
-      if (dur === 0) continue;
-
-      const cat = (seg.category as ActivityCategory) || 'browsing-unknown';
-      catMs.set(cat, (catMs.get(cat) || 0) + dur);
-      totalActiveMs += dur;
-
-      let isGoalAligned = goalCatSet.has(cat);
-      if (!isGoalAligned && hasAppFilter) {
-        const lowerSegApp = (seg.app || '').toLowerCase();
-        for (let j = 0; j < lowerApps.length; j++) {
-          if (lowerSegApp.includes(lowerApps[j])) {
-            isGoalAligned = true;
-            break;
-          }
-        }
-      }
-      if (isGoalAligned) totalGoalAlignedMs += dur;
-
-      if (dur >= 10000) {
-        if (lastActiveApp && lastActiveApp !== seg.app) {
-          totalSwitchCount++;
-        }
-        lastActiveApp = seg.app;
-      }
-
-      const h = new Date(s).getHours();
-      const bucket = hourBuckets[h];
-      if (bucket) {
-        bucket.totalMs += dur;
-        if (isGoalAligned) bucket.goalMs += dur;
-        if (dur >= 10000) {
-          if (bucket.lastApp && bucket.lastApp !== seg.app) {
-            bucket.switchCount++;
-          }
-          bucket.lastApp = seg.app;
-        }
-      }
-    }
+    const {
+      totalActiveMs,
+      totalGoalAlignedMs,
+      totalSwitchCount,
+      hourBuckets,
+      catMs
+    } = accumulateDaySegments(dateStr, rows, goalCategories, goalApps, true);
 
     const activeHours = Math.max(1, totalActiveMs / 3600000);
     const dailySwitchPenalty = Math.min(25, Math.round((totalSwitchCount / activeHours) * 2));
