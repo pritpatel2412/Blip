@@ -171,14 +171,26 @@ async function runScenario(name, extraEnv, durationSec) {
 
 function measureAnimationFps() {
   const probeScript = path.join(os.tmpdir(), `blip-fps-probe-${process.pid}.js`);
+  const probeUserDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-fps-user-'));
   const htmlFile = path.join(rootDir, 'dist', 'index.html').replace(/\\/g, '/');
   fs.writeFileSync(
     probeScript,
     `
 const { app, BrowserWindow } = require('electron');
+app.setPath('userData', ${JSON.stringify(probeUserDir)});
 app.disableHardwareAcceleration();
+const watchdog = setTimeout(() => { console.log('FPS:timeout'); app.exit(1); }, 15000);
+if (watchdog.unref) watchdog.unref();
 app.whenReady().then(async () => {
-  const w = new BrowserWindow({ width: 220, height: 230, transparent: true, frame: false, show: true });
+  const w = new BrowserWindow({
+    width: 220,
+    height: 230,
+    transparent: true,
+    frame: false,
+    show: true,
+    focusable: false,
+    webPreferences: { backgroundThrottling: false }
+  });
   await w.loadFile('${htmlFile}', { hash: 'overlay' });
   const fps = await w.webContents.executeJavaScript(\`new Promise((resolve) => {
     let frames = 0;
@@ -193,18 +205,23 @@ app.whenReady().then(async () => {
     };
     requestAnimationFrame(tick);
   })\`);
+  clearTimeout(watchdog);
   console.log('FPS:' + fps);
   w.destroy();
-  app.quit();
+  app.exit(0);
 });`,
     'utf8'
   );
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  const out = execFileSync(electronExe, [probeScript], { env, encoding: 'utf8' });
-  fs.rmSync(probeScript, { force: true });
-  const m = out.match(/FPS:([0-9.]+)/);
-  return m ? Number(m[1]) : null;
+  try {
+    const out = execFileSync(electronExe, [probeScript], { env, encoding: 'utf8', timeout: 25000 });
+    const m = out.match(/FPS:([0-9.]+)/);
+    return m ? Number(m[1]) : null;
+  } finally {
+    try { fs.rmSync(probeScript, { force: true }); } catch {}
+    try { fs.rmSync(probeUserDir, { recursive: true, force: true }); } catch {}
+  }
 }
 
 const args = parseArgs(process.argv.slice(2));
