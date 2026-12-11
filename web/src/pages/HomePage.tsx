@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   Download,
   ShieldCheck,
-  Sparkles,
-  Zap,
   Clock,
   Cpu,
   HardDrive,
@@ -13,7 +11,6 @@ import {
 import {
   APP_VERSION,
   COMPANIONS,
-  POSE_LABELS,
   DIRECT_INSTALLER_URL,
   RELEASES_LATEST_URL,
   GITHUB_REPO_URL
@@ -23,6 +20,7 @@ import { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
 import { ChangelogSection } from '../components/ChangelogSection';
 import { AsciiBaseStage } from '../components/AsciiBaseStage';
+import { BentoFeatures } from '../components/ui/animated-bento-features';
 
 interface HomePageProps {
   onNavigate: (route: WebRoute) => void;
@@ -140,128 +138,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         </div>
       </section>
 
-      {/* THREE SPOTLIGHT CARDS (FRAMER SIGNATURE RHYTHM) */}
-      <section style={{ padding: '24px 0 48px' }}>
-        <div className="web-container">
-          <div className="spotlight-grid">
-            <ScrollReveal delayMs={0}>
-              <div className="framer-spotlight-violet spotlight-lift" style={{ height: '100%' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 12, fontWeight: 600 }}>
-                  <ShieldCheck size={16} /> ZERO DISK SCREENSHOTS
-                </div>
-                <h3 className="display-md" style={{ fontSize: 22, marginBottom: 8 }}>
-                  RAM-only OCR. Wiped cleanly.
-                </h3>
-                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.86)' }}>
-                  Frames run WinRT or local Tesseract OCR in memory and vanish. Incognito, banking, and password windows are skipped.
-                </p>
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal delayMs={90}>
-              <div className="framer-spotlight-orange spotlight-lift" style={{ height: '100%' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 12, fontWeight: 600 }}>
-                  <Zap size={16} /> GENTLE FOCUS DRIFT
-                </div>
-                <h3 className="display-md" style={{ fontSize: 22, marginBottom: 8 }}>
-                  Respectful nudges, never nagging.
-                </h3>
-                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.86)' }}>
-                  Pair 1–3 daily goals with 25/50m sprints. Quiet during calls and fullscreen apps; nudges only when off-goal drift crosses threshold.
-                </p>
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal delayMs={180}>
-              <div className="framer-spotlight-magenta spotlight-lift" style={{ height: '100%' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 12, fontWeight: 600 }}>
-                  <Sparkles size={16} /> NIGHTLY AI REVIEW
-                </div>
-                <h3 className="display-md" style={{ fontSize: 22, marginBottom: 8 }}>
-                  Aggregates only — or 100% offline.
-                </h3>
-                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.86)' }}>
-                  Bring your free Groq/Gemini key (DPAPI-encrypted) or keep nightly reviews completely offline with local rules.
-                </p>
-              </div>
-            </ScrollReveal>
-          </div>
-        </div>
-      </section>
-
-      {/* ALL 10 COMPANIONS SHOWCASE */}
-      <section style={{ padding: '24px 0 48px' }}>
-        <div className="web-container">
-          <ScrollReveal>
-            <div style={{ marginBottom: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
-              <div>
-                <h2 className="display-xl" style={{ marginBottom: 8 }}>
-                  Meet all 10 companions.
-                </h2>
-                <p className="caption-text" style={{ fontSize: 14 }}>
-                  Click any buddy to preview them on the taskbar stage above.
-                </p>
-              </div>
-              <span
-                className="tnum"
-                style={{
-                  fontSize: 12,
-                  padding: '6px 12px',
-                  borderRadius: 'var(--rounded-pill)',
-                  background: 'var(--surface-1)',
-                  border: '1px solid var(--hairline-soft)',
-                  color: 'var(--ink-muted)'
-                }}
-              >
-                10 characters · 80 custom pixel poses
-              </span>
-            </div>
-          </ScrollReveal>
-
-          <div className="companion-grid">
-            {COMPANIONS.map((pet, idx) => {
-              const selected = activeCompanionId === pet.id;
-              return (
-                <ScrollReveal key={pet.id} delayMs={(idx % 5) * 45}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveCompanionId(pet.id)}
-                    className={`framer-card companion-card-btn${selected ? ' is-selected' : ''}`}
-                    style={{
-                      width: '100%',
-                      height: '100%',
-                      padding: '18px 14px',
-                      textAlign: 'center',
-                      cursor: 'pointer',
-                      border: selected ? '1px solid var(--accent-blue)' : '1px solid var(--hairline-soft)',
-                      background: selected ? 'var(--surface-2)' : 'var(--surface-1)',
-                      boxShadow: selected ? '0 0 0 1px rgba(0,153,255,0.35)' : undefined,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 8,
-                      color: 'var(--ink)'
-                    }}
-                  >
-                    <img
-                      src={`/assets/pets/${pet.id}/idle.webp`}
-                      alt={`${pet.title} — Windows taskbar companion`}
-                      width={72}
-                      height={72}
-                      loading="lazy"
-                      style={{ width: 72, height: 72, objectFit: 'contain' }}
-                    />
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{pet.name}</div>
-                    <div className="caption-text" style={{ fontSize: 11, lineHeight: 1.35 }}>
-                      {pet.description}
-                    </div>
-                  </button>
-                </ScrollReveal>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+      {/* ANIMATED BENTO PRODUCT ARCHITECTURE */}
+      <BentoFeatures accent="#0099ff" />
 
       {/* COMPARISON MATRIX (AEO & GEO ENTITY TABLE) */}
       <section aria-labelledby="compare-heading" style={{ padding: '24px 0 48px' }}>

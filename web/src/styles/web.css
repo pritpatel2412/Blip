@@ -1088,9 +1088,9 @@ body {
 
 .ascii-tune-btn:hover,
 .ascii-tune-btn.is-active {
-  background: var(--surface-2);
-  border-color: var(--accent-blue);
-  color: var(--ink);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--canvas);
 }
 
 .ascii-preset-row,
@@ -1215,23 +1215,25 @@ body {
 }
 
 .ascii-tune-drawer {
-  padding-top: 12px;
-  border-top: 1px solid var(--hairline-soft);
+  padding: 12px;
+  border-radius: var(--rounded-xl);
+  border: 1px solid var(--hairline-soft);
+  background: #0c0c10;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .ascii-slider-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px 14px;
 }
 
 .ascii-control-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   font-size: 11px;
   color: var(--ink-muted);
 }
@@ -1242,20 +1244,61 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.ascii-control-label span:last-child {
+  color: var(--ink);
+  font-weight: 500;
+}
+
 .ascii-control-item input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  accent-color: var(--accent-blue);
+  height: 4px;
+  border-radius: 999px;
+  background: #23232b;
+  outline: none;
+  cursor: pointer;
+}
+
+.ascii-control-item input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #0c0c10;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.ascii-control-item input[type='range']::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+}
+
+.ascii-control-item input[type='range']::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 2px solid #0c0c10;
   cursor: pointer;
 }
 
 .ascii-select {
   height: 28px;
-  border-radius: 6px;
-  background: var(--canvas);
-  border: 1px solid var(--hairline-soft);
+  border-radius: 8px;
+  background: #141419;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   color: var(--ink);
   font-size: 12px;
   padding: 0 8px;
+  outline: none;
+}
+
+.ascii-select:focus {
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .ascii-pfx-row {
