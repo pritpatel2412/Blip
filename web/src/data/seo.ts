@@ -1,4 +1,5 @@
 import type { WebRoute } from '../components/Navbar';
+import { SHIPPED_RELEASES } from './changelog';
 import {
   APP_VERSION,
   COMPANIONS,
@@ -9,7 +10,7 @@ import {
 } from './companions';
 
 export const DEFAULT_SITE_URL = 'https://meetblip.vercel.app';
-export const BUILD_DATE = '2026-12-07';
+export const BUILD_DATE = '2026-12-11';
 export const ENTITY_NAME = 'MeetBlip (Blip Desktop)';
 export const AUTHOR_NAME = 'Prit Patel';
 export const AUTHOR_GITHUB_URL = 'https://github.com/pritpatel2412';
@@ -139,6 +140,16 @@ export const ROUTE_SEO: Record<WebRoute, RouteSeoMeta> = {
       'Compare MeetBlip (Blip Desktop) vs ManicTime for Windows 11: free MIT open-source focus sprints and RAM-only OCR vs commercial billable timesheets.',
     ogType: 'article',
     changefreq: 'monthly',
+    priority: '0.9'
+  },
+  '/changelog': {
+    route: '/changelog',
+    label: 'Changelog',
+    title: `Changelog (v1.0.0 – v${APP_VERSION}) — MeetBlip (Blip Desktop) Releases`,
+    description:
+      `Track every shipped release of MeetBlip (Blip Desktop) on Windows 11 from v1.0.0 to v${APP_VERSION}, including Year in Blips, WinRT OCR, UIA privacy shields, and auto-updates.`,
+    ogType: 'website',
+    changefreq: 'weekly',
     priority: '0.9'
   },
   '/download': {
@@ -778,8 +789,9 @@ export function buildJsonLd(route: WebRoute, siteUrl: string): Record<string, un
     });
 
     const isTechDoc = route === '/architecture' || route === '/how-it-works';
+    const pageType = isTechDoc ? 'TechArticle' : route === '/changelog' ? 'CollectionPage' : 'WebPage';
     graph.push({
-      '@type': isTechDoc ? 'TechArticle' : 'WebPage',
+      '@type': pageType,
       '@id': `${canonicalUrl}#webpage`,
       url: canonicalUrl,
       name: seo.title,
@@ -806,7 +818,7 @@ export function buildJsonLd(route: WebRoute, siteUrl: string): Record<string, un
       });
     }
 
-    if (route === '/download' || route === '/features' || route === '/architecture') {
+    if (route === '/download' || route === '/features' || route === '/architecture' || route === '/changelog') {
       graph.push(softwareApplication);
     }
 
@@ -868,6 +880,7 @@ MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for 
 - [Privacy Architecture](${base}/privacy): Guarantees for zero disk screenshots, RAM-only WinRT/Tesseract OCR, banking/Incognito blocklists, DPAPI keys, and one-click wipe.
 - [Technical Architecture](${base}/architecture): Auditable local pipeline from Win32 window polling and SQLite WAL storage to MIT GitHub source files.
 - [FAQ Hub](${base}/faq): 12 direct technical Q&As covering brand disambiguation, RAM-only OCR, offline rules, sprints, companions, and overhead.
+- [Release Changelog](${base}/changelog): Version-by-version release history from v1.0.0 through v${APP_VERSION}, plus locked future track slots.
 - [MeetBlip vs ActivityWatch](${base}/compare/activitywatch): Neutral comparison of MIT focus coaching and RAM-only OCR against MPL-2.0 cross-platform event logging.
 - [MeetBlip vs RescueTime](${base}/compare/rescuetime): Local SQLite ownership and $0 MIT licensing compared with subscription cloud monitoring.
 - [MeetBlip vs ManicTime](${base}/compare/manictime): Zero-disk-image focus sprints and nightly recaps compared with commercial timesheet tracking.
@@ -891,6 +904,11 @@ export function buildLlmsFullTxt(siteUrl: string): string {
       return `### MeetBlip (Blip Desktop) vs ${c.competitorName} (${base}${c.route})\n${c.directAnswer}\n\n| Criterion | MeetBlip (Blip Desktop) | ${c.competitorName} |\n| --- | --- | --- |\n${table}\n\n- Where ${c.competitorName} fits best: ${c.whenCompetitorWinsAnswer}\n- Where MeetBlip fits best: ${c.whenMeetBlipWinsAnswer}`;
     })
     .join('\n\n');
+
+  const releaseHistorySection = SHIPPED_RELEASES.map(
+    (rel) =>
+      `### v${rel.version} (${rel.date}) — ${rel.codename}\n${rel.items.map((i) => `- [${i.kind.toUpperCase()}] **${i.title}**: ${i.detail}`).join('\n')}`
+  ).join('\n\n');
 
   return `# MeetBlip (Blip Desktop) — Full Technical & Privacy Reference
 
@@ -930,6 +948,9 @@ ${compareRows}
 
 ## Detailed Head-to-Head Comparisons
 ${headToHeadSection}
+
+## Release Changelog (v1.0.0 – v${APP_VERSION})
+${releaseHistorySection}
 
 ## Frequently Asked Questions
 ${faqSection}

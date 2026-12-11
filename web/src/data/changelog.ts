@@ -1,0 +1,243 @@
+export type ChangeKind = 'added' | 'fixed' | 'improved' | 'verified';
+
+export interface ReleaseEntryItem {
+  kind: ChangeKind;
+  title: string;
+  detail: string;
+}
+
+export interface ReleaseTrackItem {
+  version: string;
+  date: string;
+  codename: string;
+  badge: string;
+  highlightMetric: string;
+  accentHex: string;
+  items: ReleaseEntryItem[];
+}
+
+export interface LockedFutureTrack {
+  id: string;
+  code: string;
+  sealTag: string;
+  statusLabel: string;
+  maskWidths: number[];
+}
+
+/**
+ * Shipped public v1 release history derived strictly from CHANGELOG.md (v1.0.0 - v1.0.6).
+ */
+export const SHIPPED_RELEASES: ReleaseTrackItem[] = [
+  {
+    version: '1.0.6',
+    date: '2026-12-09',
+    codename: 'Year in Blips & Companion Palettes',
+    badge: 'Latest Release',
+    highlightMetric: '53-week dark heatmap · 10 WCAG themes',
+    accentHex: '#0099ff',
+    items: [
+      {
+        kind: 'added',
+        title: 'Year in Blips 53-Week Activity Heatmap',
+        detail:
+          'Lazy-loaded Dashboard tab rendering a 53-week Monday-start heatmap directly over existing local SQLite segments, goals, and daily summaries with zero schema migrations.'
+      },
+      {
+        kind: 'added',
+        title: 'Self-Calibrated Levels, Streaks & Share Card PNG',
+        detail:
+          'Added Focus minutes / Goals done toggle, quartile activity tiers (15m minimum), keyboard arrow navigation, clicked-day hourly drilldown, 7/14/30d milestones, and privacy-allowlisted PNG export.'
+      },
+      {
+        kind: 'improved',
+        title: '10 Companion-Matched Dark Palettes (WCAG AA)',
+        detail:
+          'Matched heatmap, day-panel, and export card accents to every companion (Mochi, Yuzu, Pip, Boba, Minty, Blinky, Bandit, Cosmo, Spore, Sir Pickle) at >= 3.0:1 / 4.5:1 contrast.'
+      }
+    ]
+  },
+  {
+    version: '1.0.5',
+    date: '2026-12-07',
+    codename: 'Quiet Delta Auto-Updates',
+    badge: 'Distribution',
+    highlightMetric: '.blockmap delta updates · 0 startup block',
+    accentHex: '#22c55e',
+    items: [
+      {
+        kind: 'added',
+        title: 'Background Update Checks via GitHub Releases',
+        detail:
+          'Integrated electron-updater 15s after launch and every 6h with quiet .blockmap delta downloads plus Restart & Install prompts in the bubble, Dashboard, and tray.'
+      },
+      {
+        kind: 'added',
+        title: 'In-App Update Controls & Network Reference',
+        detail:
+          'Added user toggles across Onboarding, Settings -> App & System, and Settings -> About Blip alongside explicit endpoint transparency in docs/NETWORK.md.'
+      },
+      {
+        kind: 'fixed',
+        title: 'Unified Setup Filenames & latest.yml SHA-512 Verification',
+        detail:
+          'Aligned NSIS output naming to Blip-Setup-${version}.exe across builds, web links, and CI signature checksum generation.'
+      }
+    ]
+  },
+  {
+    version: '1.0.4',
+    date: '2026-12-07',
+    codename: 'Fair Focus Scoring & Offline Rules',
+    badge: 'Accuracy',
+    highlightMetric: 'Hourly switch scaling · offline dev rules',
+    accentHex: '#a855f7',
+    items: [
+      {
+        kind: 'fixed',
+        title: 'Scaled Context-Switch Penalties Across Full Workdays',
+        detail:
+          'Normalized daily switch penalties by active hours in computeTodaySummaryFromDb() and excluded brief <10s Alt+Tab flyovers while keeping exact active-minute totals.'
+      },
+      {
+        kind: 'improved',
+        title: 'Expanded Offline Coding & Learning Rule Coverage',
+        detail:
+          'Added built-in offline classification keywords (deepseek, huggingface, vercel, supabase, cursor, windsurf, cloudflare, docker, react.dev, typescriptlang) without needing an API key.'
+      },
+      {
+        kind: 'verified',
+        title: 'Self-Contained Offline Windows Installer Runtime',
+        detail:
+          'Verified shipped installer bundles better-sqlite3, sql.js, tesseract.js + eng.traineddata.gz, and inbox PowerShell WinRT OCR with zero external runtime downloads.'
+      }
+    ]
+  },
+  {
+    version: '1.0.3',
+    date: '2026-12-07',
+    codename: 'Stdin PowerShell Daemon Transport',
+    badge: 'Reliability',
+    highlightMetric: 'Bypassed 32KB Win32 CLI cap',
+    accentHex: '#f59e0b',
+    items: [
+      {
+        kind: 'fixed',
+        title: 'Fixed Observing... Stall Caused by ENAMETOOLONG',
+        detail:
+          'Replaced long -EncodedCommand helper spawns (which exceeded Windows’s 32,767-character command limit) with a 105-character stdin bootstrap in activeWin.ts.'
+      },
+      {
+        kind: 'verified',
+        title: 'Added Helper Spawn Telemetry & Regression Tests',
+        detail:
+          'Added explicit PowerShell helper failure logging and automated capture.test.ts regression checks covering live active-window helper startup.'
+      }
+    ]
+  },
+  {
+    version: '1.0.2',
+    date: '2026-12-07',
+    codename: 'UIA Incognito Shield & Live Scrubbing',
+    badge: 'Privacy Hardening',
+    highlightMetric: '0 ms cached repeat UIA ticks',
+    accentHex: '#fb923c',
+    items: [
+      {
+        kind: 'added',
+        title: 'Windows UI Automation Incognito & InPrivate Guard',
+        detail:
+          'Detects Chrome Incognito, Edge InPrivate, Brave, Firefox Private Browsing, Opera, Vivaldi, and Arc even when window titles omit private labels, aborting WinRT OCR pre-capture.'
+      },
+      {
+        kind: 'added',
+        title: 'Live Post-OCR Blocklist Scrubbing & Multi-Delimiter Rules',
+        detail:
+          'Introduced parseBlocklistText() (comma, newline, semicolon) and automatic segment deletion if on-screen OCR reveals private-browsing banners or blocked keywords.'
+      },
+      {
+        kind: 'fixed',
+        title: 'Blocklist Save Flush & Self-Window Exclusion',
+        detail:
+          'Flushed Settings blocklist changes reliably (150 ms debounce + blur/unmount flush) and excluded Blip self-windows across dash normalization and process PID.'
+      }
+    ]
+  },
+  {
+    version: '1.0.1',
+    date: '2026-12-06',
+    codename: 'WinRT OCR & Sub-400 MB Perf Engine',
+    badge: 'Performance',
+    highlightMetric: '2.27% idle CPU · ~315 MB RAM · 4-6 ms tick',
+    accentHex: '#22d3ee',
+    items: [
+      {
+        kind: 'added',
+        title: 'Native Windows.Media.Ocr + Offline Fallback',
+        detail:
+          'Switched primary Windows OCR to native inbox WinRT Windows.Media.Ocr (~60 ms, zero renderer WASM heap) with automatic 3-minute idle teardown on fallback Tesseract.'
+      },
+      {
+        kind: 'added',
+        title: 'Native better-sqlite3 WAL, Indexes & Code Splitting',
+        detail:
+          'Moved hot queries to WAL-mode better-sqlite3 with composite indexes, statement cache, single-pass daily summaries, and React.lazy Dashboard/Settings splits.'
+      },
+      {
+        kind: 'fixed',
+        title: 'Scaled Display Bounds & Ctrl+Alt+R Rescue Shortcut',
+        detail:
+          'Added explicit overlay setBounds clamping for 100%-150%+ DPI Windows displays, display-change listeners, and Ctrl+Alt+R / tray reset actions.'
+      }
+    ]
+  },
+  {
+    version: '1.0.0',
+    date: '2026-12-02',
+    codename: 'MeetBlip Public Launch',
+    badge: 'Origin',
+    highlightMetric: '10 pixel companions · 80 custom poses',
+    accentHex: '#f472b6',
+    items: [
+      {
+        kind: 'improved',
+        title: 'MeetBlip Identity, NSIS Packaging & Safe UserData Migration',
+        detail:
+          'Established com.blip.app identity, automatic one-time migration from legacy pet-desktop databases (schema v2) preserving backups, and zero-telemetry local SQLite defaults.'
+      },
+      {
+        kind: 'added',
+        title: 'Taskbar Companions, Focus Sprints & Optional BYO AI Keys',
+        detail:
+          'Shipped 10 taskbar buddies across 8 behavioral poses, 25/50m sprints, regex PII redaction, DPAPI-encrypted optional Groq/Gemini keys, and one-click wipe.'
+      }
+    ]
+  }
+];
+
+/**
+ * Sealed placeholder tracks for upcoming unannounced R&D milestones.
+ * Zero unshipped codenames, version numbers, or feature details exist in source or DOM.
+ */
+export const LOCKED_FUTURE_TRACKS: LockedFutureTrack[] = [
+  {
+    id: 'vault-01',
+    code: 'FUTURE TRACK // 01',
+    sealTag: 'SEALED · KEY REQUIRED',
+    statusLabel: 'Encrypted — unlocks publicly on release day',
+    maskWidths: [68, 92, 54]
+  },
+  {
+    id: 'vault-02',
+    code: 'FUTURE TRACK // 02',
+    sealTag: 'CLASSIFIED · LOCAL R&D',
+    statusLabel: 'Sealed — details hidden in public builds',
+    maskWidths: [76, 84]
+  },
+  {
+    id: 'vault-03',
+    code: 'FUTURE TRACK // 03',
+    sealTag: 'LOCKED · UPCOMING',
+    statusLabel: 'Encrypted — staging slot reserved',
+    maskWidths: [60, 88, 72]
+  }
+];

@@ -21,6 +21,7 @@ import {
 import { COMPARISON_ROWS, DISAMBIGUATION_STATEMENT, FAQ_ITEMS, HOME_FAQ_COUNT } from '../data/seo';
 import { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
+import { ChangelogSection } from '../components/ChangelogSection';
 
 interface HomePageProps {
   onNavigate: (route: WebRoute) => void;
@@ -555,6 +556,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </p>
         </div>
       </section>
+
+      {/* RELEASE CHANGELOG & SEALED FUTURE TRACKS */}
+      <ChangelogSection mode="preview" onNavigate={onNavigate} />
 
       {/* RESOURCE BUDGET & FINAL DOWNLOAD CTA */}
       <section style={{ padding: '24px 0 32px' }}>

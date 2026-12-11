@@ -15,7 +15,6 @@ MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for 
 - **Daily Goals & Gentle Drift Nudges**: Set 1 to 3 daily goals tagged by category and optional app keywords. Continuous off-goal work triggers bounded nudges (default 10m drift threshold, max 6/day) that automatically mute during calls and fullscreen apps.
 - **Focus Sprints**: Launch 25-minute or 50-minute timed focus sprints directly from the taskbar buddy, system tray, or Dashboard.
 - **Nightly AI Reflections & Weekly Reviews**: At 22:00 local time (with automatic wake/launch catch-up), MeetBlip compiles daily wins, attention pulls, hourly focus cadence, and week-over-week trends using deterministic local templates (NullProvider) or optional user-supplied Groq / Gemini keys.
-- **Year in Blips Activity Heatmap**: Local 53-week dark-mode focus and goal calendar computed read-only from existing SQLite history (`segments`, `goals`, `daily_summaries`), featuring companion-matched WCAG-verified color themes for all 10 pets, hourly day drilldowns, streak milestones, and an allowlisted local PNG share card.
 
 ## Verified Privacy & Local Architecture (Windows 11)
 1. **Local Foreground-Window Metadata (src/capture/captureManager.ts, activeWin.ts)**: Polls active foreground executable, window title, and browser URL every 5 seconds with zero keystroke logging.
@@ -87,6 +86,40 @@ ManicTime is a powerful commercial local-first tracker designed around detailed 
 
 - Where ManicTime fits best: ManicTime is the better tool if your primary workflow is agency time-billing, invoicing clients, reconstructing exact document timestamps weeks later using visual screenshot thumbnails on disk, or deploying centralized company timesheet servers.
 - Where MeetBlip fits best: MeetBlip (Blip Desktop) is built for individual focus and evening reflection rather than timesheet accounting. By never saving image files to disk and replacing dense Gantt charts with 1–3 daily goals and a responsive pixel companion, it keeps focus light and zero-cost.
+
+## Release Changelog (v1.0.0 – v1.0.6)
+### v1.0.6 (2026-12-09) — Year in Blips & Companion Palettes
+- [ADDED] **Year in Blips 53-Week Activity Heatmap**: Lazy-loaded Dashboard tab rendering a 53-week Monday-start heatmap directly over existing local SQLite segments, goals, and daily summaries with zero schema migrations.
+- [ADDED] **Self-Calibrated Levels, Streaks & Share Card PNG**: Added Focus minutes / Goals done toggle, quartile activity tiers (15m minimum), keyboard arrow navigation, clicked-day hourly drilldown, 7/14/30d milestones, and privacy-allowlisted PNG export.
+- [IMPROVED] **10 Companion-Matched Dark Palettes (WCAG AA)**: Matched heatmap, day-panel, and export card accents to every companion (Mochi, Yuzu, Pip, Boba, Minty, Blinky, Bandit, Cosmo, Spore, Sir Pickle) at >= 3.0:1 / 4.5:1 contrast.
+
+### v1.0.5 (2026-12-07) — Quiet Delta Auto-Updates
+- [ADDED] **Background Update Checks via GitHub Releases**: Integrated electron-updater 15s after launch and every 6h with quiet .blockmap delta downloads plus Restart & Install prompts in the bubble, Dashboard, and tray.
+- [ADDED] **In-App Update Controls & Network Reference**: Added user toggles across Onboarding, Settings -> App & System, and Settings -> About Blip alongside explicit endpoint transparency in docs/NETWORK.md.
+- [FIXED] **Unified Setup Filenames & latest.yml SHA-512 Verification**: Aligned NSIS output naming to Blip-Setup-${version}.exe across builds, web links, and CI signature checksum generation.
+
+### v1.0.4 (2026-12-07) — Fair Focus Scoring & Offline Rules
+- [FIXED] **Scaled Context-Switch Penalties Across Full Workdays**: Normalized daily switch penalties by active hours in computeTodaySummaryFromDb() and excluded brief <10s Alt+Tab flyovers while keeping exact active-minute totals.
+- [IMPROVED] **Expanded Offline Coding & Learning Rule Coverage**: Added built-in offline classification keywords (deepseek, huggingface, vercel, supabase, cursor, windsurf, cloudflare, docker, react.dev, typescriptlang) without needing an API key.
+- [VERIFIED] **Self-Contained Offline Windows Installer Runtime**: Verified shipped installer bundles better-sqlite3, sql.js, tesseract.js + eng.traineddata.gz, and inbox PowerShell WinRT OCR with zero external runtime downloads.
+
+### v1.0.3 (2026-12-07) — Stdin PowerShell Daemon Transport
+- [FIXED] **Fixed Observing... Stall Caused by ENAMETOOLONG**: Replaced long -EncodedCommand helper spawns (which exceeded Windows’s 32,767-character command limit) with a 105-character stdin bootstrap in activeWin.ts.
+- [VERIFIED] **Added Helper Spawn Telemetry & Regression Tests**: Added explicit PowerShell helper failure logging and automated capture.test.ts regression checks covering live active-window helper startup.
+
+### v1.0.2 (2026-12-07) — UIA Incognito Shield & Live Scrubbing
+- [ADDED] **Windows UI Automation Incognito & InPrivate Guard**: Detects Chrome Incognito, Edge InPrivate, Brave, Firefox Private Browsing, Opera, Vivaldi, and Arc even when window titles omit private labels, aborting WinRT OCR pre-capture.
+- [ADDED] **Live Post-OCR Blocklist Scrubbing & Multi-Delimiter Rules**: Introduced parseBlocklistText() (comma, newline, semicolon) and automatic segment deletion if on-screen OCR reveals private-browsing banners or blocked keywords.
+- [FIXED] **Blocklist Save Flush & Self-Window Exclusion**: Flushed Settings blocklist changes reliably (150 ms debounce + blur/unmount flush) and excluded Blip self-windows across dash normalization and process PID.
+
+### v1.0.1 (2026-12-06) — WinRT OCR & Sub-400 MB Perf Engine
+- [ADDED] **Native Windows.Media.Ocr + Offline Fallback**: Switched primary Windows OCR to native inbox WinRT Windows.Media.Ocr (~60 ms, zero renderer WASM heap) with automatic 3-minute idle teardown on fallback Tesseract.
+- [ADDED] **Native better-sqlite3 WAL, Indexes & Code Splitting**: Moved hot queries to WAL-mode better-sqlite3 with composite indexes, statement cache, single-pass daily summaries, and React.lazy Dashboard/Settings splits.
+- [FIXED] **Scaled Display Bounds & Ctrl+Alt+R Rescue Shortcut**: Added explicit overlay setBounds clamping for 100%-150%+ DPI Windows displays, display-change listeners, and Ctrl+Alt+R / tray reset actions.
+
+### v1.0.0 (2026-12-02) — MeetBlip Public Launch
+- [IMPROVED] **MeetBlip Identity, NSIS Packaging & Safe UserData Migration**: Established com.blip.app identity, automatic one-time migration from legacy pet-desktop databases (schema v2) preserving backups, and zero-telemetry local SQLite defaults.
+- [ADDED] **Taskbar Companions, Focus Sprints & Optional BYO AI Keys**: Shipped 10 taskbar buddies across 8 behavioral poses, 25/50m sprints, regex PII redaction, DPAPI-encrypted optional Groq/Gemini keys, and one-click wipe.
 
 ## Frequently Asked Questions
 ### What is MeetBlip (Blip Desktop)?

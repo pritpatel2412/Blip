@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 
+export type ScrollRevealVariant = 'up' | 'slide-right' | 'scale';
+
 interface ScrollRevealProps {
   children: React.ReactNode;
   delayMs?: number;
+  variant?: ScrollRevealVariant;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -14,6 +17,7 @@ interface ScrollRevealProps {
 export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   children,
   delayMs = 0,
+  variant = 'up',
   className = '',
   style
 }) => {
@@ -51,10 +55,12 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
     return () => obs.disconnect();
   }, []);
 
+  const variantClass = variant !== 'up' ? `scroll-reveal--${variant}` : '';
+
   return (
     <div
       ref={ref}
-      className={`scroll-reveal ${state === 'hidden' ? 'is-pending' : 'is-visible'} ${className}`.trim()}
+      className={`scroll-reveal ${variantClass} ${state === 'hidden' ? 'is-pending' : 'is-visible'} ${className}`.trim()}
       style={{ transitionDelay: state === 'visible' ? `${delayMs}ms` : '0ms', ...style }}
     >
       {children}

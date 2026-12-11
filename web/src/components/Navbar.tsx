@@ -13,6 +13,7 @@ export type WebRoute =
   | '/compare/activitywatch'
   | '/compare/rescuetime'
   | '/compare/manictime'
+  | '/changelog'
   | '/download'
   | '/terms';
 
@@ -135,6 +136,13 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
           </a>
           <a href="/faq" onClick={(e) => handleNav(e, '/faq')} style={navLinkStyle(currentRoute === '/faq')}>
             FAQ
+          </a>
+          <a
+            href="/changelog"
+            onClick={(e) => handleNav(e, '/changelog')}
+            style={navLinkStyle(currentRoute === '/changelog')}
+          >
+            Changelog
           </a>
           <a
             href="/download"

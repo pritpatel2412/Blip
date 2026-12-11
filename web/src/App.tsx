@@ -8,6 +8,7 @@ import { ArchitecturePage } from './pages/ArchitecturePage';
 import { AlternativesPage } from './pages/AlternativesPage';
 import { ComparePage } from './pages/ComparePage';
 import { FaqPage } from './pages/FaqPage';
+import { ChangelogPage } from './pages/ChangelogPage';
 import { DownloadPage } from './pages/DownloadPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
@@ -24,6 +25,7 @@ export function parseRoute(pathname: string): WebRoute {
   if (clean === '/compare/activitywatch') return '/compare/activitywatch';
   if (clean === '/compare/rescuetime') return '/compare/rescuetime';
   if (clean === '/compare/manictime') return '/compare/manictime';
+  if (clean === '/changelog') return '/changelog';
   if (clean === '/download') return '/download';
   if (clean === '/terms') return '/terms';
   return '/';
@@ -119,6 +121,7 @@ export const App: React.FC<AppProps> = ({ initialRoute, siteUrl }) => {
         {route === '/compare/activitywatch' && <ComparePage slug="activitywatch" onNavigate={navigate} />}
         {route === '/compare/rescuetime' && <ComparePage slug="rescuetime" onNavigate={navigate} />}
         {route === '/compare/manictime' && <ComparePage slug="manictime" onNavigate={navigate} />}
+        {route === '/changelog' && <ChangelogPage onNavigate={navigate} />}
         {route === '/download' && <DownloadPage onNavigate={navigate} />}
         {route === '/terms' && <TermsPage onNavigate={navigate} />}
       </div>

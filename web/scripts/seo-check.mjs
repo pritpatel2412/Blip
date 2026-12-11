@@ -18,6 +18,7 @@ const ROUTES = [
   '/compare/activitywatch',
   '/compare/rescuetime',
   '/compare/manictime',
+  '/changelog',
   '/download',
   '/terms'
 ];
@@ -116,6 +117,12 @@ for (const baseDir of [DIST_DIR, PUBLIC_DIR]) {
   assert.ok(llmsFull.includes(SITE_URL) && llmsFull.includes('Windows.Media.Ocr'));
   // Ensure zero v2 features leak into v1 site metadata
   assert.ok(!/combo-dex|weekly-boss|sugar meter|pantry cap/i.test(llmsFull), 'v2 terms must not appear in v1 llms-full.txt');
+  assert.ok(!/v1\.0\.7|blip learns|teach-me/i.test(llmsFull), 'Unreleased v1.0.7 details must not appear in public llms-full.txt');
 }
+
+const changelogHtml = fs.readFileSync(path.join(DIST_DIR, 'changelog', 'index.html'), 'utf8');
+assert.ok(changelogHtml.includes('v1.0.6') && changelogHtml.includes('v1.0.0'), 'Changelog must list v1.0.0 through v1.0.6');
+assert.ok(changelogHtml.includes('FUTURE TRACK'), 'Changelog must render sealed future track cards');
+assert.ok(!/v1\.0\.7|blip learns|combo-dex|weekly-boss|sugar meter/i.test(changelogHtml), 'Changelog HTML must never leak unreleased roadmap features');
 
 console.log(`PASS: Verified ${ROUTES.length} routes, MeetBlip (Blip Desktop) entity metadata, JSON-LD schemas, sitemap, robots.txt (${REQUIRED_BOTS.length} bots), and llms.txt/llms-full.txt.`);

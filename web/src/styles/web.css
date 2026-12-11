@@ -307,9 +307,19 @@ body {
   transform: translate3d(0, 22px, 0);
 }
 
+.scroll-reveal--slide-right.is-pending {
+  opacity: 0;
+  transform: translate3d(-18px, 16px, 0);
+}
+
+.scroll-reveal--scale.is-pending {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.97);
+}
+
 .scroll-reveal.is-visible {
   opacity: 1;
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 /* Pill CTAs (crisp Framer motion, zero gradients) */
@@ -634,5 +644,359 @@ body {
     padding: 5px 8px !important;
     font-size: 12px !important;
     white-space: nowrap;
+  }
+}
+
+/* Changelog Timeline & Locked Future Tracks (strictly flat surfaces, zero gradients, transform/opacity scroll choreography) */
+.changelog-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.changelog-shell--with-nav {
+  grid-template-columns: 210px minmax(0, 1fr);
+}
+
+.changelog-sticky-rail {
+  position: sticky;
+  top: 78px;
+}
+
+.changelog-index-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: var(--rounded-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.changelog-index-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+  transform: translateX(3px);
+}
+
+.changelog-index-btn.is-active {
+  background: var(--surface-2);
+  border-color: var(--hairline);
+  color: var(--ink);
+}
+
+.changelog-index-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.changelog-index-btn.is-active .changelog-index-dot {
+  transform: scale(1.35);
+}
+
+.changelog-timeline {
+  position: relative;
+  padding-left: 34px;
+}
+
+.changelog-rail {
+  position: absolute;
+  left: 8px;
+  top: 34px;
+  bottom: 24px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+}
+
+.changelog-rail-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--accent-blue);
+  border-radius: 2px;
+  transform-origin: top center;
+  transform: scaleY(var(--track-progress, 0));
+  will-change: transform;
+}
+
+.changelog-rail-beacon {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  border: 2px solid var(--canvas);
+  box-shadow: 0 0 0 2px rgba(0, 153, 255, 0.38);
+  transform: translate3d(-50%, var(--beacon-y, 0px), 0);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.changelog-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.changelog-card {
+  position: relative;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--rounded-xl);
+  padding: 24px;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.24s ease, background 0.24s ease;
+}
+
+.changelog-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--hairline);
+}
+
+.changelog-card.is-active {
+  background: #141418;
+  border-color: rgba(0, 153, 255, 0.44);
+}
+
+.changelog-node {
+  position: absolute;
+  left: -32px;
+  top: 28px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: var(--canvas);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease, background 0.2s ease;
+}
+
+.changelog-node.is-active {
+  transform: scale(1.25);
+}
+
+.changelog-node--locked {
+  width: 22px;
+  height: 22px;
+  left: -36px;
+  top: 26px;
+  border: 1px dashed rgba(255, 255, 255, 0.32);
+  background: var(--surface-1);
+  color: var(--accent-blue);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.changelog-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.changelog-item-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.changelog-item-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+  border-radius: var(--rounded-md);
+  background: var(--canvas);
+  border: 1px solid var(--hairline-soft);
+  transition: border-color 0.2s ease, transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--item-delay, 0ms);
+}
+
+.changelog-card.is-active .changelog-item-row:hover {
+  border-color: var(--hairline);
+  transform: translateX(3px);
+}
+
+.changelog-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: var(--rounded-pill);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.changelog-kind-added {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.changelog-kind-improved {
+  background: rgba(0, 153, 255, 0.14);
+  color: #38bdf8;
+  border: 1px solid rgba(0, 153, 255, 0.3);
+}
+
+.changelog-kind-fixed {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.changelog-kind-verified {
+  background: rgba(168, 85, 247, 0.14);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}
+
+/* Sealed Future Vault (strictly flat dark surface + scroll-linked translate3d) */
+.changelog-vault-wrap {
+  padding-top: 8px;
+  transform: translate3d(0, var(--vault-shift, 0px), 0);
+  will-change: transform;
+}
+
+.changelog-vault-panel {
+  position: relative;
+  background: #0c0c0f;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: var(--rounded-xxl);
+  padding: 26px;
+}
+
+.vault-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vault-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-1);
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: var(--rounded-lg);
+  padding: 16px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background 0.2s ease;
+}
+
+.vault-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.3);
+  background: #141418;
+}
+
+.vault-card.is-probed {
+  border-style: solid;
+  border-color: rgba(0, 153, 255, 0.45);
+}
+
+.vault-redacted-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+  user-select: none;
+}
+
+.vault-redacted-bar {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.vault-lock-rattle {
+  animation: vaultRattle 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes vaultRattle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 0, 0) rotate(-0.8deg);
+  }
+  40% {
+    transform: translate3d(4px, 0, 0) rotate(0.8deg);
+  }
+  65% {
+    transform: translate3d(-2px, 0, 0);
+  }
+  85% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .changelog-vault-wrap,
+  .changelog-rail-fill,
+  .changelog-rail-beacon {
+    transform: none !important;
+  }
+  .vault-lock-rattle {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 960px) {
+  .changelog-shell--with-nav {
+    grid-template-columns: 1fr;
+  }
+  .changelog-sticky-rail {
+    display: none;
+  }
+  .vault-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .changelog-timeline {
+    padding-left: 24px;
+  }
+  .changelog-rail {
+    left: 4px;
+  }
+  .changelog-node {
+    left: -25px;
+    width: 12px;
+    height: 12px;
+  }
+  .changelog-node--locked {
+    left: -30px;
+  }
+  .changelog-item-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .changelog-kind-pill {
+    width: fit-content;
   }
 }

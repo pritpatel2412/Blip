@@ -79,6 +79,9 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <a href="/faq" onClick={(e) => handle(e, '/faq')} style={linkStyle}>
               FAQ
             </a>
+            <a href="/changelog" onClick={(e) => handle(e, '/changelog')} style={linkStyle}>
+              Changelog
+            </a>
             <a href="/compare/activitywatch" onClick={(e) => handle(e, '/compare/activitywatch')} style={linkStyle}>
               vs ActivityWatch
             </a>
