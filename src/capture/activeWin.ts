@@ -22,6 +22,153 @@ export interface ForegroundOcrResult {
   skipped?: boolean;
 }
 
+export const WIN_BLIP_PRIVACY_CS = `
+using System;
+using System.Collections.Generic;
+using System.Windows.Automation;
+
+public class WinBlipPrivacy {
+    private static readonly Dictionary<long, bool> _cache = new Dictionary<long, bool>();
+    private static readonly Dictionary<long, long> _failClosedUntil = new Dictionary<long, long>();
+    private static readonly HashSet<string> _browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+        "chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "waterfox", "arc", "chromium", "floorp", "librewolf"
+    };
+
+    public static bool IsBrowserApp(string appName) {
+        if (string.IsNullOrEmpty(appName)) return false;
+        string cleanApp = appName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            ? appName.Substring(0, appName.Length - 4)
+            : appName;
+        return _browsers.Contains(cleanApp);
+    }
+
+    public static void ClearCache() {
+        _cache.Clear();
+        _failClosedUntil.Clear();
+    }
+
+    private static bool TitleHasPrivateMarker(string s) {
+        if (string.IsNullOrEmpty(s)) return false;
+        string lower = s.ToLowerInvariant().Replace('\\u2013', '-').Replace('\\u2014', '-').Trim();
+        if (lower.Contains("incognito") || lower.Contains("inprivate") || lower.Contains("private browsing") || lower.Contains("private window")) {
+            return true;
+        }
+        return lower.EndsWith("(private)") || lower.EndsWith("[private]") || lower.EndsWith("- private");
+    }
+
+    private static bool IsPrivateButtonOrMenu(string s) {
+        if (string.IsNullOrEmpty(s)) return false;
+        string t = s.Trim();
+        return t.Equals("Incognito", StringComparison.OrdinalIgnoreCase) ||
+               t.StartsWith("Incognito", StringComparison.OrdinalIgnoreCase) ||
+               t.IndexOf("InPrivate", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               t.IndexOf("Private browsing", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               t.IndexOf("Private window", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               t.Equals("Private", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsPrivateBrowserWindow(IntPtr hwnd, string appName, string win32Title) {
+        return IsPrivateBrowserWindow(hwnd, appName, win32Title, 200, 40, true);
+    }
+
+    public static bool IsPrivateBrowserWindow(IntPtr hwnd, string appName, string win32Title, int maxMs, int maxNodes, bool useCache) {
+        if (hwnd == IntPtr.Zero || !IsBrowserApp(appName)) return false;
+        if (TitleHasPrivateMarker(win32Title)) return true;
+
+        long key = hwnd.ToInt64();
+        if (useCache) {
+            bool cached;
+            if (_cache.TryGetValue(key, out cached)) return cached;
+            long untilTicks;
+            if (_failClosedUntil.TryGetValue(key, out untilTicks)) {
+                if (DateTime.UtcNow.Ticks < untilTicks) return true;
+                _failClosedUntil.Remove(key);
+            }
+        }
+
+        bool detected = false;
+        bool capHit = false;
+        bool uiaError = false;
+        try {
+            AutomationElement root = AutomationElement.FromHandle(hwnd);
+            if (root == null) {
+                uiaError = true;
+            } else {
+                string rootName = "";
+                try { rootName = root.Current.Name ?? ""; } catch {}
+                if (TitleHasPrivateMarker(rootName)) {
+                    detected = true;
+                } else {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var q = new Queue<Tuple<AutomationElement, int>>();
+                    q.Enqueue(Tuple.Create(root, 0));
+                    int visited = 0;
+                    while (q.Count > 0 && visited < maxNodes && sw.ElapsedMilliseconds < maxMs && !detected) {
+                        var cur = q.Dequeue();
+                        var el = cur.Item1;
+                        int d = cur.Item2;
+                        visited++;
+                        ControlType ct = null;
+                        string nm = "";
+                        try {
+                            ct = el.Current.ControlType;
+                            nm = el.Current.Name ?? "";
+                        } catch { continue; }
+                        if (ct == ControlType.Document) continue;
+                        if (d > 0 && (ct == ControlType.Pane || ct == ControlType.Window) && TitleHasPrivateMarker(nm)) {
+                            detected = true;
+                            break;
+                        }
+                        if ((ct == ControlType.Button || ct == ControlType.MenuItem) && IsPrivateButtonOrMenu(nm)) {
+                            detected = true;
+                            break;
+                        }
+                        if (d < 4) {
+                            if (sw.ElapsedMilliseconds >= maxMs) {
+                                capHit = true;
+                                break;
+                            }
+                            AutomationElement child = null;
+                            try { child = TreeWalker.ControlViewWalker.GetFirstChild(el); } catch {}
+                            while (child != null) {
+                                if (sw.ElapsedMilliseconds >= maxMs) {
+                                    capHit = true;
+                                    break;
+                                }
+                                q.Enqueue(Tuple.Create(child, d + 1));
+                                try { child = TreeWalker.ControlViewWalker.GetNextSibling(child); } catch { child = null; }
+                            }
+                            if (capHit) break;
+                        }
+                    }
+                    if (!detected && (sw.ElapsedMilliseconds >= maxMs || (visited >= maxNodes && q.Count > 0))) {
+                        capHit = true;
+                    }
+                }
+            }
+        } catch {
+            uiaError = true;
+        }
+
+        // Fail closed: if traversal hits the time/node cap or UIA errors, treat browser window as private (skip capture)
+        if (!detected && (capHit || uiaError)) {
+            if (useCache) {
+                if (_failClosedUntil.Count >= 64) _failClosedUntil.Clear();
+                _failClosedUntil[key] = DateTime.UtcNow.Ticks + TimeSpan.TicksPerSecond * 15;
+            }
+            return true;
+        }
+
+        if (useCache) {
+            if (_cache.Count >= 64) _cache.Clear();
+            _cache[key] = detected;
+            _failClosedUntil.Remove(key);
+        }
+        return detected;
+    }
+}
+`;
+
 // Persistent PowerShell helper handles both fast Win32 active-window reads (~1.6ms)
 // and lazy WinRT Windows.Media.Ocr recognition (~60ms, zero WASM heap in Electron).
 // Protocol: "<reqId>|WIN", "<reqId>|OCR|<base64>", "<reqId>|OCR_WIN|<maxWidth>"
@@ -117,101 +264,7 @@ public class WinBlip {
 [WinBlip]::TrimMemory()
 
 Add-Type -TypeDefinition @"
-using System;
-using System.Collections.Generic;
-using System.Windows.Automation;
-
-public class WinBlipPrivacy {
-    private static readonly Dictionary<long, bool> _cache = new Dictionary<long, bool>();
-    private static readonly HashSet<string> _browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-        "chrome", "msedge", "brave", "firefox", "opera", "vivaldi", "waterfox", "arc", "chromium", "floorp", "librewolf"
-    };
-
-    private static bool TitleHasPrivateMarker(string s) {
-        if (string.IsNullOrEmpty(s)) return false;
-        string lower = s.ToLowerInvariant().Replace('\u2013', '-').Replace('\u2014', '-').Trim();
-        if (lower.Contains("incognito") || lower.Contains("inprivate") || lower.Contains("private browsing") || lower.Contains("private window")) {
-            return true;
-        }
-        return lower.EndsWith("(private)") || lower.EndsWith("[private]") || lower.EndsWith("- private");
-    }
-
-    private static bool IsPrivateButtonOrMenu(string s) {
-        if (string.IsNullOrEmpty(s)) return false;
-        string t = s.Trim();
-        return t.Equals("Incognito", StringComparison.OrdinalIgnoreCase) ||
-               t.StartsWith("Incognito", StringComparison.OrdinalIgnoreCase) ||
-               t.IndexOf("InPrivate", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               t.IndexOf("Private browsing", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               t.IndexOf("Private window", StringComparison.OrdinalIgnoreCase) >= 0 ||
-               t.Equals("Private", StringComparison.OrdinalIgnoreCase);
-    }
-
-    public static bool IsPrivateBrowserWindow(IntPtr hwnd, string appName, string win32Title) {
-        if (hwnd == IntPtr.Zero || string.IsNullOrEmpty(appName)) return false;
-        string cleanApp = appName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            ? appName.Substring(0, appName.Length - 4)
-            : appName;
-        if (!_browsers.Contains(cleanApp)) return false;
-        if (TitleHasPrivateMarker(win32Title)) return true;
-
-        long key = hwnd.ToInt64();
-        bool cached;
-        if (_cache.TryGetValue(key, out cached)) return cached;
-
-        bool detected = false;
-        try {
-            AutomationElement root = AutomationElement.FromHandle(hwnd);
-            if (root != null) {
-                string rootName = "";
-                try { rootName = root.Current.Name ?? ""; } catch {}
-                if (TitleHasPrivateMarker(rootName)) {
-                    detected = true;
-                } else {
-                    var sw = System.Diagnostics.Stopwatch.StartNew();
-                    var q = new Queue<Tuple<AutomationElement, int>>();
-                    q.Enqueue(Tuple.Create(root, 0));
-                    int visited = 0;
-                    while (q.Count > 0 && visited < 40 && sw.ElapsedMilliseconds < 200 && !detected) {
-                        var cur = q.Dequeue();
-                        var el = cur.Item1;
-                        int d = cur.Item2;
-                        visited++;
-                        ControlType ct = null;
-                        string nm = "";
-                        try {
-                            ct = el.Current.ControlType;
-                            nm = el.Current.Name ?? "";
-                        } catch { continue; }
-                        if (ct == ControlType.Document) continue;
-                        if (d > 0 && (ct == ControlType.Pane || ct == ControlType.Window) && TitleHasPrivateMarker(nm)) {
-                            detected = true;
-                            break;
-                        }
-                        if ((ct == ControlType.Button || ct == ControlType.MenuItem) && IsPrivateButtonOrMenu(nm)) {
-                            detected = true;
-                            break;
-                        }
-                        if (d < 4 && sw.ElapsedMilliseconds < 200) {
-                            AutomationElement child = null;
-                            try { child = TreeWalker.ControlViewWalker.GetFirstChild(el); } catch {}
-                            while (child != null && sw.ElapsedMilliseconds < 200) {
-                                q.Enqueue(Tuple.Create(child, d + 1));
-                                try { child = TreeWalker.ControlViewWalker.GetNextSibling(child); } catch { child = null; }
-                            }
-                        }
-                    }
-                }
-            }
-        } catch {
-            detected = false;
-        }
-
-        if (_cache.Count >= 64) _cache.Clear();
-        _cache[key] = detected;
-        return detected;
-    }
-}
+${WIN_BLIP_PRIVACY_CS}
 "@ -ReferencedAssemblies UIAutomationClient, UIAutomationTypes -ErrorAction SilentlyContinue
 
 [WinBlip]::TrimMemory()
@@ -266,7 +319,7 @@ function Run-OcrBytes([byte[]]$imgBytes) {
         $t3.Wait()
         $txt = $t3.Result.Text
         if ($null -eq $txt) { return "" }
-        return $txt
+        return [regex]::Replace($txt, '[\\x00-\\x1f\\x7f]', ' ')
     } finally {
         if ($null -ne $sbmp) { $sbmp.Dispose() }
         if ($null -ne $ras) { try { $ras.Dispose() } catch {} }
@@ -311,14 +364,22 @@ function Read-FgMeta {
             $ch = $cb - $cy
         }
     }
+    $rawTitle = $sb.ToString()
     $isPrivate = $false
     try {
-        $isPrivate = [WinBlipPrivacy]::IsPrivateBrowserWindow($h, $appName, $sb.ToString())
-    } catch {}
+        $isPrivate = [WinBlipPrivacy]::IsPrivateBrowserWindow($h, $appName, $rawTitle)
+    } catch {
+        if (($appName -replace '\\.exe$', '') -match '^(chrome|msedge|brave|firefox|opera|vivaldi|waterfox|arc|chromium|floorp|librewolf)$') {
+            $isPrivate = $true
+        }
+    }
+    $cleanTitle = [regex]::Replace($rawTitle, '[\\x00-\\x1f\\x7f]', ' ')
+    $cleanApp = [regex]::Replace([string]$appName, '[\\x00-\\x1f\\x7f]', ' ')
+    $cleanPath = [regex]::Replace([string]$procPath, '[\\x00-\\x1f\\x7f]', ' ')
     return @{
-        title = $sb.ToString()
-        app = $appName
-        processPath = $procPath
+        title = $cleanTitle
+        app = $cleanApp
+        processPath = $cleanPath
         pid = [int]$procId
         isFullscreen = $isFull
         isPrivate = $isPrivate
@@ -404,8 +465,18 @@ let psQueue: Promise<void> = Promise.resolve();
 let psWarmed = false;
 let activeWinBlocked = false;
 
+export function parsePsDaemonLine(line: string): any | null {
+  try {
+    const sanitized = line.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+    if (!sanitized) return null;
+    return JSON.parse(sanitized);
+  } catch {
+    return null;
+  }
+}
+
 const PS_STDIN_BOOTSTRAP =
-  'Invoke-Expression([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine())))';
+  '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Invoke-Expression([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine())))';
 
 function ensurePsHelper(): boolean {
   if (process.platform !== 'win32') return false;
@@ -426,17 +497,14 @@ function ensurePsHelper(): boolean {
 
     psRl = readline.createInterface({ input: proc.stdout });
     psRl.on('line', (line) => {
-      try {
-        const parsed = JSON.parse(line.trim());
-        psWarmed = true;
-        const reqId = Number(parsed?.id);
-        const cb = psPending.get(reqId);
-        if (cb) {
-          psPending.delete(reqId);
-          cb(parsed);
-        }
-      } catch {
-        // Ignore malformed stdout line
+      const parsed = parsePsDaemonLine(line);
+      if (!parsed) return;
+      psWarmed = true;
+      const reqId = Number(parsed?.id);
+      const cb = psPending.get(reqId);
+      if (cb) {
+        psPending.delete(reqId);
+        cb(parsed);
       }
     });
 
