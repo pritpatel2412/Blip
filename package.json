@@ -14,7 +14,7 @@
     "e2e": "node scripts/e2e-year-in-blips.mjs",
     "e2e:learn": "node scripts/e2e-blip-learns.mjs",
     "start": "electron .",
-    "test": "npm run build:electron && node --test dist-electron/tests/*.test.js",
+    "test": "npm run build:electron && node --test --test-concurrency=4 dist-electron/tests/*.test.js",
     "dist": "npm run build && npm run rebuild && electron-builder --win",
     "rebuild": "node scripts/native-db.js electron",
     "rebuild:node": "node scripts/native-db.js node"

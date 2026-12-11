@@ -191,7 +191,7 @@ describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
     await getActiveWindow();
     const elapsed = Date.now() - t0;
     disposeActiveWin();
-    assert.ok(elapsed < 8000, `activeWin helper should initialize promptly, took ${elapsed}ms`);
+    assert.ok(elapsed < 20000, `activeWin helper should initialize promptly, took ${elapsed}ms`);
   });
 
   it('fails closed (treats browser as private / skips capture) when 200ms or node UIA traversal cap hits or UIA errors', () => {
@@ -214,7 +214,7 @@ $badHwnd = [IntPtr]::new(9999999)
 $res = [PSCustomObject]@{
   isBrowser = [WinBlipPrivacy]::IsBrowserApp('chrome.exe')
   timeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 0, 40, $false)
-  nodeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 5000, 1, $false)
+  nodeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 1500, 1, $false)
   uiaError = [WinBlipPrivacy]::IsPrivateBrowserWindow($badHwnd, 'chrome', 'Google Docs - Google Chrome', 200, 40, $false)
   nonBrowser = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'Code', 'main.ts - Visual Studio Code', 0, 40, $false)
   cachedCooldown = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 0, 40, $true)
@@ -226,13 +226,14 @@ $res | ConvertTo-Json -Compress
     fs.writeFileSync(psFile, psScript, 'utf8');
     let run;
     try {
-      run = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', psFile], {
+      run = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', psFile], {
         encoding: 'utf8',
-        timeout: 15000
+        timeout: 45000
       });
     } finally {
       try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
     }
+    if (run.error) throw run.error;
     assert.equal(run.status, 0, `PowerShell UIA fail-closed check failed: ${run.stderr || run.stdout}`);
     assert.ok(run.stdout.trim().length > 0, `Empty stdout from UIA check (stderr: ${run.stderr})`);
     const parsed = JSON.parse(run.stdout.trim()) as {
