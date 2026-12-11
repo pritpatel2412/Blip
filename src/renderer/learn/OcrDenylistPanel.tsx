@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { EyeOff, Plus, X } from 'lucide-react';
+import { Check, EyeOff, Plus, X } from 'lucide-react';
 import denylistJson from '../../shared/learn/denylist.json';
 import { OcrDenylistConfig } from '../../shared/learn/types';
 import strings from '../../strings/blip-learns.en.json';
@@ -56,25 +56,25 @@ export const OcrDenylistPanel: React.FC<OcrDenylistPanelProps> = ({ config, disa
   return (
     <div
       style={{
-        marginTop: 14,
-        paddingTop: 14,
+        marginTop: 18,
+        paddingTop: 16,
         borderTop: '1px solid var(--hairline-soft)',
         opacity: disabled ? 0.55 : 1
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
-          <EyeOff size={14} color="#FF6B4A" /> {strings.denylist.title}
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <EyeOff size={15} /> {strings.denylist.title}
         </div>
-        <span className="caption-text" style={{ fontSize: 12 }}>
+        <span className="caption-text tnum">
           {customApps.length} custom
         </span>
       </div>
-      <p className="caption-text" style={{ fontSize: 12, marginTop: 4, marginBottom: 10 }}>
+      <p className="caption-text" style={{ marginTop: 4, marginBottom: 12 }}>
         {strings.denylist.why}
       </p>
 
-      <form onSubmit={handleAddCustom} style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+      <form onSubmit={handleAddCustom} style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
         <input
           id="learn-denylist-add-input"
           type="text"
@@ -83,20 +83,20 @@ export const OcrDenylistPanel: React.FC<OcrDenylistPanelProps> = ({ config, disa
           value={newEntry}
           onChange={(e) => setNewEntry(e.target.value)}
           placeholder={strings.denylist.addPlaceholder}
-          style={{ flex: 1, fontSize: 12, padding: '6px 10px' }}
+          style={{ flex: 1, fontSize: 13, padding: '8px 12px' }}
         />
         <button
           type="submit"
           disabled={disabled || !newEntry.trim()}
           className="btn-secondary"
-          style={{ padding: '6px 12px', fontSize: 12, flexShrink: 0 }}
+          style={{ padding: '8px 14px', fontSize: 12, flexShrink: 0 }}
         >
           <Plus size={13} /> Add
         </button>
       </form>
 
       {customApps.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
           {customApps.map((item) => (
             <span
               key={item}
@@ -104,12 +104,12 @@ export const OcrDenylistPanel: React.FC<OcrDenylistPanelProps> = ({ config, disa
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
-                padding: '3px 8px',
-                borderRadius: 999,
+                gap: 6,
+                padding: '4px 10px',
+                borderRadius: 'var(--rounded-pill)',
                 fontSize: 12,
-                background: 'rgba(255, 107, 74, 0.14)',
-                border: '1px solid rgba(255, 107, 74, 0.45)',
+                background: 'var(--surface-2)',
+                border: '1px solid var(--hairline)',
                 color: 'var(--ink)'
               }}
             >
@@ -136,25 +136,25 @@ export const OcrDenylistPanel: React.FC<OcrDenylistPanelProps> = ({ config, disa
       )}
 
       {allDefaultsDisabled && customApps.length === 0 ? (
-        <div className="caption-text" style={{ fontSize: 12, padding: '8px 0' }}>
+        <div className="caption-text" style={{ padding: '8px 0' }}>
           {strings.denylist.emptyState}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
           {GROUPS.map((group) => (
             <div
               key={group.id}
               style={{
-                padding: '8px 10px',
-                borderRadius: 8,
+                padding: '10px 12px',
+                borderRadius: 'var(--rounded-md)',
                 border: '1px solid var(--hairline-soft)',
-                background: '#050507'
+                background: 'var(--canvas)'
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)', marginBottom: 6 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>
                 {group.label}
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                 {group.items.map((item) => {
                   const active = !disabledSet.has(item.toLowerCase());
                   return (
@@ -165,16 +165,21 @@ export const OcrDenylistPanel: React.FC<OcrDenylistPanelProps> = ({ config, disa
                       onClick={() => toggleDefault(item)}
                       aria-pressed={active}
                       style={{
-                        padding: '2px 7px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        border: active ? '1px solid #FF6B4A' : '1px solid var(--hairline-soft)',
-                        background: active ? '#1A1A22' : 'transparent',
+                        padding: '3px 9px',
+                        borderRadius: 'var(--rounded-pill)',
+                        fontSize: 11,
+                        fontWeight: 500,
+                        border: active ? '1px solid var(--hairline)' : '1px solid var(--hairline-soft)',
+                        background: active ? 'var(--surface-2)' : 'transparent',
                         color: active ? 'var(--ink)' : 'var(--ink-muted)',
                         cursor: disabled ? 'not-allowed' : 'pointer',
-                        textDecoration: active ? 'none' : 'line-through'
+                        textDecoration: active ? 'none' : 'line-through',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4
                       }}
                     >
+                      {active && <Check size={10} color="var(--semantic-success)" />}
                       {item}
                     </button>
                   );

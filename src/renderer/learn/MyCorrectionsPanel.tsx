@@ -78,17 +78,17 @@ export const MyCorrectionsPanel: React.FC<MyCorrectionsPanelProps> = ({
       {rules.length === 0 ? (
         <div
           style={{
-            background: '#050507',
+            background: 'var(--canvas)',
             border: '1px solid var(--hairline-soft)',
-            borderRadius: 10,
+            borderRadius: 'var(--rounded-md)',
             padding: '18px 14px',
             textAlign: 'center'
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)', marginBottom: 4 }}>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)', marginBottom: 4 }}>
             {strings.corrections.emptyTitle}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+          <div className="caption-text">
             {strings.corrections.emptyBody}
           </div>
         </div>
@@ -152,14 +152,14 @@ export const MyCorrectionsPanel: React.FC<MyCorrectionsPanelProps> = ({
                     void onUpdateVerdict(rule.id, rule.verdict === 'on-goal' ? 'drift' : 'on-goal')
                   }
                   style={{
-                    padding: '4px 10px',
-                    borderRadius: 8,
+                    padding: '4px 12px',
+                    borderRadius: 'var(--rounded-pill)',
                     fontSize: 12,
-                    fontWeight: 600,
+                    fontWeight: 500,
                     cursor: disabled ? 'default' : 'pointer',
-                    background: rule.verdict === 'on-goal' ? '#FF6B4A' : '#1A1A22',
-                    color: rule.verdict === 'on-goal' ? '#1F1A17' : '#F6F3EE',
-                    border: '1px solid rgba(255,255,255,0.12)'
+                    background: rule.verdict === 'on-goal' ? 'rgba(34, 197, 94, 0.14)' : 'var(--surface-2)',
+                    color: rule.verdict === 'on-goal' ? 'var(--semantic-success)' : 'var(--ink-muted)',
+                    border: '1px solid var(--hairline-soft)'
                   }}
                 >
                   {rule.verdict === 'on-goal'
@@ -171,15 +171,12 @@ export const MyCorrectionsPanel: React.FC<MyCorrectionsPanelProps> = ({
                   disabled={disabled}
                   onClick={() => void onDeleteRule(rule.id)}
                   aria-label={`Delete rule ${rule.matcher}`}
+                  className="btn-icon-circle"
                   style={{
-                    background: 'transparent',
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    borderRadius: 8,
-                    padding: '5px 7px',
+                    width: 30,
+                    height: 30,
                     color: '#fb7185',
-                    cursor: disabled ? 'default' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center'
+                    cursor: disabled ? 'default' : 'pointer'
                   }}
                 >
                   <Trash2 size={13} />

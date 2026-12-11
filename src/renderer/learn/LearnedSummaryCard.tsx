@@ -41,13 +41,13 @@ export const LearnedSummaryCard: React.FC<LearnedSummaryCardProps> = ({ refreshT
     <div className="framer-card" data-testid="learned-summary-card" style={{ padding: 20 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 4 }}>
         <h3 className="headline-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Sparkles size={15} color="#FF6B4A" /> {strings.learnedCard.title}
+          <Sparkles size={15} /> {strings.learnedCard.title}
         </h3>
-        <span className="tnum" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+        <span className="caption-text tnum">
           {strings.learnedCard.correctionsCountLabel}: {summary.correctionsMade}
         </span>
       </div>
-      <p className="caption-text" style={{ fontSize: 12, marginBottom: 14 }}>
+      <p className="caption-text" style={{ marginBottom: 14 }}>
         {strings.learnedCard.why}
       </p>
 
@@ -55,21 +55,21 @@ export const LearnedSummaryCard: React.FC<LearnedSummaryCardProps> = ({ refreshT
         {/* Top 3 learned rules (name + verdict only) */}
         <div
           style={{
-            padding: '12px 14px',
-            borderRadius: 10,
+            padding: '14px 16px',
+            borderRadius: 'var(--rounded-md)',
             border: '1px solid var(--hairline-soft)',
-            background: '#0B0B0E'
+            background: 'var(--canvas)'
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>
             {strings.learnedCard.topRulesLabel}
           </div>
           {summary.topRules.length === 0 ? (
-            <div className="caption-text" style={{ fontSize: 12 }}>
+            <div className="caption-text">
               {strings.learnedCard.noRulesEmpty}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {summary.topRules.map((rule) => (
                 <div
                   key={rule.id}
@@ -82,19 +82,19 @@ export const LearnedSummaryCard: React.FC<LearnedSummaryCardProps> = ({ refreshT
                     fontSize: 12
                   }}
                 >
-                  <span style={{ color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span style={{ color: 'var(--ink)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {rule.matcher}
                   </span>
                   <span
                     style={{
-                      padding: '2px 8px',
-                      borderRadius: 999,
+                      padding: '3px 10px',
+                      borderRadius: 'var(--rounded-pill)',
                       fontSize: 11,
-                      fontWeight: 600,
+                      fontWeight: 500,
                       flexShrink: 0,
-                      background: rule.verdict === 'on-goal' ? 'rgba(255, 107, 74, 0.16)' : '#1A1A22',
-                      color: rule.verdict === 'on-goal' ? '#FF6B4A' : 'var(--ink-muted)',
-                      border: rule.verdict === 'on-goal' ? '1px solid rgba(255, 107, 74, 0.45)' : '1px solid var(--hairline-soft)'
+                      background: rule.verdict === 'on-goal' ? 'rgba(34, 197, 94, 0.14)' : 'var(--surface-2)',
+                      color: rule.verdict === 'on-goal' ? 'var(--semantic-success)' : 'var(--ink-muted)',
+                      border: '1px solid var(--hairline-soft)'
                     }}
                   >
                     {rule.verdict === 'on-goal'
@@ -110,10 +110,10 @@ export const LearnedSummaryCard: React.FC<LearnedSummaryCardProps> = ({ refreshT
         {/* Fair nudge ratio — only real ratings */}
         <div
           style={{
-            padding: '12px 14px',
-            borderRadius: 10,
+            padding: '14px 16px',
+            borderRadius: 'var(--rounded-md)',
             border: '1px solid var(--hairline-soft)',
-            background: '#0B0B0E',
+            background: 'var(--canvas)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between'
@@ -123,15 +123,15 @@ export const LearnedSummaryCard: React.FC<LearnedSummaryCardProps> = ({ refreshT
             {strings.feedback.fairLabel} / {strings.feedback.notFairLabel}
           </div>
           {summary.fairPercent === null ? (
-            <div className="caption-text" style={{ fontSize: 12 }}>
+            <div className="caption-text">
               {strings.learnedCard.noFeedbackEmpty}
             </div>
           ) : (
             <div>
-              <div className="tnum" style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink)' }}>
+              <div className="display-md tnum" style={{ fontSize: 22 }}>
                 {strings.learnedCard.fairRatioLabel.replace('{pct}', String(summary.fairPercent))}
               </div>
-              <div className="caption-text tnum" style={{ fontSize: 12, marginTop: 4 }}>
+              <div className="caption-text tnum" style={{ marginTop: 4 }}>
                 {strings.feedback.fairLabel}: {summary.fairCount} · {strings.feedback.notFairLabel}: {summary.notFairCount}
               </div>
             </div>

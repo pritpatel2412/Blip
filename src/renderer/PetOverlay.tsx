@@ -489,9 +489,9 @@ export const PetOverlay: React.FC = () => {
                     onClick={(e) => { e.stopPropagation(); setNudgeScope('app'); }}
                     style={{
                       fontSize: 10,
-                      padding: '1px 5px',
-                      borderRadius: 5,
-                      border: nudgeScope === 'app' ? '1px solid #FF6B4A' : '1px solid #c7bfb5',
+                      padding: '2px 7px',
+                      borderRadius: 9999,
+                      border: nudgeScope === 'app' ? '1px solid #1F1A17' : '1px solid #c7bfb5',
                       background: nudgeScope === 'app' ? '#1F1A17' : '#ECE7E0',
                       color: nudgeScope === 'app' ? '#F6F3EE' : '#1F1A17',
                       cursor: 'pointer'
@@ -505,9 +505,9 @@ export const PetOverlay: React.FC = () => {
                       onClick={(e) => { e.stopPropagation(); setNudgeScope('domain'); }}
                       style={{
                         fontSize: 10,
-                        padding: '1px 5px',
-                        borderRadius: 5,
-                        border: nudgeScope === 'domain' ? '1px solid #FF6B4A' : '1px solid #c7bfb5',
+                        padding: '2px 7px',
+                        borderRadius: 9999,
+                        border: nudgeScope === 'domain' ? '1px solid #1F1A17' : '1px solid #c7bfb5',
                         background: nudgeScope === 'domain' ? '#1F1A17' : '#ECE7E0',
                         color: nudgeScope === 'domain' ? '#F6F3EE' : '#1F1A17',
                         cursor: 'pointer'
@@ -521,9 +521,9 @@ export const PetOverlay: React.FC = () => {
                     onClick={(e) => { e.stopPropagation(); setNudgeScope('keyword'); }}
                     style={{
                       fontSize: 10,
-                      padding: '1px 5px',
-                      borderRadius: 5,
-                      border: nudgeScope === 'keyword' ? '1px solid #FF6B4A' : '1px solid #c7bfb5',
+                      padding: '2px 7px',
+                      borderRadius: 9999,
+                      border: nudgeScope === 'keyword' ? '1px solid #1F1A17' : '1px solid #c7bfb5',
                       background: nudgeScope === 'keyword' ? '#1F1A17' : '#ECE7E0',
                       color: nudgeScope === 'keyword' ? '#F6F3EE' : '#1F1A17',
                       cursor: 'pointer'
@@ -551,11 +551,11 @@ export const PetOverlay: React.FC = () => {
                     type="button"
                     onClick={(e) => { e.stopPropagation(); void handleOverlayRule('on-goal'); }}
                     style={{
-                      background: '#FF6B4A',
-                      color: '#1F1A17',
+                      background: '#22c55e',
+                      color: '#050507',
                       border: 'none',
-                      borderRadius: 6,
-                      padding: '2px 7px',
+                      borderRadius: 9999,
+                      padding: '3px 9px',
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer'
@@ -570,8 +570,8 @@ export const PetOverlay: React.FC = () => {
                       background: '#1F1A17',
                       color: '#F6F3EE',
                       border: 'none',
-                      borderRadius: 6,
-                      padding: '2px 7px',
+                      borderRadius: 9999,
+                      padding: '3px 9px',
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer'
@@ -592,8 +592,8 @@ export const PetOverlay: React.FC = () => {
                     background: '#ECE7E0',
                     color: '#1F1A17',
                     border: '1px solid #c7bfb5',
-                    borderRadius: 6,
-                    padding: '2px 6px',
+                    borderRadius: 9999,
+                    padding: '2px 8px',
                     fontSize: 10,
                     cursor: 'pointer'
                   }}
@@ -607,8 +607,8 @@ export const PetOverlay: React.FC = () => {
                     background: '#ECE7E0',
                     color: '#1F1A17',
                     border: '1px solid #c7bfb5',
-                    borderRadius: 6,
-                    padding: '2px 6px',
+                    borderRadius: 9999,
+                    padding: '2px 8px',
                     fontSize: 10,
                     cursor: 'pointer'
                   }}
@@ -624,11 +624,11 @@ export const PetOverlay: React.FC = () => {
                   type="button"
                   onClick={(e) => { e.stopPropagation(); void handleTeachChoice('on-goal'); }}
                   style={{
-                    background: '#FF6B4A',
-                    color: '#1F1A17',
+                    background: '#22c55e',
+                    color: '#050507',
                     border: 'none',
-                    borderRadius: 6,
-                    padding: '2px 7px',
+                    borderRadius: 9999,
+                    padding: '3px 9px',
                     fontSize: 10,
                     fontWeight: 700,
                     cursor: 'pointer'
@@ -643,8 +643,8 @@ export const PetOverlay: React.FC = () => {
                     background: '#1F1A17',
                     color: '#F6F3EE',
                     border: 'none',
-                    borderRadius: 6,
-                    padding: '2px 7px',
+                    borderRadius: 9999,
+                    padding: '3px 9px',
                     fontSize: 10,
                     fontWeight: 700,
                     cursor: 'pointer'
@@ -664,8 +664,8 @@ export const PetOverlay: React.FC = () => {
                     background: '#ECE7E0',
                     color: '#1F1A17',
                     border: '1px solid #c7bfb5',
-                    borderRadius: 6,
-                    padding: '2px 6px',
+                    borderRadius: 9999,
+                    padding: '3px 8px',
                     fontSize: 10,
                     cursor: 'pointer'
                   }}

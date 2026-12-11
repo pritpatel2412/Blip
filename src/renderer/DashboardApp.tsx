@@ -156,17 +156,18 @@ const SegmentRow = React.memo<{
 
     <div style={ROW_RIGHT_STYLE}>
       {canCorrect && onCorrect && seg.category !== 'idle' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
             type="button"
             onClick={() => onCorrect(seg, 'on-goal')}
             style={{
-              background: '#1A1A22',
-              border: '1px solid rgba(255,255,255,0.12)',
-              color: '#F6F3EE',
-              borderRadius: 6,
-              padding: '3px 8px',
-              fontSize: 12,
+              background: 'var(--surface-2)',
+              border: '1px solid var(--hairline-soft)',
+              color: 'var(--ink)',
+              borderRadius: 'var(--rounded-pill)',
+              padding: '3px 10px',
+              fontSize: 11,
+              fontWeight: 500,
               cursor: 'pointer'
             }}
           >
@@ -176,12 +177,13 @@ const SegmentRow = React.memo<{
             type="button"
             onClick={() => onCorrect(seg, 'drift')}
             style={{
-              background: '#1A1A22',
-              border: '1px solid rgba(255,255,255,0.12)',
-              color: '#A1A1AA',
-              borderRadius: 6,
-              padding: '3px 8px',
-              fontSize: 12,
+              background: 'var(--canvas)',
+              border: '1px solid var(--hairline-soft)',
+              color: 'var(--ink-muted)',
+              borderRadius: 'var(--rounded-pill)',
+              padding: '3px 10px',
+              fontSize: 11,
+              fontWeight: 500,
               cursor: 'pointer'
             }}
           >
@@ -932,18 +934,19 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 12,
-                      padding: '8px 12px',
-                      marginBottom: 10,
-                      borderRadius: 8,
-                      background: '#1A1A22',
-                      border: '1px solid #FF6B4A',
+                      padding: '10px 14px',
+                      marginBottom: 12,
+                      borderRadius: 'var(--rounded-md)',
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--hairline)',
                       fontSize: 12,
-                      color: '#F6F3EE'
+                      color: 'var(--ink)'
                     }}
                   >
                     <span>{undoToast.text}</span>
                     <button
                       type="button"
+                      className="btn-primary"
                       onClick={async () => {
                         const tok = undoToast.token;
                         if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
@@ -952,16 +955,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                         sigRef.current.timeline = '';
                         void loadData(true);
                       }}
-                      style={{
-                        background: '#FF6B4A',
-                        color: '#1F1A17',
-                        border: 'none',
-                        borderRadius: 6,
-                        padding: '4px 10px',
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
+                      style={{ padding: '6px 14px', fontSize: 12 }}
                     >
                       {learnStrings.rules.undoLabel}
                     </button>
@@ -1084,29 +1078,39 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                 <form onSubmit={handleAddGoal} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 22 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span className="caption-text">Templates:</span>
-                    {GOAL_TEMPLATES.map((tpl) => (
-                      <button
-                        type="button"
-                        key={tpl.id}
-                        data-testid={`goal-template-${tpl.id}`}
-                        onClick={() => {
-                          setNewGoalCategories([...tpl.categories]);
-                          setNewGoalApps(tpl.apps.join(', '));
-                        }}
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: 'var(--rounded-pill)',
-                          border: '1px solid var(--hairline-soft)',
-                          background: 'var(--surface-2)',
-                          color: 'var(--ink)',
-                          fontSize: 12,
-                          fontWeight: 500,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {learnStrings.templates[tpl.id as GoalTemplateId]}
-                      </button>
-                    ))}
+                    {GOAL_TEMPLATES.map((tpl) => {
+                      const activeTpl =
+                        newGoalApps.trim() === tpl.apps.join(', ') &&
+                        tpl.categories.length === newGoalCategories.length &&
+                        tpl.categories.every((c) => newGoalCategories.includes(c));
+                      return (
+                        <button
+                          type="button"
+                          key={tpl.id}
+                          data-testid={`goal-template-${tpl.id}`}
+                          onClick={() => {
+                            setNewGoalCategories([...tpl.categories]);
+                            setNewGoalApps(tpl.apps.join(', '));
+                          }}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 'var(--rounded-pill)',
+                            border: activeTpl ? '1px solid var(--hairline)' : '1px solid var(--hairline-soft)',
+                            background: activeTpl ? 'var(--surface-2)' : 'var(--canvas)',
+                            color: activeTpl ? 'var(--ink)' : 'var(--ink-muted)',
+                            fontSize: 12,
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5
+                          }}
+                        >
+                          {activeTpl && <Check size={12} color="var(--semantic-success)" />}
+                          {learnStrings.templates[tpl.id as GoalTemplateId]}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>

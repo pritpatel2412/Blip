@@ -83,47 +83,48 @@ export const BlipLearnsSettingsCard: React.FC = () => {
 
   return (
     <div className="framer-card" style={{ padding: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 6 }}>
         <h3 className="headline-sm" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Sparkles size={16} color="#FF6B4A" /> {strings.sectionTitle}
+          <Sparkles size={16} /> {strings.sectionTitle}
         </h3>
-        <span className="tnum" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+        <span className="caption-text tnum">
           {strings.feedback.fairLabel}: {learnSettings.nudgeFeedback.fair} · {strings.feedback.notFairLabel}:{' '}
           {learnSettings.nudgeFeedback.notFair}
         </span>
       </div>
-      <p className="caption-text" style={{ fontSize: 12, marginBottom: 14 }}>
+      <p className="caption-text" style={{ marginBottom: 16 }}>
         {strings.sectionSubtitle}
       </p>
 
-      {/* Master Switch */}
+      {/* Master Switch (matches Privacy section style) */}
       <label
         style={{
           display: 'flex',
-          alignItems: 'flex-start',
-          gap: 10,
-          padding: '10px 12px',
-          background: '#050507',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          padding: '12px 14px',
+          background: 'var(--canvas)',
           border: '1px solid var(--hairline-soft)',
-          borderRadius: 10,
+          borderRadius: 'var(--rounded-md)',
           cursor: 'pointer',
           marginBottom: 12
         }}
       >
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 500, color: 'var(--ink)' }}>
+            {strings.masterToggleLabel}
+          </div>
+          <div className="caption-text" style={{ marginTop: 2 }}>
+            {strings.masterToggleHint}
+          </div>
+        </div>
         <input
           type="checkbox"
           checked={learnSettings.masterEnabled}
           onChange={(e) => void updateMaster(e.target.checked)}
-          style={{ width: 16, height: 16, marginTop: 2, accentColor: '#FF6B4A' }}
+          style={{ width: 18, height: 18, accentColor: 'var(--accent-blue)', flexShrink: 0 }}
         />
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>
-            {strings.masterToggleLabel}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
-            {strings.masterToggleHint}
-          </div>
-        </div>
       </label>
 
       {/* Feature Toggles */}
@@ -134,26 +135,27 @@ export const BlipLearnsSettingsCard: React.FC = () => {
             style={{
               display: 'flex',
               alignItems: 'flex-start',
-              gap: 10,
-              padding: '10px 12px',
-              borderRadius: 10,
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '12px 14px',
+              borderRadius: 'var(--rounded-md)',
               border: '1px solid var(--hairline-soft)',
-              background: '#0B0B0E',
+              background: 'var(--canvas)',
               opacity: learnSettings.masterEnabled ? 1 : 0.55,
               cursor: learnSettings.masterEnabled ? 'pointer' : 'not-allowed'
             }}
           >
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>{info.label}</div>
+              <div className="caption-text" style={{ marginTop: 3 }}>{info.why}</div>
+            </div>
             <input
               type="checkbox"
               disabled={!learnSettings.masterEnabled}
               checked={learnSettings.toggles[key]}
               onChange={(e) => void updateToggle(key, e.target.checked)}
-              style={{ width: 16, height: 16, marginTop: 2, accentColor: '#FF6B4A' }}
+              style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--accent-blue)', flexShrink: 0 }}
             />
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>{info.label}</div>
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>{info.why}</div>
-            </div>
           </label>
         ))}
       </div>
@@ -162,10 +164,10 @@ export const BlipLearnsSettingsCard: React.FC = () => {
       <div
         style={{
           marginTop: 12,
-          padding: '10px 12px',
-          borderRadius: 10,
+          padding: '12px 14px',
+          borderRadius: 'var(--rounded-md)',
           border: '1px solid var(--hairline-soft)',
-          background: '#0B0B0E',
+          background: 'var(--canvas)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -175,7 +177,7 @@ export const BlipLearnsSettingsCard: React.FC = () => {
       >
         <label
           htmlFor="learn-idle-threshold-input"
-          style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink)' }}
+          style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}
         >
           {strings.idle.idleThresholdLabel}
         </label>
@@ -196,9 +198,9 @@ export const BlipLearnsSettingsCard: React.FC = () => {
             }}
             onBlur={(e) => void updateIdleThresholdSec(Number(e.target.value))}
             className="framer-input"
-            style={{ width: 90, padding: '4px 8px', fontSize: 12 }}
+            style={{ width: 92, padding: '6px 10px', fontSize: 13 }}
           />
-          <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>s</span>
+          <span className="caption-text">s</span>
         </div>
       </div>
 

@@ -101,6 +101,7 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
         position: 'fixed',
         inset: 0,
         background: 'rgba(5, 5, 7, 0.78)',
+        backdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -110,47 +111,55 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
     >
       <form
         onSubmit={handleSave}
+        className="framer-card-featured"
         style={{
           width: '100%',
           maxWidth: 440,
-          background: '#111114',
-          border: '1px solid rgba(255,255,255,0.14)',
-          borderRadius: 14,
-          padding: 20,
-          color: '#F6F3EE',
+          padding: 24,
+          color: 'var(--ink)',
           display: 'flex',
           flexDirection: 'column',
-          gap: 14
+          gap: 16
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Teach Blip</h3>
+          <h3 className="headline-sm" style={{ margin: 0 }}>Teach Blip</h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
             className="btn-icon-circle"
-            style={{ width: 28, height: 28 }}
+            style={{ width: 30, height: 30 }}
           >
             <X size={14} />
           </button>
         </div>
 
-        {/* Verdict toggle */}
-        <div style={{ display: 'flex', gap: 8 }}>
+        {/* Verdict toggle (segmented pill control matching Dashboard tabs) */}
+        <div
+          style={{
+            display: 'flex',
+            gap: 4,
+            padding: 4,
+            background: 'var(--canvas)',
+            borderRadius: 'var(--rounded-pill)',
+            border: '1px solid var(--hairline-soft)'
+          }}
+        >
           <button
             type="button"
             onClick={() => setVerdict('on-goal')}
             style={{
               flex: 1,
-              padding: '8px 12px',
-              borderRadius: 8,
-              fontSize: 12,
-              fontWeight: 600,
+              padding: '8px 14px',
+              borderRadius: 'var(--rounded-pill)',
+              fontSize: 13,
+              fontWeight: 500,
               cursor: 'pointer',
-              background: verdict === 'on-goal' ? '#FF6B4A' : '#1A1A22',
-              color: verdict === 'on-goal' ? '#1F1A17' : '#F6F3EE',
-              border: '1px solid rgba(255,255,255,0.12)'
+              background: verdict === 'on-goal' ? 'var(--ink)' : 'transparent',
+              color: verdict === 'on-goal' ? 'var(--canvas)' : 'var(--ink-muted)',
+              border: 'none',
+              transition: 'background 0.14s ease, color 0.14s ease'
             }}
           >
             On-goal
@@ -160,53 +169,59 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
             onClick={() => setVerdict('drift')}
             style={{
               flex: 1,
-              padding: '8px 12px',
-              borderRadius: 8,
-              fontSize: 12,
-              fontWeight: 600,
+              padding: '8px 14px',
+              borderRadius: 'var(--rounded-pill)',
+              fontSize: 13,
+              fontWeight: 500,
               cursor: 'pointer',
-              background: verdict === 'drift' ? '#FF6B4A' : '#1A1A22',
-              color: verdict === 'drift' ? '#1F1A17' : '#F6F3EE',
-              border: '1px solid rgba(255,255,255,0.12)'
+              background: verdict === 'drift' ? 'var(--ink)' : 'transparent',
+              color: verdict === 'drift' ? 'var(--canvas)' : 'var(--ink-muted)',
+              border: 'none',
+              transition: 'background 0.14s ease, color 0.14s ease'
             }}
           >
             Drift
           </button>
         </div>
 
-        {/* Scope picker */}
+        {/* Scope picker matching Goals & Focus category pills */}
         <div>
-          <div style={{ fontSize: 12, color: '#A1A1AA', marginBottom: 6 }}>Match scope</div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className="caption-text" style={{ marginBottom: 8 }}>Match scope</div>
+          <div style={{ display: 'flex', gap: 8 }}>
             {(
               [
                 { id: 'app', label: 'This app' },
                 { id: 'domain', label: 'This site' },
                 { id: 'keyword', label: 'This keyword' }
               ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleScopeChange(opt.id)}
-                style={{
-                  flex: 1,
-                  padding: '7px 10px',
-                  borderRadius: 8,
-                  fontSize: 12,
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  background: scope === opt.id ? '#27272F' : '#0B0B0E',
-                  color: scope === opt.id ? '#F6F3EE' : '#A1A1AA',
-                  border:
-                    scope === opt.id
-                      ? '1px solid #FF6B4A'
-                      : '1px solid rgba(255,255,255,0.1)'
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
+            ).map((opt) => {
+              const active = scope === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleScopeChange(opt.id)}
+                  style={{
+                    flex: 1,
+                    padding: '7px 12px',
+                    borderRadius: 'var(--rounded-pill)',
+                    fontSize: 12,
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    background: active ? 'var(--surface-1)' : 'var(--canvas)',
+                    color: active ? 'var(--ink)' : 'var(--ink-muted)',
+                    border: active ? '1px solid var(--hairline)' : '1px solid var(--hairline-soft)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 5
+                  }}
+                >
+                  {active && <Check size={12} color="var(--semantic-success)" />}
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -214,7 +229,8 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
         <div>
           <label
             htmlFor="rule-matcher-input"
-            style={{ display: 'block', fontSize: 12, color: '#A1A1AA', marginBottom: 6 }}
+            className="caption-text"
+            style={{ display: 'block', marginBottom: 6 }}
           >
             Rule matcher (plain text, max 60 chars)
           </label>
@@ -238,12 +254,12 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
         {/* Exact storage preview */}
         <div
           style={{
-            background: '#050507',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: 8,
-            padding: '10px 12px',
+            background: 'var(--canvas)',
+            border: '1px solid var(--hairline-soft)',
+            borderRadius: 'var(--rounded-md)',
+            padding: '10px 14px',
             fontSize: 12,
-            color: '#F6F3EE',
+            color: 'var(--ink)',
             fontWeight: 500
           }}
         >
@@ -256,13 +272,13 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
             type="checkbox"
             checked={alsoFixToday}
             onChange={(e) => setAlsoFixToday(e.target.checked)}
-            style={{ width: 16, height: 16, marginTop: 2, accentColor: '#FF6B4A' }}
+            style={{ width: 16, height: 16, marginTop: 2, accentColor: 'var(--accent-blue)' }}
           />
           <div>
-            <div style={{ fontSize: 12, fontWeight: 500, color: '#F6F3EE' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
               {strings.rules.alsoFixToday}
             </div>
-            <div style={{ fontSize: 12, color: '#A1A1AA', marginTop: 2 }}>
+            <div className="caption-text" style={{ marginTop: 2 }}>
               {strings.rules.pastDaysNote}
             </div>
           </div>
@@ -272,26 +288,14 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
           <div style={{ fontSize: 12, color: '#fb7185' }}>{errorMsg}</div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" onClick={onClose} className="btn-secondary" style={{ fontSize: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+          <button type="button" onClick={onClose} className="btn-secondary">
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting || !normalizedPreviewMatcher}
-            style={{
-              background: '#FF6B4A',
-              color: '#1F1A17',
-              border: 'none',
-              borderRadius: 8,
-              padding: '8px 14px',
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: submitting ? 'default' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6
-            }}
+            className="btn-primary"
           >
             <Check size={14} /> {submitting ? 'Saving...' : 'Save rule'}
           </button>
