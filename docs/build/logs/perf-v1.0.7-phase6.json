@@ -1,0 +1,226 @@
+{
+  "version": "1.0.7",
+  "commit": "0b8e16a3",
+  "measuredAt": "2026-12-11T00:30:56.039Z",
+  "runsCount": 3,
+  "durationPerScenarioSec": 36,
+  "machine": {
+    "cpus": "13th Gen Intel(R) Core(TM) i5-1335U",
+    "cores": 12,
+    "totalMemGB": 15.7
+  },
+  "median": {
+    "idle": {
+      "cpuAvgPct": 2.34,
+      "ramAvgMB": 334.6,
+      "coldStartOverlayMs": 933
+    },
+    "busy": {
+      "cpuAvgPct": 2.34,
+      "ramAvgMB": 306.5,
+      "coldStartOverlayMs": 298
+    },
+    "animationFps": 60.8
+  },
+  "runs": [
+    {
+      "idle": {
+        "cpuAvgPct": 2.08,
+        "cpuP50Pct": 2.06,
+        "cpuP95Pct": 2.45,
+        "cpuMaxPct": 2.45,
+        "ramAvgMB": 334.6,
+        "ramStartMB": 335.5,
+        "ramEndMB": 335.3,
+        "ramMaxMB": 335.7,
+        "ramGrowthMbPerHour": -498.7,
+        "samples": 4,
+        "coldStartOverlayMs": 1276,
+        "p50s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0
+        },
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0
+        }
+      },
+      "busy": {
+        "cpuAvgPct": 2.34,
+        "cpuP50Pct": 2.53,
+        "cpuP95Pct": 2.96,
+        "cpuMaxPct": 2.96,
+        "ramAvgMB": 306.5,
+        "ramStartMB": 312.8,
+        "ramEndMB": 306.3,
+        "ramMaxMB": 313.1,
+        "ramGrowthMbPerHour": -3337.32,
+        "samples": 4,
+        "coldStartOverlayMs": 263,
+        "p50s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 0,
+          "tick-total": 5
+        },
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 1,
+          "tick-total": 21
+        }
+      },
+      "animationFps": 60.8
+    },
+    {
+      "idle": {
+        "cpuAvgPct": 2.34,
+        "cpuP50Pct": 2.52,
+        "cpuP95Pct": 2.57,
+        "cpuMaxPct": 2.57,
+        "ramAvgMB": 336.1,
+        "ramStartMB": 336.7,
+        "ramEndMB": 336.5,
+        "ramMaxMB": 336.9,
+        "ramGrowthMbPerHour": -354.68,
+        "samples": 4,
+        "coldStartOverlayMs": 656,
+        "p50s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0
+        },
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0
+        }
+      },
+      "busy": {
+        "cpuAvgPct": 2.43,
+        "cpuP50Pct": 2.3,
+        "cpuP95Pct": 3.26,
+        "cpuMaxPct": 3.26,
+        "ramAvgMB": 310.1,
+        "ramStartMB": 315.1,
+        "ramEndMB": 309.3,
+        "ramMaxMB": 315.6,
+        "ramGrowthMbPerHour": -2542.54,
+        "samples": 4,
+        "coldStartOverlayMs": 318,
+        "p50s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 0,
+          "tick-total": 5
+        },
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 1,
+          "tick-total": 23
+        }
+      },
+      "animationFps": 61.1
+    },
+    {
+      "idle": {
+        "cpuAvgPct": 2.4,
+        "cpuP50Pct": 2.73,
+        "cpuP95Pct": 2.89,
+        "cpuMaxPct": 2.89,
+        "ramAvgMB": 323.5,
+        "ramStartMB": 308.6,
+        "ramEndMB": 321.8,
+        "ramMaxMB": 363.9,
+        "ramGrowthMbPerHour": 10291.81,
+        "samples": 4,
+        "coldStartOverlayMs": 933,
+        "p50s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "longtask": 58,
+          "tick-window-read": 4252,
+          "tick-total": 4253,
+          "ocr": 14617
+        },
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "longtask": 58,
+          "tick-window-read": 11377,
+          "tick-total": 11377,
+          "ocr": 14617
+        }
+      },
+      "busy": {
+        "cpuAvgPct": 2.02,
+        "cpuP50Pct": 2.3,
+        "cpuP95Pct": 2.86,
+        "cpuMaxPct": 2.86,
+        "ramAvgMB": 306.3,
+        "ramStartMB": 311.7,
+        "ramEndMB": 306.9,
+        "ramMaxMB": 313,
+        "ramGrowthMbPerHour": -3129.3,
+        "samples": 4,
+        "coldStartOverlayMs": 298,
+        "p50s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 0,
+          "tick-total": 3
+        },
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 1,
+          "tick-total": 18
+        }
+      },
+      "animationFps": 60.8
+    }
+  ],
+  "comparison": {
+    "baselineCommit": "54f85abc",
+    "baselineVersion": "1.0.6",
+    "tolerancePct": 5,
+    "checks": [
+      {
+        "name": "idle.cpuAvgPct",
+        "cur": 2.34,
+        "base": 3.93,
+        "maxAllowed": 4.13
+      },
+      {
+        "name": "idle.ramAvgMB",
+        "cur": 334.6,
+        "base": 320.9,
+        "maxAllowed": 336.9
+      },
+      {
+        "name": "idle.coldStartOverlayMs",
+        "cur": 933,
+        "base": 1126,
+        "maxAllowed": 1182.3
+      },
+      {
+        "name": "busy.ramAvgMB",
+        "cur": 306.5,
+        "base": 306.1,
+        "maxAllowed": 321.4
+      }
+    ],
+    "passed": true
+  }
+}
