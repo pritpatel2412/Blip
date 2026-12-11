@@ -22,273 +22,119 @@ import { COMPARISON_ROWS, DISAMBIGUATION_STATEMENT, FAQ_ITEMS, HOME_FAQ_COUNT } 
 import { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
 import { ChangelogSection } from '../components/ChangelogSection';
+import { AsciiBaseStage } from '../components/AsciiBaseStage';
 
 interface HomePageProps {
   onNavigate: (route: WebRoute) => void;
 }
 
-const BURST_LABELS = ['+5 XP', '♥', '✦ Nice!', '+10 Combo'];
-
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const [activeCompanionId, setActiveCompanionId] = useState<string>('axolotl');
   const [activePose, setActivePose] = useState<string>('idle');
-  const [petXOffset, setPetXOffset] = useState<number>(0);
-  const [hopTick, setHopTick] = useState<number>(0);
-  const [bursts, setBursts] = useState<Array<{ id: number; label: string; x: number }>>([]);
 
   const activeCompanion = COMPANIONS.find((c) => c.id === activeCompanionId) || COMPANIONS[0];
-  const activePoseInfo = POSE_LABELS.find((p) => p.id === activePose) || POSE_LABELS[0];
-
-  const handleStageTap = () => {
-    const id = Date.now() + Math.random();
-    const nextSpot = ((hopTick % 3) - 1) * 54;
-    const label = BURST_LABELS[hopTick % BURST_LABELS.length];
-    setHopTick((t) => t + 1);
-    setPetXOffset(nextSpot);
-    setBursts((prev) => [...prev.slice(-4), { id, label, x: 50 + nextSpot * 0.22 }]);
-    window.setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== id));
-    }, 950);
-  };
 
   return (
     <main>
-      {/* HERO SECTION (exact crisp Framer typography & solid canvas with staggered entrance) */}
-      <section style={{ padding: '72px 0 48px' }}>
+      {/* HERO SECTION + LIVE CANVAS2D "BASE" ASCII/DITHER STAGE */}
+      <section style={{ padding: '56px 0 40px' }}>
         <div className="web-container">
-          <div style={{ maxWidth: 820 }}>
-            <div
-              className="caption-text tnum hero-stagger-1"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 10,
-                fontSize: 12,
-                fontWeight: 500,
-                letterSpacing: '0.02em',
-                color: 'var(--ink-muted)',
-                marginBottom: 18
-              }}
-            >
-              <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>v{APP_VERSION}</span>
-              <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
-              <span>Windows 11 (x64)</span>
-              <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
-              <span>Open Source</span>
-            </div>
-
-            <h1 className="display-hero hero-stagger-2" style={{ marginBottom: 22 }}>
-              MeetBlip (Blip Desktop). Your tiny workday buddy.
-            </h1>
-
-            <p className="body-text hero-stagger-3" style={{ maxWidth: 660, fontSize: 17, color: 'rgba(255,255,255,0.8)', marginBottom: 32 }}>
-              MeetBlip (Blip Desktop) is an open-source, local-first AI focus companion for Windows 11. Keep one of 10
-              pixel companions on your taskbar, run RAM-only OCR with zero disk screenshots, lock in with 25/50m focus
-              sprints, and compile private nightly reviews.
-            </p>
-
-            {/* Primary Download & Secondary CTAs */}
-            <div className="hero-stagger-4" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-              <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-                <Download size={16} /> Download for Windows 11
-              </a>
-              <button
-                type="button"
-                onClick={() => onNavigate('/download')}
-                className="btn-secondary"
+          <div className="two-col-grid hero-stage-grid">
+            <div>
+              <div
+                className="caption-text tnum hero-stagger-1"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  fontSize: 12,
+                  fontWeight: 500,
+                  letterSpacing: '0.02em',
+                  color: 'var(--ink-muted)',
+                  marginBottom: 16
+                }}
               >
-                Installer Details & Source <ArrowRight size={15} />
-              </button>
-              <a
-                href={RELEASES_LATEST_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-secondary"
-                style={{ background: 'transparent' }}
+                <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>v{APP_VERSION}</span>
+                <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
+                <span>Windows 11 (x64)</span>
+                <span aria-hidden="true" style={{ opacity: 0.35 }}>/</span>
+                <span>Open Source</span>
+              </div>
+
+              <h1 className="display-hero hero-stagger-2" style={{ marginBottom: 18 }}>
+                MeetBlip (Blip Desktop). Your tiny workday buddy.
+              </h1>
+
+              <p
+                className="body-text hero-stagger-3"
+                style={{ maxWidth: 540, fontSize: 16, color: 'rgba(255,255,255,0.8)', marginBottom: 24 }}
               >
-                <ExternalLink size={15} /> GitHub Releases
-              </a>
-            </div>
-          </div>
+                An open-source, local-first AI focus companion for Windows 11. RAM-only OCR with zero disk
+                screenshots, 25/50m focus sprints, and private nightly reviews.
+              </p>
 
-          {/* LIVE INTERACTIVE TASKBAR SHOWCASE */}
-          <div
-            className="framer-card-featured hero-stagger-5"
-            style={{
-              marginTop: 48,
-              padding: 28,
-              borderRadius: 'var(--rounded-xxl)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}
-          >
-            <div className="two-col-grid" style={{ alignItems: 'center', gap: 28 }}>
-              <div>
-                <div className="caption-text" style={{ marginBottom: 8 }}>
-                  LIVE INTERACTIVE PREVIEW
-                </div>
-                <h2 className="display-md" style={{ marginBottom: 12 }}>
-                  {activeCompanion.title} · <span style={{ color: 'var(--accent-blue)' }}>{activePoseInfo.label}</span>
-                </h2>
-                <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 20 }}>
-                  {activePoseInfo.caption}. Click the buddy on the stage to hop across the taskbar, or switch poses
-                  below.
-                </p>
+              {/* Primary Download & Secondary CTAs */}
+              <div className="hero-stagger-4" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                <a href={DIRECT_INSTALLER_URL} className="btn-primary">
+                  <Download size={16} /> Download for Windows 11
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/download')}
+                  className="btn-secondary"
+                >
+                  Installer & Source <ArrowRight size={15} />
+                </button>
+                <a
+                  href={RELEASES_LATEST_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary"
+                  style={{ background: 'transparent' }}
+                >
+                  <ExternalLink size={15} /> Releases
+                </a>
+              </div>
 
-                {/* Pose Switcher Pills */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {POSE_LABELS.map((pose) => {
-                    const selected = activePose === pose.id;
+              {/* Compact 10-Companion Quick Switcher synced live to Canvas2D Stage */}
+              <div className="hero-companion-strip hero-stagger-5">
+                <span className="caption-text" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Preview Companion ({COMPANIONS.length}):
+                </span>
+                <div className="hero-avatar-rail" role="group" aria-label="Choose preview companion">
+                  {COMPANIONS.map((pet) => {
+                    const selected = activeCompanionId === pet.id;
                     return (
                       <button
-                        key={pose.id}
+                        key={pet.id}
                         type="button"
-                        onClick={() => setActivePose(pose.id)}
-                        className="pose-pill"
-                        style={{
-                          padding: '7px 14px',
-                          borderRadius: 'var(--rounded-pill)',
-                          border: selected ? '1px solid var(--ink)' : '1px solid var(--hairline-soft)',
-                          background: selected ? 'var(--ink)' : 'var(--canvas)',
-                          color: selected ? 'var(--canvas)' : 'var(--ink-muted)',
-                          fontSize: 12,
-                          fontWeight: 500,
-                          cursor: 'pointer'
-                        }}
+                        onClick={() => setActiveCompanionId(pet.id)}
+                        title={pet.name}
+                        aria-label={`Select ${pet.name}`}
+                        aria-pressed={selected}
+                        className={`hero-avatar-btn ${selected ? 'is-selected' : ''}`}
+                        style={{ borderColor: selected ? pet.accent : undefined }}
                       >
-                        {pose.label}
+                        <img
+                          src={`/assets/pets/${pet.id}/idle.webp`}
+                          alt=""
+                          width={26}
+                          height={26}
+                          style={{ width: 26, height: 26, objectFit: 'contain' }}
+                        />
                       </button>
                     );
                   })}
                 </div>
               </div>
+            </div>
 
-              {/* Simulated Windows 11 Taskbar Stage (exact previous radial stage + tactile hop/XP interactions) */}
-              <div
-                style={{
-                  background: 'radial-gradient(circle at 50% 35%, rgba(109, 40, 217, 0.22), #08080b 72%)',
-                  borderRadius: 'var(--rounded-xl)',
-                  border: '1px solid var(--hairline-soft)',
-                  minHeight: 230,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  overflow: 'hidden',
-                  position: 'relative'
-                }}
-              >
-                {/* Floating XP particles on tap */}
-                {bursts.map((b) => (
-                  <span
-                    key={b.id}
-                    className="xp-burst tnum"
-                    style={{ left: `${b.x}%`, bottom: 132 }}
-                  >
-                    {b.label}
-                  </span>
-                ))}
-
-                {/* Speech Bubble */}
-                <div
-                  key={`${activeCompanion.id}-${activePose}`}
-                  className="pet-squash-pop"
-                  style={{
-                    alignSelf: 'center',
-                    marginBottom: 8,
-                    background: 'rgba(17, 17, 20, 0.94)',
-                    border: '1px solid rgba(255,255,255,0.14)',
-                    padding: '6px 12px',
-                    borderRadius: 12,
-                    fontSize: 12,
-                    color: 'var(--ink)'
-                  }}
-                >
-                  {activePose === 'focused'
-                    ? `Deep in flow with ${activeCompanion.name}!`
-                    : activePose === 'celebrate'
-                    ? '+5 XP! Headpat combo unlocked!'
-                    : activePose === 'distracted'
-                    ? 'Gentle nudge — ready for a 25m sprint?'
-                    : activePose === 'thinking'
-                    ? 'Reading active context in RAM...'
-                    : activePose === 'sleepy'
-                    ? 'Late night session — wind down soon'
-                    : `Anchored cleanly on taskbar!`}
-                </div>
-
-                {/* Companion Sprite Flush on Taskbar */}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'center',
-                    alignItems: 'flex-end',
-                    height: 124,
-                    transform: `translateX(${petXOffset}px)`,
-                    transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)'
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={handleStageTap}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      cursor: 'pointer',
-                      lineHeight: 0
-                    }}
-                  >
-                    <div key={hopTick} className={hopTick > 0 ? 'pet-hop-arc' : ''}>
-                      <img
-                        key={`${activeCompanion.id}-${activePose}`}
-                        src={
-                          activePose === 'idle'
-                            ? `/assets/pets/${activeCompanion.id}/idle.webp`
-                            : `/assets/pets/${activeCompanion.id}/${activePose}.png`
-                        }
-                        alt={`Tap ${activeCompanion.title} in ${activePose} pose on Windows 11 taskbar`}
-                        width={120}
-                        height={120}
-                        className={
-                          hopTick > 0
-                            ? ''
-                            : activePose === 'idle' || activePose === 'celebrate'
-                            ? 'pet-float pet-squash-pop'
-                            : 'pet-squash-pop'
-                        }
-                        style={{ width: 120, height: 120, objectFit: 'contain' }}
-                      />
-                    </div>
-                  </button>
-                </div>
-
-                {/* Taskbar Strip */}
-                <div
-                  style={{
-                    height: 34,
-                    background: 'rgba(18, 18, 22, 0.96)',
-                    borderTop: '1px solid rgba(255,255,255,0.08)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0 14px',
-                    fontSize: 11,
-                    color: 'var(--ink-muted)'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <img
-                      src="/assets/brand/blip-logo-64.webp"
-                      alt="Blip logo"
-                      width={16}
-                      height={16}
-                      style={{ width: 16, height: 16, borderRadius: 4 }}
-                    />
-                    <span>Windows 11 Taskbar · Docked</span>
-                  </div>
-                  <span className="tnum">Ctrl+Alt+P Pause · Ctrl+Alt+R Reset</span>
-                </div>
-              </div>
+            <div className="hero-stagger-5">
+              <AsciiBaseStage
+                companion={activeCompanion}
+                pose={activePose}
+                onSelectPose={setActivePose}
+              />
             </div>
           </div>
         </div>
@@ -300,45 +146,42 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           <div className="spotlight-grid">
             <ScrollReveal delayMs={0}>
               <div className="framer-spotlight-violet spotlight-lift" style={{ height: '100%' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 12, fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 12, fontWeight: 600 }}>
                   <ShieldCheck size={16} /> ZERO DISK SCREENSHOTS
                 </div>
-                <h3 className="display-md" style={{ fontSize: 24, marginBottom: 10 }}>
-                  In-memory OCR. Wiped in milliseconds.
+                <h3 className="display-md" style={{ fontSize: 22, marginBottom: 8 }}>
+                  RAM-only OCR. Wiped cleanly.
                 </h3>
-                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.88)' }}>
-                  Frames live strictly in RAM for native Windows WinRT or local Tesseract OCR and vanish immediately.
-                  Password managers, banking terms, and Incognito tabs are skipped completely.
+                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.86)' }}>
+                  Frames run WinRT or local Tesseract OCR in memory and vanish. Incognito, banking, and password windows are skipped.
                 </p>
               </div>
             </ScrollReveal>
 
             <ScrollReveal delayMs={90}>
               <div className="framer-spotlight-orange spotlight-lift" style={{ height: '100%' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 12, fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 12, fontWeight: 600 }}>
                   <Zap size={16} /> GENTLE FOCUS DRIFT
                 </div>
-                <h3 className="display-md" style={{ fontSize: 24, marginBottom: 10 }}>
+                <h3 className="display-md" style={{ fontSize: 22, marginBottom: 8 }}>
                   Respectful nudges, never nagging.
                 </h3>
-                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.88)' }}>
-                  Set 1–3 daily goals or launch 25/50m focus sprints. Blip stays silent during calls and
-                  fullscreen apps, then nudges warmly when off-goal drift crosses your threshold.
+                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.86)' }}>
+                  Pair 1–3 daily goals with 25/50m sprints. Quiet during calls and fullscreen apps; nudges only when off-goal drift crosses threshold.
                 </p>
               </div>
             </ScrollReveal>
 
             <ScrollReveal delayMs={180}>
               <div className="framer-spotlight-magenta spotlight-lift" style={{ height: '100%' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 12, fontWeight: 600 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 12, fontWeight: 600 }}>
                   <Sparkles size={16} /> NIGHTLY AI REVIEW
                 </div>
-                <h3 className="display-md" style={{ fontSize: 24, marginBottom: 10 }}>
+                <h3 className="display-md" style={{ fontSize: 22, marginBottom: 8 }}>
                   Aggregates only — or 100% offline.
                 </h3>
-                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.88)' }}>
-                  Connect your own free Groq or Gemini key encrypted with Windows DPAPI, or run completely offline
-                  with local rules and code-generated nightly summaries.
+                <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.86)' }}>
+                  Bring your free Groq/Gemini key (DPAPI-encrypted) or keep nightly reviews completely offline with local rules.
                 </p>
               </div>
             </ScrollReveal>
