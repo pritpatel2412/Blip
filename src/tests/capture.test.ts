@@ -1,8 +1,12 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { initDatabase, getDb, closeDatabase } from '../db/database';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { CaptureManager } from '../capture/captureManager';
-import { getActiveWindow, disposeActiveWin } from '../capture/activeWin';
+import { getActiveWindow, disposeActiveWin, WIN_BLIP_PRIVACY_CS, parsePsDaemonLine } from '../capture/activeWin';
 import { runOcr, terminateOcr, setOcrWorkerFactoryForTest, isOcrReady, markOcrRun } from '../capture/ocrWorker';
 import { parseBlocklistText } from '../shared/blocklist';
 
@@ -188,5 +192,86 @@ describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
     const elapsed = Date.now() - t0;
     disposeActiveWin();
     assert.ok(elapsed < 8000, `activeWin helper should initialize promptly, took ${elapsed}ms`);
+  });
+
+  it('fails closed (treats browser as private / skips capture) when 200ms or node UIA traversal cap hits or UIA errors', () => {
+    if (process.platform !== 'win32') return;
+    const psScript = `
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class User32Desktop {
+  [DllImport("user32.dll")] public static extern IntPtr GetDesktopWindow();
+}
+"@
+Add-Type -TypeDefinition @"
+${WIN_BLIP_PRIVACY_CS}
+"@ -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
+
+$desk = [User32Desktop]::GetDesktopWindow()
+$badHwnd = [IntPtr]::new(9999999)
+$res = [PSCustomObject]@{
+  isBrowser = [WinBlipPrivacy]::IsBrowserApp('chrome.exe')
+  timeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 0, 40, $false)
+  nodeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 5000, 1, $false)
+  uiaError = [WinBlipPrivacy]::IsPrivateBrowserWindow($badHwnd, 'chrome', 'Google Docs - Google Chrome', 200, 40, $false)
+  nonBrowser = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'Code', 'main.ts - Visual Studio Code', 0, 40, $false)
+  cachedCooldown = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 0, 40, $true)
+}
+$res | ConvertTo-Json -Compress
+`;
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-uia-test-'));
+    const psFile = path.join(tmpDir, 'test-uia.ps1');
+    fs.writeFileSync(psFile, psScript, 'utf8');
+    let run;
+    try {
+      run = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', psFile], {
+        encoding: 'utf8',
+        timeout: 15000
+      });
+    } finally {
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+    }
+    assert.equal(run.status, 0, `PowerShell UIA fail-closed check failed: ${run.stderr || run.stdout}`);
+    assert.ok(run.stdout.trim().length > 0, `Empty stdout from UIA check (stderr: ${run.stderr})`);
+    const parsed = JSON.parse(run.stdout.trim()) as {
+      isBrowser: boolean;
+      timeCap: boolean;
+      nodeCap: boolean;
+      uiaError: boolean;
+      nonBrowser: boolean;
+      cachedCooldown: boolean;
+    };
+    assert.equal(parsed.isBrowser, true);
+    assert.equal(parsed.timeCap, true, 'Hitting ms traversal cap must fail closed (treat as private)');
+    assert.equal(parsed.nodeCap, true, 'Hitting node traversal cap must fail closed (treat as private)');
+    assert.equal(parsed.uiaError, true, 'Invalid HWND / UIA error must fail closed (treat as private)');
+    assert.equal(parsed.nonBrowser, false, 'Non-browser windows should not trigger browser UIA skip');
+    assert.equal(parsed.cachedCooldown, true, 'Cached fail-closed cooldown must still treat as private');
+
+    const cm = new CaptureManager();
+    assert.equal(
+      cm.shouldSkipWindow(
+        {
+          app: 'chrome',
+          title: 'Google Docs - Google Chrome',
+          isPrivateBrowser: parsed.timeCap
+        },
+        [],
+        99999
+      ),
+      true,
+      'CaptureManager must skip capture when UIA traversal fails closed'
+    );
+  });
+
+  it('parses PS daemon JSON lines even when WinRT OCR emits raw C0 control chars like BEL (0x07)', () => {
+    const rawLine = '{"id":2,"ok":true,"app":"chrome","title":"Notebook","text":"Commands + Code \u0007 + Text"}';
+    const parsed = parsePsDaemonLine(rawLine);
+    assert.ok(parsed);
+    assert.equal(parsed.id, 2);
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.text, 'Commands + Code   + Text');
   });
 });

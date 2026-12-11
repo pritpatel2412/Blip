@@ -13,6 +13,21 @@ import { perfEvent } from '../main/perf/perfInstrument';
 import { getAppVersionSafe } from '../main/migration';
 import { updaterManager } from '../main/updater';
 import {
+  correctionService,
+  isValidBlipSender,
+  isValidDashboardOnlySender,
+  learnStore,
+  parseApplyCorrectionRequest,
+  parseLearnSettingsPatch,
+  parseRecordFeedbackRequest,
+  parseRuleId,
+  parseSnoozeTeachMeRequest,
+  parseUndoToken,
+  parseUpdateRuleRequest,
+  resetOcrDenylistCache,
+  teachMeScheduler
+} from '../main/learn';
+import {
   handleYearInBlipsRequest,
   isValidDashboardSender,
   parseYearInBlipsRequest
@@ -67,6 +82,24 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     weeklyCache = null;
   };
   onDataWipe(invalidateReadCaches);
+  learnStore.onChange(invalidateReadCaches);
+  correctionService.onInvalidate(() => {
+    invalidateReadCaches();
+    const curSeg = captureManager.getCurrentSegment();
+    if (curSeg && curSeg.category !== 'idle') {
+      const updated = classifier.quickClassify(curSeg.app, curSeg.title, undefined, Date.now());
+      const resolvedSeg = { ...curSeg, category: updated.category, label: updated.label };
+      const targets = goalManager.getActiveOnGoalTargets();
+      goalManager.checkSegmentDrift(resolvedSeg);
+      petStateMachine.evaluateSegment(
+        resolvedSeg,
+        targets.categories,
+        goalManager.getContinuousOffGoalMinutes(),
+        captureManager.getLastIdleSeconds(),
+        targets.apps
+      );
+    }
+  });
 
   // Send pet updates directly to overlay; throttle dashboard updates (dashboard already polls 5s)
   petStateMachine.subscribe((payload) => {
@@ -92,16 +125,56 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
       sendToWindow(getOverlayWindow(), IPC_CHANNELS.CAPTURE_SEGMENT_UPDATED, ctx.segment);
     }
 
+    const nowMs = Date.now();
+    const isFullscreen = captureManager.isLastWindowFullscreen();
+    const isInCall = petStateMachine.isMeetingOrFullscreen(ctx.segment.app, ctx.segment.title, isFullscreen);
     const targets = goalManager.getActiveOnGoalTargets();
-    goalManager.checkSegmentDrift(ctx.segment);
+    goalManager.checkSegmentDrift(ctx.segment, nowMs, {
+      idleSeconds: ctx.idleSeconds,
+      isFullscreen,
+      inCall: isInCall
+    });
 
+    const learn = learnStore.getLearnSettings();
     petStateMachine.evaluateSegment(
       ctx.segment,
       targets.categories,
-      goalManager.getContinuousOffGoalMinutes(),
+      goalManager.getEffectiveOffGoalMinutes(nowMs),
       ctx.idleSeconds,
-      targets.apps
+      targets.apps,
+      nowMs,
+      learn.masterEnabled
+        ? {
+            isOnGoalOverride: learn.toggles.userRules ? goalManager.isSegmentOnGoal(ctx.segment) : undefined,
+            smoothedDrifting: goalManager.getSmoothedVisualDrifting(),
+            isAwayFrozen: goalManager.isAwayFrozen()
+          }
+        : undefined
     );
+
+    const suppressedForTeach =
+      ctx.idleSeconds >= learn.idleThresholdSec ||
+      isFullscreen ||
+      isInCall ||
+      ctx.segment.category === 'idle' ||
+      Boolean(petStateMachine.getSpeechBubble());
+    const teachCandidate = teachMeScheduler.recordAndMaybePrompt({
+      nowMs,
+      dateStr: getLocalDateString(nowMs),
+      app: ctx.segment.app,
+      title: ctx.segment.title,
+      classificationSource: captureManager.getLastClassificationSource(),
+      category: ctx.segment.category,
+      deltaSec: Math.max(1, getSettings().captureIntervalSec || 5),
+      isSuppressed: suppressedForTeach
+    });
+    if (teachCandidate) {
+      petStateMachine.showTeachBubble(
+        teachCandidate.question,
+        teachCandidate.context,
+        teachCandidate.promptId
+      );
+    }
   });
 
   goalManager.onDrift((reason) => {
@@ -116,6 +189,10 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   goalManager.onCelebrate((msg) => {
     petStateMachine.triggerCelebrate(msg);
+  });
+
+  goalManager.onWelcomeBack((msg) => {
+    petStateMachine.showSpeechBubble(msg, 6500);
   });
 
   updaterManager.subscribe((status) => {
@@ -429,6 +506,106 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     }
     const req = parseYearInBlipsRequest(rawReq);
     return await handleYearInBlipsRequest(req, getDashboardWindow);
+  });
+
+  // Learn ("Blip learns you") handlers — sender & payload schema validated
+  const broadcastLearnSettings = () => {
+    const state = learnStore.getLearnSettings();
+    sendToWindow(getOverlayWindow(), IPC_CHANNELS.LEARN_SETTINGS_CHANGED, state);
+    sendToWindow(getDashboardWindow(), IPC_CHANNELS.LEARN_SETTINGS_CHANGED, state);
+  };
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_GET_SETTINGS, (event) => {
+    if (!isValidBlipSender(event, getOverlayWindow, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    return learnStore.getLearnSettings();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_SAVE_SETTINGS, (event, rawPatch: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const patch = parseLearnSettingsPatch(rawPatch);
+    const updated = learnStore.saveLearnSettings(patch);
+    resetOcrDenylistCache();
+    broadcastLearnSettings();
+    return updated;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_GET_RULES, (event) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    return learnStore.getRulesState();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_APPLY_CORRECTION, (event, rawReq: unknown) => {
+    if (!isValidBlipSender(event, getOverlayWindow, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const req = parseApplyCorrectionRequest(rawReq);
+    const res = correctionService.applyCorrection(req);
+    if (res.ok && res.message) {
+      petStateMachine.showSpeechBubble(res.message, 3200);
+    }
+    return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_UNDO_CORRECTION, (event, rawToken: unknown) => {
+    if (!isValidBlipSender(event, getOverlayWindow, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const token = parseUndoToken(rawToken);
+    const res = correctionService.undoCorrection(token);
+    if (res.ok && res.message) {
+      petStateMachine.showSpeechBubble(res.message, 3200);
+    }
+    return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_UPDATE_RULE, (event, rawReq: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const req = parseUpdateRuleRequest(rawReq);
+    const updated = learnStore.updateRuleVerdict(req.id, req.verdict);
+    if (updated) invalidateReadCaches();
+    return updated;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_DELETE_RULE, (event, rawId: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const id = parseRuleId(rawId);
+    const deleted = learnStore.deleteRule(id);
+    if (deleted) invalidateReadCaches();
+    return deleted;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_RECORD_FEEDBACK, (event, rawReq: unknown) => {
+    if (!isValidBlipSender(event, getOverlayWindow, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const req = parseRecordFeedbackRequest(rawReq);
+    const res = correctionService.recordNudgeFeedback(req.verdict);
+    if (res.ok && res.reaction) {
+      petStateMachine.showSpeechBubble(res.reaction, 3200);
+    }
+    broadcastLearnSettings();
+    return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.LEARN_SNOOZE_TEACH_ME, (event, rawReq: unknown) => {
+    if (!isValidBlipSender(event, getOverlayWindow, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    const req = parseSnoozeTeachMeRequest(rawReq);
+    const ok = teachMeScheduler.snoozeMatcher(req.scope, req.matcher);
+    petStateMachine.dismissSpeechBubble('teach');
+    broadcastLearnSettings();
+    return ok;
   });
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {

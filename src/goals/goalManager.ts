@@ -3,6 +3,21 @@ import { getSettings } from '../db/settings';
 import { logger } from '../main/logger';
 import { Goal, ActivityCategory, ActivitySegment } from '../shared/types';
 import { getLocalDateString } from '../shared/date';
+import {
+  learnStore,
+  IdleGuard,
+  IdleGuardTickResult,
+  FocusSmoothingBuffer,
+  SmoothingState,
+  isSegmentAlignedWithTargets
+} from '../main/learn';
+
+export interface DriftTickContext {
+  idleSeconds?: number;
+  isLocked?: boolean;
+  isFullscreen?: boolean;
+  inCall?: boolean;
+}
 
 export interface FocusSession {
   isActive: boolean;
@@ -19,12 +34,23 @@ export class GoalManager {
   private continuousOffGoalStart: number | null = null;
   private driftListeners: DriftListener[] = [];
   private celebrateListeners: CelebrateListener[] = [];
+  private welcomeBackListeners: CelebrateListener[] = [];
   private lastNudgeTriggerTime: number = 0;
+  private idleGuard = new IdleGuard();
+  private smoothing = new FocusSmoothingBuffer();
+  private latestIdleResult: IdleGuardTickResult | null = null;
+  private latestSmoothingState: SmoothingState | null = null;
 
   private todayGoalsCache: { date: string; goals: Goal[] } | null = null;
 
   constructor() {
-    onDataWipe(() => this.clearCache());
+    onDataWipe(() => {
+      this.clearCache();
+      this.idleGuard.reset();
+      this.smoothing.reset();
+      this.latestIdleResult = null;
+      this.latestSmoothingState = null;
+    });
   }
 
   public clearCache(): void {
@@ -149,10 +175,12 @@ export class GoalManager {
   }
 
   public isSegmentOnGoal(segment: ActivitySegment): boolean {
+    const userOverride = learnStore.lookupRule(segment.app, segment.title);
+    if (userOverride) {
+      return userOverride.verdict === 'on-goal';
+    }
     const { categories, apps } = this.getActiveOnGoalTargets();
-    if (categories.includes(segment.category)) return true;
-    const lowerApp = (segment.app || '').toLowerCase();
-    return apps.some((a) => lowerApp.includes(a));
+    return isSegmentAlignedWithTargets(segment, categories, apps);
   }
 
   public startFocusSession(durationMinutes: number = 25, goalText?: string): FocusSession {
@@ -163,6 +191,8 @@ export class GoalManager {
       goalText
     };
     this.continuousOffGoalStart = null;
+    this.smoothing.reset();
+    this.latestSmoothingState = null;
     return { ...this.activeSession };
   }
 
@@ -185,6 +215,39 @@ export class GoalManager {
   public stopFocusSession(): void {
     this.activeSession = null;
     this.continuousOffGoalStart = null;
+    this.smoothing.reset();
+    this.latestSmoothingState = null;
+  }
+
+  public onWelcomeBack(listener: CelebrateListener): () => void {
+    this.welcomeBackListeners.push(listener);
+    return () => {
+      this.welcomeBackListeners = this.welcomeBackListeners.filter((l) => l !== listener);
+    };
+  }
+
+  public getEffectiveOffGoalMinutes(now: number = Date.now()): number {
+    const learn = learnStore.getLearnSettings();
+    if (learn.masterEnabled && learn.toggles.smoothing && this.latestSmoothingState) {
+      return this.smoothing.getSustainedDriftMinutes();
+    }
+    return this.getContinuousOffGoalMinutes(now);
+  }
+
+  public getSmoothedVisualDrifting(): boolean | null {
+    const learn = learnStore.getLearnSettings();
+    if (!learn.masterEnabled || !learn.toggles.smoothing || !this.latestSmoothingState) {
+      return null;
+    }
+    return this.latestSmoothingState.status === 'drifting';
+  }
+
+  public isAwayFrozen(): boolean {
+    const learn = learnStore.getLearnSettings();
+    if (!learn.masterEnabled || !learn.toggles.idleGuard || !this.latestIdleResult) {
+      return false;
+    }
+    return this.latestIdleResult.isAway;
   }
 
   public getContinuousOffGoalMinutes(now: number = Date.now()): number {
@@ -192,10 +255,139 @@ export class GoalManager {
     return Math.max(0, Math.floor((now - this.continuousOffGoalStart) / 60000));
   }
 
-  public checkSegmentDrift(segment: ActivitySegment, now: number = Date.now()): boolean {
+  public checkSegmentDrift(
+    segment: ActivitySegment,
+    now: number = Date.now(),
+    tickCtx?: DriftTickContext
+  ): boolean {
     this.getActiveSession();
 
-    if (segment.category === 'idle') {
+    const learn = learnStore.getLearnSettings();
+    const useIdleGuard = Boolean(learn.masterEnabled && learn.toggles.idleGuard);
+    const useSmoothing = Boolean(learn.masterEnabled && learn.toggles.smoothing);
+    const settings = getSettings();
+
+    if (!useIdleGuard && !useSmoothing) {
+      this.latestIdleResult = null;
+      this.latestSmoothingState = null;
+
+      if (segment.category === 'idle') {
+        return false;
+      }
+
+      if (this.isSegmentOnGoal(segment)) {
+        this.continuousOffGoalStart = null;
+        return false;
+      }
+
+      if (!this.continuousOffGoalStart) {
+        this.continuousOffGoalStart = segment.start_ts || now;
+      }
+
+      const offGoalMinutes = this.getContinuousOffGoalMinutes(now);
+      const driftThreshold = settings.driftThresholdMin || 10;
+
+      if (offGoalMinutes >= driftThreshold && this.hasActiveGoalOrSession()) {
+        const minIntervalMs = (settings.nudgeMinIntervalMin || 20) * 60000;
+        if (now - this.lastNudgeTriggerTime >= minIntervalMs) {
+          this.lastNudgeTriggerTime = now;
+          const reason = `Off-goal in ${segment.category} (${segment.app})`;
+          this.notifyDrift(reason, offGoalMinutes);
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    const idleSeconds =
+      typeof tickCtx?.idleSeconds === 'number'
+        ? tickCtx.idleSeconds
+        : segment.category === 'idle'
+          ? Math.max(settings.idleThresholdSec || 60, Math.round((now - (segment.start_ts || now)) / 1000))
+          : 0;
+
+    let isSuppressed = false;
+    let isAway = false;
+    if (useIdleGuard) {
+      const idleRes = this.idleGuard.step({
+        nowMs: now,
+        idleSeconds,
+        isLocked: Boolean(tickCtx?.isLocked),
+        isFullscreen: Boolean(tickCtx?.isFullscreen),
+        inCall: Boolean(tickCtx?.inCall),
+        idleFreezeThresholdSec: learn.idleThresholdSec
+      });
+      this.latestIdleResult = idleRes;
+      isSuppressed = idleRes.isSuppressed;
+      isAway = idleRes.isAway;
+      if (idleRes.frozenMsThisStep > 0 && this.continuousOffGoalStart !== null) {
+        this.continuousOffGoalStart = Math.min(now, this.continuousOffGoalStart + idleRes.frozenMsThisStep);
+      }
+      if (idleRes.welcomeBackMessage) {
+        this.notifyWelcomeBack(idleRes.welcomeBackMessage);
+      }
+    } else {
+      this.latestIdleResult = null;
+    }
+
+    if (useSmoothing) {
+      const isIdle = segment.category === 'idle' || isAway;
+      const onGoal = !isIdle && this.isSegmentOnGoal(segment);
+      const ruleOverride = !isIdle ? learnStore.lookupRule(segment.app, segment.title) : null;
+      const isExplicitDrift =
+        !isIdle &&
+        !onGoal &&
+        (segment.category === 'entertainment' ||
+          segment.category === 'social' ||
+          ruleOverride?.verdict === 'drift');
+      const { categories } = this.getActiveOnGoalTargets();
+      const lowerApp = (segment.app || '').toLowerCase();
+      const isSupportApp =
+        !isIdle &&
+        !onGoal &&
+        !isExplicitDrift &&
+        categories.includes('coding') &&
+        (lowerApp.includes('terminal') ||
+          lowerApp.includes('powershell') ||
+          lowerApp.includes('cmd') ||
+          lowerApp.includes('postman') ||
+          lowerApp.includes('docker'));
+
+      const smoothState = this.smoothing.record(
+        {
+          ts: now,
+          isOnGoal: onGoal,
+          isSupportApp,
+          isExplicitDrift,
+          isIdle,
+          initialSpanMs: segment.start_ts ? Math.max(0, now - segment.start_ts) : 0
+        },
+        isSuppressed,
+        settings.driftThresholdMin || 10
+      );
+      this.latestSmoothingState = smoothState;
+
+      if (smoothState.status === 'on-goal' && smoothState.sustainedDriftMs === 0) {
+        this.continuousOffGoalStart = null;
+      } else if (!isIdle && !onGoal && !this.continuousOffGoalStart) {
+        this.continuousOffGoalStart = segment.start_ts || now;
+      }
+
+      if (smoothState.canFireNudge && this.hasActiveGoalOrSession()) {
+        this.smoothing.markNudgeFired(now);
+        this.lastNudgeTriggerTime = now;
+        const offGoalMinutes = this.smoothing.getSustainedDriftMinutes();
+        const reason = `Off-goal in ${segment.category} (${segment.app})`;
+        this.notifyDrift(reason, offGoalMinutes);
+        return true;
+      }
+
+      return false;
+    }
+
+    this.latestSmoothingState = null;
+    if (segment.category === 'idle' || isAway) {
       return false;
     }
 
@@ -209,10 +401,9 @@ export class GoalManager {
     }
 
     const offGoalMinutes = this.getContinuousOffGoalMinutes(now);
-    const settings = getSettings();
     const driftThreshold = settings.driftThresholdMin || 10;
 
-    if (offGoalMinutes >= driftThreshold && this.hasActiveGoalOrSession()) {
+    if (!isSuppressed && offGoalMinutes >= driftThreshold && this.hasActiveGoalOrSession()) {
       const minIntervalMs = (settings.nudgeMinIntervalMin || 20) * 60000;
       if (now - this.lastNudgeTriggerTime >= minIntervalMs) {
         this.lastNudgeTriggerTime = now;
@@ -241,6 +432,16 @@ export class GoalManager {
         listener(msg);
       } catch (err) {
         logger.error('[Goals] Celebrate listener error:', err);
+      }
+    }
+  }
+
+  private notifyWelcomeBack(msg: string) {
+    for (const listener of this.welcomeBackListeners) {
+      try {
+        listener(msg);
+      } catch (err) {
+        logger.error('[Goals] Welcome-back listener error:', err);
       }
     }
   }

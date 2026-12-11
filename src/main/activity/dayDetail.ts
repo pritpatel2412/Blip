@@ -2,6 +2,7 @@ import { IDatabase, getDb } from '../../db/database';
 import { classifier } from '../../classify/classifier';
 import { ActivityCategory } from '../../shared/types';
 import { getLocalDateString } from '../../shared/date';
+import { accumulateDaySegments } from '../learn/focusAttribution';
 import { ActivityDayDetail, HourlyFocusBar } from './types';
 
 export interface RawSegmentRow {
@@ -91,50 +92,11 @@ export function computeSegmentStatsForDay(
   goalCategories: ActivityCategory[],
   goalApps: string[]
 ): { focusMinutes: number; totalActiveMinutes: number; hourlyFocusMs: number[] } {
-  const { startOfDay, endOfDay } = getLocalDayBounds(dateStr);
-  const goalCatSet = new Set<string>(goalCategories);
-  const lowerApps = goalApps.map((a) => a.toLowerCase());
-  const hasAppFilter = lowerApps.length > 0;
-
-  let totalActiveMs = 0;
-  let totalGoalAlignedMs = 0;
-  const hourlyFocusMs = new Array<number>(24).fill(0);
-
-  for (let i = 0; i < segments.length; i++) {
-    const seg = segments[i];
-    const s = Math.max(seg.start_ts, startOfDay);
-    const e = Math.min(seg.end_ts, endOfDay);
-    const dur = Math.max(0, e - s);
-    if (dur === 0) continue;
-
-    const cat = seg.category || 'browsing-unknown';
-    if (cat === 'idle') continue;
-
-    totalActiveMs += dur;
-    let isGoalAligned = goalCatSet.has(cat);
-    if (!isGoalAligned && hasAppFilter) {
-      const lowerSegApp = (seg.app || '').toLowerCase();
-      for (let j = 0; j < lowerApps.length; j++) {
-        if (lowerSegApp.includes(lowerApps[j])) {
-          isGoalAligned = true;
-          break;
-        }
-      }
-    }
-
-    if (isGoalAligned) {
-      totalGoalAlignedMs += dur;
-      const h = new Date(s).getHours();
-      if (h >= 0 && h < 24) {
-        hourlyFocusMs[h] += dur;
-      }
-    }
-  }
-
+  const res = accumulateDaySegments(dateStr, segments, goalCategories, goalApps, false);
   return {
-    focusMinutes: Math.round(totalGoalAlignedMs / 60000),
-    totalActiveMinutes: Math.round(totalActiveMs / 60000),
-    hourlyFocusMs
+    focusMinutes: res.focusMinutes,
+    totalActiveMinutes: res.totalActiveMinutes,
+    hourlyFocusMs: res.hourlyFocusMs
   };
 }
 

@@ -1,0 +1,315 @@
+{
+  "engineMode": "v1.0.6-baseline",
+  "date": "2026-12-10",
+  "tickSec": 5,
+  "personas": [
+    {
+      "personaId": "coder-loop",
+      "name": "Coder Loop (Editor, Docs, Terminal, Quick Pings)",
+      "expectRealDrift": false,
+      "totalDurationSec": 2055,
+      "nudgesFired": 1,
+      "nudgeEvents": [
+        {
+          "offsetSec": 900,
+          "app": "chrome.exe",
+          "category": "learning",
+          "reason": "Off-goal in learning (chrome.exe)",
+          "message": ""
+        }
+      ],
+      "firstDriftDetectSec": null,
+      "distractedTicks": 18,
+      "focusedTicks": 258,
+      "sleepyOrSleepingTicks": 0,
+      "idleTicks": 135,
+      "finalMood": 86,
+      "focusMinutes": 22,
+      "activeMinutes": 34,
+      "focusScore": 52,
+      "segmentsRecorded": 8,
+      "transitions": [
+        {
+          "offsetSec": 0,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 10,
+          "state": "focused"
+        },
+        {
+          "offsetSec": 300,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 900,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 990,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 1000,
+          "state": "focused"
+        },
+        {
+          "offsetSec": 1230,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 1285,
+          "state": "focused"
+        }
+      ]
+    },
+    {
+      "personaId": "student-lecture",
+      "name": "Student Watching a Lecture + Notes",
+      "expectRealDrift": false,
+      "totalDurationSec": 2100,
+      "nudgesFired": 1,
+      "nudgeEvents": [
+        {
+          "offsetSec": 600,
+          "app": "chrome.exe",
+          "category": "entertainment",
+          "reason": "Off-goal in entertainment (chrome.exe)",
+          "message": ""
+        }
+      ],
+      "firstDriftDetectSec": null,
+      "distractedTicks": 294,
+      "focusedTicks": 116,
+      "sleepyOrSleepingTicks": 0,
+      "idleTicks": 10,
+      "finalMood": 76,
+      "focusMinutes": 10,
+      "activeMinutes": 35,
+      "focusScore": 22,
+      "segmentsRecorded": 4,
+      "transitions": [
+        {
+          "offsetSec": 0,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 15,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 720,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 730,
+          "state": "focused"
+        },
+        {
+          "offsetSec": 960,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 975,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 1740,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 1750,
+          "state": "focused"
+        }
+      ]
+    },
+    {
+      "personaId": "writer-research",
+      "name": "Writer With Research Tabs",
+      "expectRealDrift": false,
+      "totalDurationSec": 1845,
+      "nudgesFired": 1,
+      "nudgeEvents": [
+        {
+          "offsetSec": 960,
+          "app": "chrome.exe",
+          "category": "browsing-unknown",
+          "reason": "Off-goal in browsing-unknown (chrome.exe)",
+          "message": ""
+        }
+      ],
+      "firstDriftDetectSec": null,
+      "distractedTicks": 18,
+      "focusedTicks": 222,
+      "sleepyOrSleepingTicks": 0,
+      "idleTicks": 129,
+      "finalMood": 83,
+      "focusMinutes": 19,
+      "activeMinutes": 30,
+      "focusScore": 54,
+      "segmentsRecorded": 6,
+      "transitions": [
+        {
+          "offsetSec": 0,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 10,
+          "state": "focused"
+        },
+        {
+          "offsetSec": 360,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 960,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 1020,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 1030,
+          "state": "focused"
+        },
+        {
+          "offsetSec": 1440,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 1455,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 1485,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 1495,
+          "state": "focused"
+        }
+      ]
+    },
+    {
+      "personaId": "real-drift-alt-tabber",
+      "name": "Real Distraction-Prone Alt-Tabber",
+      "expectRealDrift": true,
+      "totalDurationSec": 2080,
+      "nudgesFired": 1,
+      "nudgeEvents": [
+        {
+          "offsetSec": 1480,
+          "app": "chrome.exe",
+          "category": "social",
+          "reason": "Off-goal in social (chrome.exe)",
+          "message": ""
+        }
+      ],
+      "firstDriftDetectSec": 1180,
+      "distractedTicks": 294,
+      "focusedTicks": 58,
+      "sleepyOrSleepingTicks": 0,
+      "idleTicks": 64,
+      "finalMood": 70,
+      "focusMinutes": 5,
+      "activeMinutes": 34,
+      "focusScore": 9,
+      "segmentsRecorded": 7,
+      "transitions": [
+        {
+          "offsetSec": 0,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 10,
+          "state": "focused"
+        },
+        {
+          "offsetSec": 300,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 315,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 600,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 895,
+          "state": "distracted"
+        }
+      ]
+    },
+    {
+      "personaId": "away-20-min",
+      "name": "User Who Walks Away for 20 Minutes",
+      "expectRealDrift": false,
+      "totalDurationSec": 2410,
+      "nudgesFired": 1,
+      "nudgeEvents": [
+        {
+          "offsetSec": 2070,
+          "app": "chrome.exe",
+          "category": "communication",
+          "reason": "Off-goal in communication (chrome.exe)",
+          "message": ""
+        }
+      ],
+      "firstDriftDetectSec": null,
+      "distractedTicks": 119,
+      "focusedTicks": 116,
+      "sleepyOrSleepingTicks": 181,
+      "idleTicks": 66,
+      "finalMood": 79,
+      "focusMinutes": 10,
+      "activeMinutes": 20,
+      "focusScore": 46,
+      "segmentsRecorded": 15,
+      "transitions": [
+        {
+          "offsetSec": 0,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 10,
+          "state": "focused"
+        },
+        {
+          "offsetSec": 300,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 315,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 870,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 1165,
+          "state": "sleepy"
+        },
+        {
+          "offsetSec": 1465,
+          "state": "sleeping"
+        },
+        {
+          "offsetSec": 2070,
+          "state": "distracted"
+        },
+        {
+          "offsetSec": 2110,
+          "state": "idle"
+        },
+        {
+          "offsetSec": 2120,
+          "state": "focused"
+        }
+      ]
+    }
+  ]
+}

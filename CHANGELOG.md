@@ -2,6 +2,19 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.7] - 2026-12-10
+
+### Added
+- **Blip learns you** local-first personalization suite (`src/main/learn/*`, `src/renderer/learn/*`, `src/shared/learn/*`, `src/strings/blip-learns.en.json`): stores up to `300` local `userRules` (`app` / `domain` / `keyword`) and `learn` settings in SQLite `settings` KV with zero DB schema changes.
+- **Deterministic Precedence & O(1)/O(k) Lookup:** `userRules` (`domain > keyword > app`) > `rules.json` > `classification_cache` > LLM/fallback, with `<0.05 ms` p95 lookup latency and 30s-batched hit flushes (`+ will-quit`).
+- **One-Click Corrections, Today Recalculation & 10s Undo:** Interactive `[On-goal] [Drift]` and `[Fair] [Not fair]` feedback inside the non-focus-stealing (`focusable: false`) Pet Overlay bubble and Today Live Activity Stream, modal preview (`"I'll remember: ..."`), optional today-only segment recalculation with 10s Undo snapshots (past days never rewritten), and Settings **My corrections** search/edit/delete panel.
+- **Idle & Break Guard + Focus Loop Smoothing:** Freezes drift timers during away breaks/locks, welcomes users back once after `10+` minutes (`60s` nudge grace), smooths 105s ring-buffer hysteresis (`30s` support-app grace, `40s` recovery, `20m` cooldown) to cut false-drift nudges, and adds `Coding` / `Writing` / `Studying` / `Design` Goal starter templates backed by shared `focusAttribution.ts`.
+- **Teach-Me Scheduler & Capture/OCR Denylist:** Bounded `<=3/day`, `>=90m` cooldown `"Is <matcher> on-goal?"` `[On-goal] [Drift] [Skip]` (`7-day` snooze) overlay prompt for `300s+` unruled fallback activities, plus default Messaging / Email / HR & Finance + custom **Apps Blip never reads screen text from** OCR/screenshot denylist that still logs app/title metadata locally.
+- **What Blip Learned Dashboard Card & `SHA256SUMS.txt`:** Lazy-loaded Today card showing allowlisted top 3 rules, corrections count, and honest fair/not-fair ratio, plus release `SHA256SUMS.txt` generation in `.github/workflows/release.yml` and [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+### Fixed
+- **Windows Chromium UIA Stall & Private-Window Capture Fast-Path (`src/capture/activeWin.ts`, `src/capture/captureManager.ts`):** Bounded `WinBlipPrivacy` UIA tree traversal (`depth <= 4`, `40` nodes, `200 ms` budget) with `[WinBlip]::TrimMemory()`, cutting cold-start overlay latency and preventing `12s` UIA stalls and unnecessary fallback captures.
+
 ## [1.0.6] - 2026-12-09
 
 ### Added

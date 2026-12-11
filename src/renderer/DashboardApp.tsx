@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Pause,
   Play,
@@ -25,10 +25,19 @@ import {
   CategoryBreakdownItem,
   UpdateStatus
 } from '../shared/types';
+import type { ApplyCorrectionResult, UserRuleVerdict } from '../shared/learn/types';
+import { GOAL_TEMPLATES, GoalTemplateId } from '../shared/learn/goalTemplates';
 import { getLocalDateString } from '../shared/date';
 import ybStrings from '../strings/year-in-blips.en.json';
+import learnStrings from '../strings/blip-learns.en.json';
 
 const YearInBlipsTab = React.lazy(() => import('./activity/YearInBlipsTab'));
+const RuleCorrectionModal = lazy(() =>
+  import('./learn/RuleCorrectionModal').then((m) => ({ default: m.RuleCorrectionModal }))
+);
+const LearnedSummaryCard = lazy(() =>
+  import('./learn/LearnedSummaryCard').then((m) => ({ default: m.LearnedSummaryCard }))
+);
 
 interface DashboardProps {
   onOpenSettings: () => void;
@@ -102,8 +111,12 @@ const ROW_RIGHT_STYLE: React.CSSProperties = {
   flexShrink: 0
 };
 
-const SegmentRow = React.memo<{ seg: ActivitySegment }>(({ seg }) => (
-  <div style={ROW_STYLE}>
+const SegmentRow = React.memo<{
+  seg: ActivitySegment;
+  canCorrect: boolean;
+  onCorrect?: (seg: ActivitySegment, verdict: UserRuleVerdict) => void;
+}>(({ seg, canCorrect, onCorrect }) => (
+  <div className="activity-segment-row" style={ROW_STYLE}>
     <div style={ROW_LEFT_STYLE}>
       <span
         style={{
@@ -142,6 +155,42 @@ const SegmentRow = React.memo<{ seg: ActivitySegment }>(({ seg }) => (
     </div>
 
     <div style={ROW_RIGHT_STYLE}>
+      {canCorrect && onCorrect && seg.category !== 'idle' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            type="button"
+            onClick={() => onCorrect(seg, 'on-goal')}
+            style={{
+              background: 'var(--surface-2)',
+              border: '1px solid var(--hairline-soft)',
+              color: 'var(--ink)',
+              borderRadius: 'var(--rounded-pill)',
+              padding: '3px 10px',
+              fontSize: 11,
+              fontWeight: 500,
+              cursor: 'pointer'
+            }}
+          >
+            {learnStrings.corrections.onGoalLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => onCorrect(seg, 'drift')}
+            style={{
+              background: 'var(--canvas)',
+              border: '1px solid var(--hairline-soft)',
+              color: 'var(--ink-muted)',
+              borderRadius: 'var(--rounded-pill)',
+              padding: '3px 10px',
+              fontSize: 11,
+              fontWeight: 500,
+              cursor: 'pointer'
+            }}
+          >
+            {learnStrings.corrections.driftLabel}
+          </button>
+        </div>
+      )}
       <span className="tnum" style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)' }}>
         {formatDuration(seg.start_ts, seg.end_ts)}
       </span>
@@ -198,6 +247,13 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const [isPaused, setIsPaused] = useState(false);
   const [segmentRenderLimit, setSegmentRenderLimit] = useState(40);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [canCorrectRows, setCanCorrectRows] = useState<boolean>(true);
+  const [correctionTarget, setCorrectionTarget] = useState<{
+    seg: ActivitySegment;
+    verdict: UserRuleVerdict;
+  } | null>(null);
+  const [undoToast, setUndoToast] = useState<{ token: string; text: string } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const mountAtRef = useRef(performance.now());
   const firstDataLoadLogged = useRef(false);
@@ -313,6 +369,13 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       }
     });
 
+    window.electronAPI.getLearnSettings?.().then((ls) => {
+      if (ls) setCanCorrectRows(Boolean(ls.masterEnabled && ls.toggles.userRules));
+    });
+    const unsubLearn = window.electronAPI.onLearnSettingsChange?.((ls) => {
+      setCanCorrectRows(Boolean(ls.masterEnabled && ls.toggles.userRules));
+    });
+
     window.electronAPI.getUpdateStatus?.().then((s) => {
       if (s) setUpdateStatus(s);
     });
@@ -338,6 +401,8 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       document.removeEventListener('visibilitychange', onVisibility);
       unsubPet();
       if (unsubUpdate) unsubUpdate();
+      if (unsubLearn) unsubLearn();
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (longTaskObs) longTaskObs.disconnect();
     };
   }, []);
@@ -861,6 +926,42 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                   <span className="caption-text tnum">{timeline.segments.length} segments</span>
                 </div>
 
+                {undoToast && (
+                  <div
+                    role="status"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      padding: '10px 14px',
+                      marginBottom: 12,
+                      borderRadius: 'var(--rounded-md)',
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--hairline)',
+                      fontSize: 12,
+                      color: 'var(--ink)'
+                    }}
+                  >
+                    <span>{undoToast.text}</span>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={async () => {
+                        const tok = undoToast.token;
+                        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+                        setUndoToast(null);
+                        await window.electronAPI.undoCorrection(tok);
+                        sigRef.current.timeline = '';
+                        void loadData(true);
+                      }}
+                      style={{ padding: '6px 14px', fontSize: 12 }}
+                    >
+                      {learnStrings.rules.undoLabel}
+                    </button>
+                  </div>
+                )}
+
                 {timeline.segments.length === 0 ? (
                   <div className="caption-text" style={{ textAlign: 'center', padding: '32px 0' }}>
                     Observing quietly — activity segments will appear here within seconds.
@@ -868,11 +969,41 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     {timeline.segments.slice(0, segmentRenderLimit).map((seg, i) => (
-                      <SegmentRow key={seg.id || i} seg={seg} />
+                      <SegmentRow
+                        key={seg.id || i}
+                        seg={seg}
+                        canCorrect={canCorrectRows}
+                        onCorrect={(targetSeg, v) => setCorrectionTarget({ seg: targetSeg, verdict: v })}
+                      />
                     ))}
                   </div>
                 )}
               </div>
+
+              {correctionTarget && (
+                <Suspense fallback={null}>
+                  <RuleCorrectionModal
+                    app={correctionTarget.seg.app}
+                    title={correctionTarget.seg.title || ''}
+                    initialVerdict={correctionTarget.verdict}
+                    onClose={() => setCorrectionTarget(null)}
+                    onApplied={(res: ApplyCorrectionResult, previewText: string) => {
+                      setCorrectionTarget(null);
+                      if (res.undoToken) {
+                        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+                        setUndoToast({ token: res.undoToken, text: previewText });
+                        undoTimerRef.current = setTimeout(() => setUndoToast(null), 10000);
+                      }
+                      sigRef.current.timeline = '';
+                      void loadData(true);
+                    }}
+                  />
+                </Suspense>
+              )}
+
+              <Suspense fallback={null}>
+                <LearnedSummaryCard refreshToken={timeline.segments.length} />
+              </Suspense>
             </>
           )}
 
@@ -945,6 +1076,43 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                 </p>
 
                 <form onSubmit={handleAddGoal} style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 22 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="caption-text">Templates:</span>
+                    {GOAL_TEMPLATES.map((tpl) => {
+                      const activeTpl =
+                        newGoalApps.trim() === tpl.apps.join(', ') &&
+                        tpl.categories.length === newGoalCategories.length &&
+                        tpl.categories.every((c) => newGoalCategories.includes(c));
+                      return (
+                        <button
+                          type="button"
+                          key={tpl.id}
+                          data-testid={`goal-template-${tpl.id}`}
+                          onClick={() => {
+                            setNewGoalCategories([...tpl.categories]);
+                            setNewGoalApps(tpl.apps.join(', '));
+                          }}
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 'var(--rounded-pill)',
+                            border: activeTpl ? '1px solid var(--hairline)' : '1px solid var(--hairline-soft)',
+                            background: activeTpl ? 'var(--surface-2)' : 'var(--canvas)',
+                            color: activeTpl ? 'var(--ink)' : 'var(--ink-muted)',
+                            fontSize: 12,
+                            fontWeight: 500,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5
+                          }}
+                        >
+                          {activeTpl && <Check size={12} color="var(--semantic-success)" />}
+                          {learnStrings.templates[tpl.id as GoalTemplateId]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                     <div style={{ flex: 1, minWidth: 240 }}>
                       <label htmlFor="goal-title-input" className="caption-text" style={{ display: 'block', marginBottom: 6 }}>

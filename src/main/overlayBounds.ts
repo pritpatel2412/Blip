@@ -1,5 +1,5 @@
-export const OVERLAY_WIDTH = 220;
-export const OVERLAY_HEIGHT = 230;
+export const OVERLAY_WIDTH = 236;
+export const OVERLAY_HEIGHT = 264;
 export const DEFAULT_RESET_HOTKEY = 'Ctrl+Alt+R';
 
 export interface RectBounds {

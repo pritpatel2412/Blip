@@ -1,10 +1,18 @@
-import { PetState, PetProfile, ActivityCategory, ActivitySegment } from '../shared/types';
+import {
+  PetState,
+  PetProfile,
+  ActivityCategory,
+  ActivitySegment,
+  SpeechBubblePayload,
+  SpeechBubbleContext
+} from '../shared/types';
 import { getDb, onDataWipe } from '../db/database';
 import { getSettings } from '../db/settings';
 import { getRandomNudgeTemplate } from './nudgeTemplates';
 import { llmManager } from '../main/llm';
 import { logger } from '../main/logger';
 import { getLocalDateString } from '../shared/date';
+import { learnStore, buildBubbleContext } from '../main/learn';
 
 export interface ActivitySummarySnapshot {
   app: string;
@@ -27,7 +35,7 @@ export type PetChangeListener = (payload: PetChangePayload) => void;
 export class PetStateMachine {
   private currentState: PetState = 'idle';
   private prePulseState: PetState = 'idle';
-  private speechBubble?: { text: string; durationMs: number };
+  private speechBubble?: SpeechBubblePayload;
   private bubbleTimeout?: NodeJS.Timeout;
   private thinkingPulseTimeout?: NodeJS.Timeout;
   private listeners: PetChangeListener[] = [];
@@ -220,7 +228,12 @@ export class PetStateMachine {
     continuousOffGoalMinutes: number,
     systemIdleSeconds: number,
     onGoalApps: string[] = [],
-    now: number = Date.now()
+    now: number = Date.now(),
+    learnOpts?: {
+      isOnGoalOverride?: boolean;
+      smoothedDrifting?: boolean | null;
+      isAwayFrozen?: boolean;
+    }
   ) {
     this.currentActivity = {
       app: segment.app,
@@ -258,11 +271,17 @@ export class PetStateMachine {
 
     const lowerApp = (segment.app || '').toLowerCase();
     const isOnGoal =
-      onGoalCategories.includes(segment.category) ||
-      onGoalApps.some((a) => lowerApp.includes(a.toLowerCase()));
+      learnOpts?.isOnGoalOverride !== undefined
+        ? learnOpts.isOnGoalOverride
+        : onGoalCategories.includes(segment.category) ||
+          onGoalApps.some((a) => lowerApp.includes(a.toLowerCase()));
 
     if (isOnGoal) {
       this.offGoalSince = null;
+      if (learnOpts?.isAwayFrozen) {
+        this.emitChange();
+        return;
+      }
       if (!this.focusedSince) {
         this.focusedSince = segment.start_ts || now;
       }
@@ -294,7 +313,11 @@ export class PetStateMachine {
         this.offGoalSince = segment.start_ts || now;
       }
       const offGoalSec = (now - this.offGoalSince) / 1000;
-      if (continuousOffGoalMinutes >= 10 || (isMediaOrSocial && offGoalSec >= 15)) {
+      const shouldDistract =
+        learnOpts?.smoothedDrifting !== undefined && learnOpts.smoothedDrifting !== null
+          ? learnOpts.smoothedDrifting
+          : continuousOffGoalMinutes >= 10 || (isMediaOrSocial && offGoalSec >= 15);
+      if (shouldDistract) {
         if (this.currentState !== 'distracted' && this.currentState !== 'celebrate' && this.currentState !== 'alert') {
           this.transitionTo('distracted');
         } else {
@@ -425,7 +448,18 @@ export class PetStateMachine {
     }
 
     this.transitionTo('alert');
-    this.showSpeechBubble(nudgeMessage, 8000);
+    const interactiveEnabled =
+      learnStore.isFeatureEnabled('userRules') || learnStore.isFeatureEnabled('nudgeFeedback');
+    if (interactiveEnabled && appName) {
+      const context = buildBubbleContext(
+        appName,
+        windowTitle,
+        this.currentActivity?.category || 'browsing-unknown'
+      );
+      this.showSpeechBubble(nudgeMessage, 16000, { kind: 'nudge', context });
+    } else {
+      this.showSpeechBubble(nudgeMessage, 8000);
+    }
     return true;
   }
 
@@ -439,11 +473,30 @@ export class PetStateMachine {
     this.showSpeechBubble(message, 6000);
   }
 
-  public showSpeechBubble(text: string, durationMs: number = 6000) {
+  public dismissSpeechBubble(onlyKind?: SpeechBubblePayload['kind']) {
+    if (!this.speechBubble) return;
+    if (onlyKind && this.speechBubble.kind !== onlyKind) return;
+    if (this.bubbleTimeout) {
+      clearTimeout(this.bubbleTimeout);
+      this.bubbleTimeout = undefined;
+    }
+    this.speechBubble = undefined;
+    this.emitChange();
+  }
+
+  public showTeachBubble(text: string, context: SpeechBubbleContext, promptId: string, durationMs = 15000) {
+    this.showSpeechBubble(text, durationMs, { kind: 'teach', context, promptId });
+  }
+
+  public showSpeechBubble(
+    text: string,
+    durationMs: number = 6000,
+    options?: Omit<SpeechBubblePayload, 'text' | 'durationMs'>
+  ) {
     if (this.bubbleTimeout) {
       clearTimeout(this.bubbleTimeout);
     }
-    this.speechBubble = { text, durationMs };
+    this.speechBubble = options ? { text, durationMs, ...options } : { text, durationMs };
     this.emitChange();
 
     this.bubbleTimeout = setTimeout(() => {
@@ -477,7 +530,7 @@ export class PetStateMachine {
   private emitChange() {
     const profile = this.getProfile();
     const act = this.currentActivity;
-    const key = `${this.currentState}|${profile.petId}|${profile.name}|${profile.level}|${profile.mood}|${profile.xp}|${this.speechBubble?.text || ''}|${act?.app || ''}|${act?.category || ''}|${act?.label || ''}`;
+    const key = `${this.currentState}|${profile.petId}|${profile.name}|${profile.level}|${profile.mood}|${profile.xp}|${this.speechBubble?.text || ''}|${this.speechBubble?.kind || ''}|${this.speechBubble?.promptId || ''}|${this.speechBubble?.context?.suggestedApp || ''}|${act?.app || ''}|${act?.category || ''}|${act?.label || ''}`;
     if (key === this.lastEmitKey) return;
     this.lastEmitKey = key;
 

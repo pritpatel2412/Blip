@@ -15,6 +15,7 @@ import { initOcr, terminateOcr } from '../capture/ocrWorker';
 import { warmActiveWin } from '../capture/activeWin';
 import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { updaterManager } from './updater';
+import { learnStore } from './learn';
 import { AppSettings } from '../shared/types';
 import { initPerfInstrument, perfEvent, flushPerf } from './perf/perfInstrument';
 import {
@@ -212,6 +213,8 @@ function createOverlayWindow() {
     maxHeight: OVERLAY_HEIGHT,
     x: pos.x,
     y: pos.y,
+    show: false,
+    focusable: false,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -236,6 +239,10 @@ function createOverlayWindow() {
   }
 
   overlayWindow.once('ready-to-show', () => {
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.showInactive();
+      overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+    }
     perfEvent('overlay-ready', 0, 'overlay window ready');
   });
 
@@ -591,6 +598,7 @@ if (!gotTheLock) {
     petStateMachine.dispose();
     updaterManager.dispose();
     terminateOcr();
+    learnStore.flushHitsNow();
     closeDatabase();
     flushPerf();
   });

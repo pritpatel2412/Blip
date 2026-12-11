@@ -74,6 +74,17 @@ jobs:
             Set-Content release/latest.yml $yml -NoNewline
           }
 
+      - name: Generate SHA256SUMS for signed release
+        if: ${{ env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != '' }}
+        shell: pwsh
+        run: |
+          $targets = @(Get-ChildItem signed-release/*.exe, release/*.blockmap, release/latest.yml -ErrorAction SilentlyContinue | Sort-Object Name)
+          $lines = foreach ($f in $targets) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($f.Name)"
+          }
+          $lines | Set-Content signed-release/SHA256SUMS.txt -Encoding ascii
+
       - name: Publish signed GitHub Release
         if: ${{ env.SIGNPATH_API_TOKEN != '' && env.SIGNPATH_ORG_ID != '' }}
         uses: softprops/action-gh-release@v2
@@ -87,6 +98,18 @@ jobs:
             signed-release/*.exe
             release/Blip-Setup-*.exe.blockmap
             release/latest.yml
+            signed-release/SHA256SUMS.txt
+
+      - name: Generate SHA256SUMS for unsigned release
+        if: ${{ env.SIGNPATH_API_TOKEN == '' || env.SIGNPATH_ORG_ID == '' }}
+        shell: pwsh
+        run: |
+          $targets = @(Get-ChildItem release/Blip-Setup-*.exe, release/Blip-Setup-*.exe.blockmap, release/latest.yml -ErrorAction SilentlyContinue | Sort-Object Name)
+          $lines = foreach ($f in $targets) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($f.Name)"
+          }
+          $lines | Set-Content release/SHA256SUMS.txt -Encoding ascii
 
       - name: Publish GitHub Release (unsigned fallback)
         if: ${{ env.SIGNPATH_API_TOKEN == '' || env.SIGNPATH_ORG_ID == '' }}
@@ -101,3 +124,4 @@ jobs:
             release/Blip-Setup-*.exe
             release/Blip-Setup-*.exe.blockmap
             release/latest.yml
+            release/SHA256SUMS.txt

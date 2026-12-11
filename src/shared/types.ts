@@ -155,13 +155,27 @@ export interface ActivitySummarySnapshot {
   label: string;
 }
 
+export interface SpeechBubbleContext {
+  app: string;
+  title: string;
+  category: ActivityCategory;
+  suggestedApp: string;
+  suggestedDomain: string;
+  suggestedKeyword: string;
+}
+
+export interface SpeechBubblePayload {
+  text: string;
+  durationMs: number;
+  kind?: 'info' | 'nudge' | 'teach';
+  context?: SpeechBubbleContext;
+  promptId?: string;
+}
+
 export interface PetStatePayload {
   state: PetState;
   profile: PetProfile;
-  speechBubble?: {
-    text: string;
-    durationMs: number;
-  };
+  speechBubble?: SpeechBubblePayload;
   currentActivity?: ActivitySummarySnapshot;
 }
 

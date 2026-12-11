@@ -1,0 +1,85 @@
+{
+  "sectionTitle": "Blip learns you",
+  "sectionSubtitle": "Teach Blip what counts for you — all rules stay local in SQLite.",
+  "masterToggleLabel": "Enable Blip learns you",
+  "masterToggleHint": "Turn off to match classic v1.0.6 behavior everywhere.",
+  "toggles": {
+    "userRules": {
+      "label": "Personal rules",
+      "why": "Remembers your [On-goal] and [Drift] choices locally."
+    },
+    "nudgeFeedback": {
+      "label": "Nudge feedback",
+      "why": "Tracks [Fair] and [Not fair] ratings locally to calibrate nudges."
+    },
+    "idleGuard": {
+      "label": "Idle & break guard",
+      "why": "Freezes drift timers while away and welcomes you back gently."
+    },
+    "smoothing": {
+      "label": "Focus loop smoothing",
+      "why": "Prevents single alt-tabs from triggering false drift alerts."
+    },
+    "teachMe": {
+      "label": "Ask when unsure",
+      "why": "Asks at most 3 times a day when an unknown app exceeds 5 minutes."
+    },
+    "ocrDenylist": {
+      "label": "Capture & OCR denylist",
+      "why": "Skips screen capture completely on messaging, mail, HR, and finance apps."
+    }
+  },
+  "rules": {
+    "capReached": "You've reached the 300-rule local cap. Remove an unused rule in Settings > My corrections first.",
+    "emptyMatcher": "Enter an app, domain, or keyword before saving.",
+    "previewTemplate": "I'll remember: {matcher} = {verdict}",
+    "alsoFixToday": "Also fix today's stats",
+    "pastDaysNote": "Only today is recalculated; past days stay untouched.",
+    "undoLabel": "Undo",
+    "savedReaction": "Got it! Remembered.",
+    "undoneReaction": "Undone — back to before."
+  },
+  "corrections": {
+    "tabTitle": "My corrections",
+    "searchPlaceholder": "Filter rules by app, site, or keyword...",
+    "emptyTitle": "No personal rules yet.",
+    "emptyBody": "Mark any timeline row or nudge bubble [On-goal] or [Drift] to teach Blip what works for you.",
+    "onGoalLabel": "On-goal",
+    "driftLabel": "Drift"
+  },
+  "feedback": {
+    "fairLabel": "Fair",
+    "notFairLabel": "Not fair",
+    "fairReaction": "Thanks! That helps me time nudges better.",
+    "notFairReaction": "Noted — I'll be gentler next time."
+  },
+  "idle": {
+    "welcomeBackBubble": "Welcome back! Ease back in — I kept your timer paused.",
+    "idleThresholdLabel": "Freeze timers after away (seconds)"
+  },
+  "teachMe": {
+    "questionTemplate": "Is {matcher} on-goal?",
+    "skipLabel": "Skip"
+  },
+  "denylist": {
+    "title": "Apps Blip never reads screen text from",
+    "why": "Blip skips screen capture and OCR on these apps and web mailers while still logging window names locally.",
+    "addPlaceholder": "Add exe or domain (e.g. signal or mail.fastmail.com)",
+    "emptyState": "No denylist apps active."
+  },
+  "learnedCard": {
+    "title": "What Blip learned",
+    "why": "Summarizes your local personal rules and nudge feedback ratings.",
+    "correctionsCountLabel": "Corrections made",
+    "topRulesLabel": "Top learned rules",
+    "fairRatioLabel": "Nudges you called fair: {pct}%",
+    "noRulesEmpty": "No personal rules saved yet — correct a bubble or row to start teaching Blip.",
+    "noFeedbackEmpty": "No nudge ratings yet — rate a nudge [Fair] or [Not fair] when one appears."
+  },
+  "templates": {
+    "coding": "Coding",
+    "writing": "Writing",
+    "studying": "Studying",
+    "design": "Design"
+  }
+}

@@ -1,9 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw, Download } from 'lucide-react';
 import { AppInfo, AppSettings, DailyUsageStat, LastPayloadInspection, LLMProviderName, UpdateStatus } from '../shared/types';
 import { PET_CATALOG } from '../shared/pets';
 import { parseBlocklistText } from '../shared/blocklist';
 import ybStrings from '../strings/year-in-blips.en.json';
+
+const BlipLearnsSettingsCard = lazy(() =>
+  import('./learn/BlipLearnsSettingsCard').then((m) => ({ default: m.BlipLearnsSettingsCard }))
+);
 
 interface SettingsProps {
   onClose: () => void;
@@ -507,6 +511,17 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
               </div>
             </div>
           </div>
+
+          {/* SECTION 2B: BLIP LEARNS YOU (LAZY) */}
+          <Suspense
+            fallback={
+              <div className="framer-card" style={{ padding: 24, fontSize: 13, color: 'var(--ink-muted)' }}>
+                Loading Blip learns you...
+              </div>
+            }
+          >
+            <BlipLearnsSettingsCard />
+          </Suspense>
 
           {/* SECTION 3: COMPANION, INTERVALS & SYSTEM */}
           <div className="framer-card" style={{ padding: 24 }}>

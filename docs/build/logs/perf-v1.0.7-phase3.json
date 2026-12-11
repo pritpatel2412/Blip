@@ -1,0 +1,162 @@
+{
+  "version": "1.0.6",
+  "commit": "524a4166",
+  "measuredAt": "2026-12-10T14:48:46.487Z",
+  "runsCount": 3,
+  "durationPerScenarioSec": 36,
+  "machine": {
+    "cpus": "13th Gen Intel(R) Core(TM) i5-1335U",
+    "cores": 12,
+    "totalMemGB": 15.7
+  },
+  "median": {
+    "idle": {
+      "cpuAvgPct": 2.6,
+      "ramAvgMB": 315.7,
+      "coldStartOverlayMs": 736
+    },
+    "busy": {
+      "cpuAvgPct": 2.7,
+      "ramAvgMB": 304.6,
+      "coldStartOverlayMs": 401
+    },
+    "animationFps": 60.9
+  },
+  "runs": [
+    {
+      "idle": {
+        "cpuAvgPct": 3.49,
+        "cpuMaxPct": 6.85,
+        "ramAvgMB": 328.8,
+        "ramMaxMB": 367.8,
+        "samples": 4,
+        "coldStartOverlayMs": 698,
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 11289,
+          "tick-total": 11290,
+          "ocr": 17683
+        }
+      },
+      "busy": {
+        "cpuAvgPct": 1.95,
+        "cpuMaxPct": 2.19,
+        "ramAvgMB": 314.4,
+        "ramMaxMB": 322.5,
+        "samples": 4,
+        "coldStartOverlayMs": 401,
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 1,
+          "tick-total": 31
+        }
+      },
+      "animationFps": 61
+    },
+    {
+      "idle": {
+        "cpuAvgPct": 2.6,
+        "cpuMaxPct": 3.04,
+        "ramAvgMB": 312.6,
+        "ramMaxMB": 325.8,
+        "samples": 4,
+        "coldStartOverlayMs": 736,
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 9260,
+          "tick-total": 9260,
+          "ocr": 183
+        }
+      },
+      "busy": {
+        "cpuAvgPct": 2.7,
+        "cpuMaxPct": 3.15,
+        "ramAvgMB": 304.6,
+        "ramMaxMB": 313.2,
+        "samples": 4,
+        "coldStartOverlayMs": 437,
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "longtask": 50,
+          "tick-window-read": 1,
+          "tick-total": 30
+        }
+      },
+      "animationFps": 60.9
+    },
+    {
+      "idle": {
+        "cpuAvgPct": 2.49,
+        "cpuMaxPct": 3.26,
+        "ramAvgMB": 315.7,
+        "ramMaxMB": 367.5,
+        "samples": 4,
+        "coldStartOverlayMs": 737,
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 11405,
+          "tick-total": 11406,
+          "ocr": 16453
+        }
+      },
+      "busy": {
+        "cpuAvgPct": 2.71,
+        "cpuMaxPct": 3.45,
+        "ramAvgMB": 304.4,
+        "ramMaxMB": 312.6,
+        "samples": 4,
+        "coldStartOverlayMs": 327,
+        "p95s": {
+          "start-main": 0,
+          "db-ready": 0,
+          "overlay-ready": 0,
+          "tick-window-read": 0,
+          "tick-total": 16
+        }
+      },
+      "animationFps": 60.7
+    }
+  ],
+  "comparison": {
+    "baselineCommit": "54f85abc",
+    "baselineVersion": "1.0.6",
+    "tolerancePct": 5,
+    "checks": [
+      {
+        "name": "idle.cpuAvgPct",
+        "cur": 2.6,
+        "base": 3.93,
+        "maxAllowed": 4.13
+      },
+      {
+        "name": "idle.ramAvgMB",
+        "cur": 315.7,
+        "base": 320.9,
+        "maxAllowed": 336.9
+      },
+      {
+        "name": "idle.coldStartOverlayMs",
+        "cur": 736,
+        "base": 1126,
+        "maxAllowed": 1182.3
+      },
+      {
+        "name": "busy.ramAvgMB",
+        "cur": 304.6,
+        "base": 306.1,
+        "maxAllowed": 321.4
+      }
+    ],
+    "passed": true
+  }
+}
