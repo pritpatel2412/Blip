@@ -926,6 +926,7 @@ ${DISAMBIGUATION_STATEMENT}
 - **10 Pixel Companions Across 80 Custom Poses**: Transparent 256x256 sprites for ${COMPANIONS.map((c) => c.title).join(', ')}. Each character animates across 8 behavioral states (idle, focused, thinking, celebrate, distracted, alert, sleepy, sleeping), clamped cleanly inside Windows 11 workArea bounds across 100%-150%+ DPI scaling. Global Ctrl+Alt+R resets taskbar docking; Ctrl+Alt+P pauses all capture.
 - **Daily Goals & Gentle Drift Nudges**: Set 1 to 3 daily goals tagged by category and optional app keywords. Continuous off-goal work triggers bounded nudges (default 10m drift threshold, max 6/day) that automatically mute during calls and fullscreen apps.
 - **Focus Sprints**: Launch 25-minute or 50-minute timed focus sprints directly from the taskbar buddy, system tray, or Dashboard.
+- **Year in Blips & Personal Rule Learning (v1.0.6 – v1.0.7)**: 53-week local dark-mode activity heatmap over existing SQLite tables plus up to 300 local user rules, one-click On-goal / Drift corrections with 10s Undo, away/idle freeze guards, 105s alt-tab smoothing, bounded Teach-me prompts, and a per-app Capture/OCR denylist.
 - **Nightly AI Reflections & Weekly Reviews**: At 22:00 local time (with automatic wake/launch catch-up), MeetBlip compiles daily wins, attention pulls, hourly focus cadence, and week-over-week trends using deterministic local templates (NullProvider) or optional user-supplied Groq / Gemini keys.
 
 ## Verified Privacy & Local Architecture (Windows 11)

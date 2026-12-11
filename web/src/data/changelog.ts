@@ -29,10 +29,44 @@ export interface LockedFutureTrack {
  */
 export const SHIPPED_RELEASES: ReleaseTrackItem[] = [
   {
+    version: '1.0.7',
+    date: '2026-12-11',
+    codename: 'Blip Learns You & Fail-Closed Privacy',
+    badge: 'Latest Release',
+    highlightMetric: '300 local rules · 10s undo · <0.05 ms',
+    accentHex: '#0099ff',
+    items: [
+      {
+        kind: 'added',
+        title: 'One-Click Nudge & Timeline Corrections With 10s Undo',
+        detail:
+          'Correct any pet bubble or Live Activity Stream row with [On-goal] / [Drift] and [Fair] / [Not fair], optionally recalculate today only with 10s Undo, and search/edit up to 300 local rules under Settings -> My corrections.'
+      },
+      {
+        kind: 'added',
+        title: 'Idle Break Guard, Focus Loop Smoothing & Goal Templates',
+        detail:
+          'Freezes drift clocks across breaks and locks with a one-shot welcome-back grace after 10+ min away, smooths brief alt-tabs via a 105s ring buffer, and adds Coding / Writing / Studying / Design templates.'
+      },
+      {
+        kind: 'added',
+        title: 'Capture/OCR Denylist & Teach-Me Prompts',
+        detail:
+          'Added per-app OCR/screenshot exclusion for messaging, email, and finance apps while keeping metadata logs, bounded Teach-me prompts (<=3/day, 7d Skip snooze), lazy What Blip Learned card, and SHA256SUMS.txt.'
+      },
+      {
+        kind: 'fixed',
+        title: 'Fail-Closed Chromium UIA Shield & WinRT JSON Control-Char Fix',
+        detail:
+          'Forced the 200 ms / 40-node UIA privacy traversal cap to fail closed on timeouts or errors, and sanitized WinRT OCR C0 control bytes (such as 0x07 BEL) so native OCR avoids 12 s stalls and accidental Tesseract fallbacks.'
+      }
+    ]
+  },
+  {
     version: '1.0.6',
     date: '2026-12-09',
     codename: 'Year in Blips & Companion Palettes',
-    badge: 'Latest Release',
+    badge: 'Activity Graph',
     highlightMetric: '53-week dark heatmap · 10 WCAG themes',
     accentHex: '#0099ff',
     items: [

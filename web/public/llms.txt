@@ -8,7 +8,7 @@ MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for 
 ## Canonical Facts
 - Canonical Website: https://meetblip.vercel.app/
 - Public Source Code (MIT License): https://github.com/pritpatel2412/Blip
-- Target OS & Version: Windows 11 (64-bit / x64), Release v1.0.6
+- Target OS & Version: Windows 11 (64-bit / x64), Release v1.0.7
 - Desktop Companions: 10 pixel-art taskbar buddies (Mochi [Mochi the Cat], Yuzu [Yuzu the Capybara], Pip [Pip the Axolotl], Boba [Boba Buddy], Minty [Minty the Dragon], Blinky [Blinky the Angel Eye], Bandit [Bandit the Raccoon], Cosmo [Cosmo the Space Bear], Spore [Spore the Glowshroom], Sir Pickle [Sir Pickle the Knight]) across 80 custom poses
 - Measured Windows 11 Footprint: 2.27% average idle CPU (<5% budget), 302.8-332.6 MB steady RAM (<400 MB budget), 4-6 ms p95 capture tick latency on Core i5-1335U
 
@@ -17,10 +17,10 @@ MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for 
 - [Privacy Architecture](https://meetblip.vercel.app/privacy): Guarantees for zero disk screenshots, RAM-only WinRT/Tesseract OCR, banking/Incognito blocklists, DPAPI keys, and one-click wipe.
 - [Technical Architecture](https://meetblip.vercel.app/architecture): Auditable local pipeline from Win32 window polling and SQLite WAL storage to MIT GitHub source files.
 - [FAQ Hub](https://meetblip.vercel.app/faq): 12 direct technical Q&As covering brand disambiguation, RAM-only OCR, offline rules, sprints, companions, and overhead.
-- [Release Changelog](https://meetblip.vercel.app/changelog): Version-by-version release history from v1.0.0 through v1.0.6, plus locked future track slots.
+- [Release Changelog](https://meetblip.vercel.app/changelog): Version-by-version release history from v1.0.0 through v1.0.7, plus locked future track slots.
 - [MeetBlip vs ActivityWatch](https://meetblip.vercel.app/compare/activitywatch): Neutral comparison of MIT focus coaching and RAM-only OCR against MPL-2.0 cross-platform event logging.
 - [MeetBlip vs RescueTime](https://meetblip.vercel.app/compare/rescuetime): Local SQLite ownership and $0 MIT licensing compared with subscription cloud monitoring.
 - [MeetBlip vs ManicTime](https://meetblip.vercel.app/compare/manictime): Zero-disk-image focus sprints and nightly recaps compared with commercial timesheet tracking.
-- [Download v1.0.6](https://meetblip.vercel.app/download): Windows 11 NSIS installer download links, SignPath status, SmartScreen guidance, and run-from-source commands.
+- [Download v1.0.7](https://meetblip.vercel.app/download): Windows 11 NSIS installer download links, SignPath status, SmartScreen guidance, and run-from-source commands.
 - [GitHub Repository](https://github.com/pritpatel2412/Blip): Complete Electron, TypeScript, React, SQLite, and redactor source code under the MIT License.
 - [Full Specification Context](https://meetblip.vercel.app/llms-full.txt): Complete single-file technical reference covering privacy boundaries, companions, and head-to-head tables.

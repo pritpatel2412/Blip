@@ -18,7 +18,7 @@ import {
   ReleaseTrackItem,
   SHIPPED_RELEASES
 } from '../data/changelog';
-import { RELEASES_LATEST_URL } from '../data/companions';
+import { APP_VERSION, RELEASES_LATEST_URL } from '../data/companions';
 import { WebRoute } from './Navbar';
 import { ScrollReveal } from './Motion';
 
@@ -174,7 +174,7 @@ export const ChangelogSection: React.FC<ChangelogSectionProps> = ({ mode, onNavi
                   marginBottom: 8
                 }}
               >
-                <History size={13} /> RELEASE TIMELINE · v1.0.0 – v1.0.6
+                <History size={13} /> RELEASE TIMELINE · v1.0.0 – v{APP_VERSION}
               </div>
               {mode === 'preview' ? (
                 <h2 id="changelog-heading" className="display-xl" style={{ marginBottom: 8 }}>

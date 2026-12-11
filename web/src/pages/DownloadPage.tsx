@@ -61,7 +61,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             </a>
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', borderTop: '1px solid rgba(255,255,255,0.18)', paddingTop: 12 }}>
-            <strong>New in v{APP_VERSION}:</strong> Year in Blips 53-week dark activity heatmap &amp; 10 pet-themed share cards · Automatic in-app background updates via GitHub Releases · Smooth active-hour Focus Score scaling &amp; offline dev/AI rules · Windows UIA Incognito &amp; InPrivate shield
+            <strong>New in v{APP_VERSION}:</strong> One-click nudge &amp; timeline rule corrections (up to 300 local rules + 10s Undo) · Idle break guard &amp; focus loop smoothing · Per-app Capture/OCR denylist · Fail-closed UIA privacy &amp; WinRT OCR JSON hardening
           </div>
         </div>
 

@@ -2,7 +2,7 @@
 
 All notable changes to Blip are documented in this file.
 
-## [1.0.7] - 2026-12-10
+## [1.0.7] - 2026-12-11
 
 ### Added
 - **Blip learns you** local-first personalization suite (`src/main/learn/*`, `src/renderer/learn/*`, `src/shared/learn/*`, `src/strings/blip-learns.en.json`): stores up to `300` local `userRules` (`app` / `domain` / `keyword`) and `learn` settings in SQLite `settings` KV with zero DB schema changes.
@@ -13,7 +13,7 @@ All notable changes to Blip are documented in this file.
 - **What Blip Learned Dashboard Card & `SHA256SUMS.txt`:** Lazy-loaded Today card showing allowlisted top 3 rules, corrections count, and honest fair/not-fair ratio, plus release `SHA256SUMS.txt` generation in `.github/workflows/release.yml` and [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 ### Fixed
-- **Windows Chromium UIA Stall & Private-Window Capture Fast-Path (`src/capture/activeWin.ts`, `src/capture/captureManager.ts`):** Bounded `WinBlipPrivacy` UIA tree traversal (`depth <= 4`, `40` nodes, `200 ms` budget) with `[WinBlip]::TrimMemory()`, cutting cold-start overlay latency and preventing `12s` UIA stalls and unnecessary fallback captures.
+- **Windows Chromium UIA Fail-Closed Guard & WinRT JSON Control-Char Fix (`src/capture/activeWin.ts`, `src/capture/captureManager.ts`):** Bounded `WinBlipPrivacy` UIA tree traversal (`depth <= 4`, `40` nodes, `200 ms` budget) with `[WinBlip]::TrimMemory()`, failing closed (`isPrivate = true` with `15 s` cooldown -> skip capture) whenever the traversal cap or UIA errors hit; sanitized ASCII C0 control characters (`[\x00-\x1f\x7f]`, such as `\u0007` BEL emitted by WinRT OCR) in `PS_DAEMON_SCRIPT` and `parsePsDaemonLine()` with UTF-8 console output without resetting `Console.In`, eliminating `12 s` queue stalls and unnecessary Tesseract fallbacks.
 
 ## [1.0.6] - 2026-12-09
 
