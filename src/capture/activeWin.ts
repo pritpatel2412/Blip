@@ -12,6 +12,7 @@ export interface WindowInfo {
   pid?: number;
   isFullscreen?: boolean;
   isPrivateBrowser?: boolean;
+  uiaOutcome?: string;
 }
 
 export interface ForegroundOcrResult {
@@ -28,6 +29,7 @@ using System.Collections.Generic;
 using System.Windows.Automation;
 
 public class WinBlipPrivacy {
+    public static string LastOutcome = "none";
     private static readonly Dictionary<long, bool> _cache = new Dictionary<long, bool>();
     private static readonly Dictionary<long, long> _failClosedUntil = new Dictionary<long, long>();
     private static readonly HashSet<string> _browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
@@ -72,16 +74,26 @@ public class WinBlipPrivacy {
     }
 
     public static bool IsPrivateBrowserWindow(IntPtr hwnd, string appName, string win32Title, int maxMs, int maxNodes, bool useCache) {
+        LastOutcome = "non-browser";
         if (hwnd == IntPtr.Zero || !IsBrowserApp(appName)) return false;
-        if (TitleHasPrivateMarker(win32Title)) return true;
+        if (TitleHasPrivateMarker(win32Title)) {
+            LastOutcome = "title-private";
+            return true;
+        }
 
         long key = hwnd.ToInt64();
         if (useCache) {
             bool cached;
-            if (_cache.TryGetValue(key, out cached)) return cached;
+            if (_cache.TryGetValue(key, out cached)) {
+                LastOutcome = cached ? "cached-private" : "cached-ok";
+                return cached;
+            }
             long untilTicks;
             if (_failClosedUntil.TryGetValue(key, out untilTicks)) {
-                if (DateTime.UtcNow.Ticks < untilTicks) return true;
+                if (DateTime.UtcNow.Ticks < untilTicks) {
+                    LastOutcome = "cached-fail-closed";
+                    return true;
+                }
                 _failClosedUntil.Remove(key);
             }
         }
@@ -89,6 +101,7 @@ public class WinBlipPrivacy {
         bool detected = false;
         bool capHit = false;
         bool uiaError = false;
+        string capReason = "fail-closed-time-cap";
         try {
             AutomationElement root = AutomationElement.FromHandle(hwnd);
             if (root == null) {
@@ -141,8 +154,12 @@ public class WinBlipPrivacy {
                             if (capHit) break;
                         }
                     }
-                    if (!detected && (sw.ElapsedMilliseconds >= maxMs || (visited >= maxNodes && q.Count > 0))) {
+                    if (!detected && sw.ElapsedMilliseconds >= maxMs) {
                         capHit = true;
+                        capReason = "fail-closed-time-cap";
+                    } else if (!detected && visited >= maxNodes && q.Count > 0) {
+                        capHit = true;
+                        capReason = "fail-closed-node-cap";
                     }
                 }
             }
@@ -152,12 +169,15 @@ public class WinBlipPrivacy {
 
         // Fail closed: if traversal hits the time/node cap or UIA errors, treat browser window as private (skip capture)
         if (!detected && (capHit || uiaError)) {
+            LastOutcome = uiaError ? "fail-closed-uia-error" : capReason;
             if (useCache) {
                 if (_failClosedUntil.Count >= 64) _failClosedUntil.Clear();
                 _failClosedUntil[key] = DateTime.UtcNow.Ticks + TimeSpan.TicksPerSecond * 15;
             }
             return true;
         }
+
+        LastOutcome = detected ? "uia-private" : "ok";
 
         if (useCache) {
             if (_cache.Count >= 64) _cache.Clear();
@@ -366,11 +386,14 @@ function Read-FgMeta {
     }
     $rawTitle = $sb.ToString()
     $isPrivate = $false
+    $uiaOutcome = "non-browser"
     try {
         $isPrivate = [WinBlipPrivacy]::IsPrivateBrowserWindow($h, $appName, $rawTitle)
+        $uiaOutcome = [WinBlipPrivacy]::LastOutcome
     } catch {
         if (($appName -replace '\\.exe$', '') -match '^(chrome|msedge|brave|firefox|opera|vivaldi|waterfox|arc|chromium|floorp|librewolf)$') {
             $isPrivate = $true
+            $uiaOutcome = "fail-closed-exception"
         }
     }
     $cleanTitle = [regex]::Replace($rawTitle, '[\\x00-\\x1f\\x7f]', ' ')
@@ -383,6 +406,7 @@ function Read-FgMeta {
         pid = [int]$procId
         isFullscreen = $isFull
         isPrivate = $isPrivate
+        uiaOutcome = $uiaOutcome
         x = $cx; y = $cy; w = $cw; h = $ch
     }
 }
@@ -407,6 +431,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                     pid = $meta.pid
                     isFullscreen = $meta.isFullscreen
                     isPrivate = $meta.isPrivate
+                    uiaOutcome = $meta.uiaOutcome
                 }
                 [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
             }
@@ -580,7 +605,8 @@ async function queryPsHelper(): Promise<WindowInfo | null> {
       processPath: parsed.processPath || undefined,
       pid: typeof parsed.pid === 'number' && parsed.pid > 0 ? parsed.pid : undefined,
       isFullscreen: Boolean(parsed.isFullscreen),
-      isPrivateBrowser: Boolean(parsed.isPrivate)
+      isPrivateBrowser: Boolean(parsed.isPrivate),
+      uiaOutcome: typeof parsed.uiaOutcome === 'string' ? parsed.uiaOutcome : undefined
     };
   }
   return null;

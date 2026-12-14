@@ -1,0 +1,9 @@
+{
+  "exitCode": 0,
+  "ocrTotal": 39,
+  "ocrErrors": 0,
+  "engineCounts": {
+    "winrt-win-empty": 12,
+    "winrt-win": 27
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "version": "1.0.7",
+  "commit": "d662ae40",
+  "measuredAt": "2026-12-14T14:13:06.701Z",
+  "machine": {
+    "cpus": "13th Gen Intel(R) Core(TM) i5-1335U",
+    "cores": 12,
+    "totalMemGB": 15.7
+  },
+  "soak": {
+    "durationSec": 1800,
+    "cpuAvgPct": 1.96,
+    "cpuP50Pct": 1.87,
+    "cpuP95Pct": 3.04,
+    "cpuMaxPct": 3.38,
+    "ramAvgMB": 298.3,
+    "ramStartMB": 314.6,
+    "ramEndMB": 302.1,
+    "ramMaxMB": 367.7,
+    "ramGrowthMbPerHour": 3.22,
+    "samples": 119,
+    "coldStartOverlayMs": 256,
+    "p50s": {
+      "start-main": 0,
+      "db-ready": 0,
+      "overlay-ready": 0,
+      "tick-window-read": 0,
+      "tick-total": 2,
+      "ocr": 297,
+      "longtask": 126
+    },
+    "p95s": {
+      "start-main": 0,
+      "db-ready": 0,
+      "overlay-ready": 0,
+      "tick-window-read": 1,
+      "tick-total": 4,
+      "ocr": 371,
+      "longtask": 126
+    }
+  }
+}

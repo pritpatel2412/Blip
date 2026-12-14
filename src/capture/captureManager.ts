@@ -104,6 +104,7 @@ export class CaptureManager {
   private intervalMs: number = 5000;
   private lastSeenRuleCacheVersion: number = -1;
   private lastClassificationSource: ClassificationResult['source'] = 'fallback';
+  private browserUiaStats = { total: 0, failClosed: 0, privateDetected: 0, ok: 0 };
 
   // Precomputed lowercased blocklist cache
   private blocklistSourceRef: string[] | null = null;
@@ -247,6 +248,12 @@ export class CaptureManager {
     }
     this.finalizeCurrentSegment();
     disposeActiveWin();
+    if (this.browserUiaStats.total > 0) {
+      const pct = ((this.browserUiaStats.failClosed / this.browserUiaStats.total) * 100).toFixed(2);
+      logger.info(
+        `[Capture] Browser UIA summary: total=${this.browserUiaStats.total} failClosed=${this.browserUiaStats.failClosed} (${pct}%) private=${this.browserUiaStats.privateDetected} ok=${this.browserUiaStats.ok}`
+      );
+    }
     logger.info('[Capture] Stopped capture loop');
   }
 
@@ -457,6 +464,20 @@ export class CaptureManager {
     }
     if (!windowInfo || (!windowInfo.app && !windowInfo.title)) {
       return;
+    }
+
+    if (windowInfo.uiaOutcome && windowInfo.uiaOutcome !== 'none' && windowInfo.uiaOutcome !== 'non-browser') {
+      this.browserUiaStats.total++;
+      if (windowInfo.uiaOutcome.includes('fail-closed')) {
+        this.browserUiaStats.failClosed++;
+      } else if (windowInfo.uiaOutcome.includes('private')) {
+        this.browserUiaStats.privateDetected++;
+      } else {
+        this.browserUiaStats.ok++;
+      }
+      if (isPerfEnabled()) {
+        perfEvent('chrome-uia', 0, `${windowInfo.app}:${windowInfo.uiaOutcome}`);
+      }
     }
 
     const appName = windowInfo.app || 'unknown';
