@@ -22,6 +22,10 @@ export const IPC_CHANNELS = {
 
   SUMMARY_GET_DAILY: 'summary:getDaily',
   SUMMARY_GENERATE_DAILY: 'summary:generateDaily',
+  SUMMARY_OPENUI_GENERATE: 'summary:openuiGenerate',
+  SUMMARY_OPENUI_CANCEL: 'summary:openuiCancel',
+  SUMMARY_OPENUI_CHUNK: 'summary:openuiChunk',
+  SUMMARY_SET_TOMORROW_FIRST_STEP: 'summary:setTomorrowFirstStep',
   SUMMARY_GET_WEEKLY: 'summary:getWeekly',
 
   TIMELINE_GET_TODAY: 'timeline:getToday',

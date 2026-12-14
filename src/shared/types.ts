@@ -49,6 +49,67 @@ export interface Goal {
   done: boolean;
 }
 
+export interface OpenUiTimelineSegment {
+  label: string;
+  category: string;
+  minutes: number;
+}
+
+export interface OpenUiCategoryItem {
+  category: string;
+  minutes: number;
+  pct: number;
+}
+
+export interface OpenUiGoalItem {
+  text: string;
+  done: boolean;
+}
+
+export interface OpenUiHostBindings {
+  $petName: string;
+  $petMood: string;
+  $dateLabel: string;
+  $focusMinutes: number;
+  $activeMinutes: number;
+  $activeHours: number;
+  $focusScore: number;
+  $longestStreakMin: number;
+  $contextSwitches: number;
+  $goalProgress: number;
+  $goalsDone: number;
+  $goalsTotal: number;
+  $bestHourLabel: string;
+  $worstHourLabel: string;
+  $timelineSegments: OpenUiTimelineSegment[];
+  $categoryItems: OpenUiCategoryItem[];
+  $goals: OpenUiGoalItem[];
+}
+
+export interface OpenUiRecapMeta {
+  lang: string;
+  hostBindings: OpenUiHostBindings;
+  sourceHash: string;
+  status: 'valid' | 'fallback';
+  fallbackReason?: string;
+  model?: string;
+  regenCountDate?: string;
+  regenCount?: number;
+  generatedAtTs: number;
+}
+
+export interface OpenUiStreamEvent {
+  requestId: string;
+  date: string;
+  delta?: string;
+  lang?: string;
+  hostBindings?: OpenUiHostBindings;
+  done?: boolean;
+  status?: 'valid' | 'fallback';
+  fallbackReason?: string;
+  summary?: DailySummaryData;
+}
+
 export interface DailySummaryData {
   date: string;
   headline: string;
@@ -57,10 +118,11 @@ export interface DailySummaryData {
   one_experiment_for_tomorrow: string;
   pet_message: string;
   is_catchup?: boolean;
+  openui?: OpenUiRecapMeta;
   aggregates?: {
     total_active_ms: number;
     category_times: Record<string, number>;
-    top_apps: Array<{ app: string; duration_ms: number }>;
+    top_apps: Array<{ app: string; duration_ms: number; category?: ActivityCategory }>;
     longest_focus_streak_min: number;
     context_switches: number;
     goal_progress: number; // 0 - 100

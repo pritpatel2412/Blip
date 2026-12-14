@@ -32,6 +32,7 @@ import ybStrings from '../strings/year-in-blips.en.json';
 import learnStrings from '../strings/blip-learns.en.json';
 
 const YearInBlipsTab = React.lazy(() => import('./activity/YearInBlipsTab'));
+const OpenUiRecapView = lazy(() => import('./openui/OpenUiRecapView'));
 const RuleCorrectionModal = lazy(() =>
   import('./learn/RuleCorrectionModal').then((m) => ({ default: m.RuleCorrectionModal }))
 );
@@ -233,7 +234,6 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
 
   const [dailySummary, setDailySummary] = useState<DailySummaryData | null>(null);
   const [weeklyReview, setWeeklyReview] = useState<WeeklyReviewData | null>(null);
-  const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
 
   const [petProfile, setPetProfile] = useState<PetProfile>({
     id: 'pet_default',
@@ -294,7 +294,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         }
       }
       if (needSummary && sum) {
-        const sSig = `${sum.date}|${sum.headline}|${sum.is_catchup ? 1 : 0}`;
+        const sSig = `${sum.date}|${sum.headline}|${sum.is_catchup ? 1 : 0}|${sum.openui?.generatedAtTs || 0}|${sum.openui?.status || ''}`;
         if (sSig !== sigRef.current.summary) {
           sigRef.current.summary = sSig;
           setDailySummary(sum);
@@ -499,15 +499,11 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
     setFocusSession(null);
   };
 
-  const handleGenerateSummary = async () => {
-    setIsGeneratingSummary(true);
-    try {
-      const res = await window.electronAPI.generateDailySummary();
-      setDailySummary(res);
-    } finally {
-      setIsGeneratingSummary(false);
+  useEffect(() => {
+    if (activeTab === 'summary' || activeTab === 'weekly') {
+      void loadData(true);
     }
-  };
+  }, [activeTab]);
 
   const togglePause = async () => {
     const res = await window.electronAPI.setCapturePaused(!isPaused);
@@ -1277,143 +1273,24 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
             </>
           )}
 
-          {/* TAB 3: NIGHTLY SUMMARY */}
+          {/* TAB 3: NIGHTLY SUMMARY (lazy OpenUI Recap) */}
           {activeTab === 'summary' && (
-            <>
-              <div
-                className="framer-spotlight-magenta"
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 20
+            <Suspense
+              fallback={
+                <div className="framer-card" style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                  Loading Nightly Recap...
+                </div>
+              }
+            >
+              <OpenUiRecapView
+                dailySummary={dailySummary}
+                petProfile={petProfile}
+                onSummaryUpdated={(next) => {
+                  sigRef.current.summary = `${next.date}|${next.headline}|${next.is_catchup ? 1 : 0}|${next.openui?.generatedAtTs || 0}|${next.openui?.status || ''}`;
+                  setDailySummary(next);
                 }}
-              >
-                <div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: 'rgba(255,255,255,0.8)',
-                      marginBottom: 8
-                    }}
-                  >
-                    {dailySummary ? `${dailySummary.date}${dailySummary.is_catchup ? ' · Catch-up' : ''}` : 'Nightly Review'}
-                  </div>
-                  <h2 className="display-md" style={{ fontSize: 30 }}>
-                    {dailySummary ? dailySummary.headline : 'End-of-Day Reflection'}
-                  </h2>
-                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 6 }}>
-                    Compiled locally from aggregates + 10 activity labels. Raw OCR never leaves your device.
-                  </p>
-                </div>
-
-                <button
-                  onClick={handleGenerateSummary}
-                  disabled={isGeneratingSummary}
-                  className="btn-primary"
-                  style={{ flexShrink: 0 }}
-                >
-                  <Zap size={14} />
-                  {isGeneratingSummary ? 'Generating...' : 'Generate Summary'}
-                </button>
-              </div>
-
-              {dailySummary ? (
-                <>
-                  {/* Pet Reflection Card */}
-                  <div
-                    className="framer-card-featured"
-                    style={{ display: 'flex', alignItems: 'center', gap: 16 }}
-                  >
-                    <img
-                      src={`./assets/pets/${petProfile.petId || 'cat'}/celebrate.png`}
-                      alt="Pet"
-                      style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
-                    />
-                    <div>
-                      <div className="caption-text" style={{ marginBottom: 4 }}>
-                        Note from {petProfile.name}
-                      </div>
-                      <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.015em', color: 'var(--ink)' }}>
-                        “{dailySummary.pet_message}”
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Wins & Attention Traps */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
-                    <div className="framer-card">
-                      <h4 className="headline-sm" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Sparkles size={15} color="var(--semantic-success)" /> Daily Wins
-                      </h4>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {dailySummary.wins.map((w, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'flex-start',
-                              gap: 10,
-                              paddingBottom: 10,
-                              borderBottom: i < dailySummary.wins.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
-                              fontSize: 14,
-                              lineHeight: 1.4
-                            }}
-                          >
-                            <Check size={15} color="var(--semantic-success)" style={{ marginTop: 2, flexShrink: 0 }} />
-                            <span>{w}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="framer-card">
-                      <h4 className="headline-sm" style={{ marginBottom: 14 }}>
-                        Attention Traps
-                      </h4>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {dailySummary.time_sinks.map((s, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'flex-start',
-                              gap: 10,
-                              paddingBottom: 10,
-                              borderBottom: i < dailySummary.time_sinks.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
-                              fontSize: 14,
-                              color: 'var(--ink-muted)',
-                              lineHeight: 1.4
-                            }}
-                          >
-                            <span style={{ color: 'var(--ink-muted)' }}>—</span>
-                            <span>{s}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* One Experiment */}
-                  <div className="framer-card" style={{ padding: 24 }}>
-                    <div className="caption-text" style={{ marginBottom: 6 }}>
-                      One Experiment for Tomorrow
-                    </div>
-                    <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', lineHeight: 1.35 }}>
-                      {dailySummary.one_experiment_for_tomorrow}
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <div className="framer-card" style={{ textAlign: 'center', padding: '56px 24px' }}>
-                  <p className="body-text" style={{ color: 'var(--ink-muted)' }}>
-                    No nightly summary generated yet today. Scheduled reviews run automatically, or click{' '}
-                    <strong style={{ color: 'var(--ink)' }}>Generate Summary</strong> above.
-                  </p>
-                </div>
-              )}
-            </>
+              />
+            </Suspense>
           )}
 
           {/* TAB 4: WEEKLY REVIEW */}

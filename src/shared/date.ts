@@ -14,3 +14,9 @@ export function getPreviousLocalDateString(nowMs: number = Date.now()): string {
   d.setDate(d.getDate() - 1);
   return getLocalDateString(d);
 }
+
+export function getNextLocalDateString(nowMs: number = Date.now()): string {
+  const d = new Date(nowMs);
+  d.setDate(d.getDate() + 1);
+  return getLocalDateString(d);
+}

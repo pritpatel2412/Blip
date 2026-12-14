@@ -10,6 +10,7 @@ import type {
   Goal,
   KeyTestResult,
   LastPayloadInspection,
+  OpenUiStreamEvent,
   PetProfile,
   PetStatePayload,
   TimelineResponse,
@@ -74,6 +75,22 @@ const api = {
     ipcRenderer.invoke('summary:getDaily', date),
   generateDailySummary: (date?: string): Promise<DailySummaryData> =>
     ipcRenderer.invoke('summary:generateDaily', date),
+  generateOpenUiSummary: (opts?: {
+    date?: string;
+    manualRegenerate?: boolean;
+    requestId?: string;
+  }): Promise<DailySummaryData> => ipcRenderer.invoke('summary:openuiGenerate', opts),
+  cancelOpenUiSummary: (requestId?: string): Promise<boolean> =>
+    ipcRenderer.invoke('summary:openuiCancel', requestId),
+  onOpenUiStreamChunk: (callback: (evt: OpenUiStreamEvent) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, data: OpenUiStreamEvent) => callback(data);
+    ipcRenderer.on('summary:openuiChunk', listener);
+    return () => ipcRenderer.removeListener('summary:openuiChunk', listener);
+  },
+  setTomorrowFirstStep: (
+    stepText: string
+  ): Promise<{ ok: boolean; alreadyExists: boolean; date: string; goal: Goal }> =>
+    ipcRenderer.invoke('summary:setTomorrowFirstStep', { stepText }),
   getWeeklyReview: (): Promise<WeeklyReviewData> => ipcRenderer.invoke('summary:getWeekly'),
   getTodayTimeline: (): Promise<TimelineResponse> => ipcRenderer.invoke('timeline:getToday'),
   yearInBlips: (req: YearInBlipsIpcRequest): Promise<any> => ipcRenderer.invoke('activity:yearGraph', req),

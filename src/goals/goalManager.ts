@@ -95,13 +95,18 @@ export class GoalManager {
     return goals;
   }
 
-  public addGoal(text: string, categories: ActivityCategory[], apps: string[] = []): Goal {
+  public addGoal(
+    text: string,
+    categories: ActivityCategory[],
+    apps: string[] = [],
+    targetDate?: string
+  ): Goal {
     const cleanText = String(text || '').trim().slice(0, 160);
     if (!cleanText) {
       throw new Error('Goal title cannot be empty.');
     }
     const db = getDb();
-    const today = this.getTodayString();
+    const goalDate = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate : this.getTodayString();
     const cleanCategories: ActivityCategory[] =
       Array.isArray(categories) && categories.length > 0 ? categories : ['coding'];
     const cleanApps = (Array.isArray(apps) ? apps : []).map((a) => a.trim().toLowerCase()).filter(Boolean);
@@ -110,12 +115,14 @@ export class GoalManager {
         INSERT INTO goals (date, text, categories_json, apps_json, done)
         VALUES (?, ?, ?, ?, 0)
       `)
-      .run(today, cleanText, JSON.stringify(cleanCategories), JSON.stringify(cleanApps));
+      .run(goalDate, cleanText, JSON.stringify(cleanCategories), JSON.stringify(cleanApps));
 
-    this.todayGoalsCache = null;
+    if (goalDate === this.getTodayString()) {
+      this.todayGoalsCache = null;
+    }
     return {
       id: Number(res.lastInsertRowid),
-      date: today,
+      date: goalDate,
       text: cleanText,
       categories: cleanCategories,
       apps: cleanApps,

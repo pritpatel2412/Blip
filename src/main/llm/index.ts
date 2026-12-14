@@ -1,4 +1,4 @@
-import { LLMProvider, ChatOptions } from './provider';
+import { LLMProvider, ChatOptions, StreamTextResult } from './provider';
 import { GroqProvider, isNonChatGroqModel } from './groq';
 import { GeminiProvider } from './gemini';
 import { NullProvider } from './null';
@@ -148,6 +148,41 @@ export class LLMManager {
         }
       } catch (err: any) {
         logger.warn(`[LLM] Provider ${name} failed, trying next provider:`, err.message);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Streams OpenUI Lang from Groq when configured and enabled in providerOrder.
+   * Returns null immediately if offline / null-only / missing key so callers can render the deterministic fallback.
+   */
+  async streamOpenUiText(
+    messages: Array<{ role: string; content: string }>,
+    opts?: ChatOptions,
+    onChunk?: (delta: string, fullText: string) => void
+  ): Promise<StreamTextResult | null> {
+    const sanitizedMessages = messages.map((m) => ({
+      role: m.role,
+      content: redactText(m.content).redactedText
+    }));
+
+    const order: LLMProviderName[] = this.getOrderFn
+      ? this.getOrderFn()
+      : getSettings().providerOrder;
+    const checkHasKey = (name: 'groq' | 'gemini') =>
+      this.hasKeyFn ? this.hasKeyFn(name) : hasApiKey(name);
+
+    for (const name of order) {
+      if (opts?.signal?.aborted) {
+        return null;
+      }
+      if (name === 'null') {
+        return null;
+      }
+      if (name === 'groq' && checkHasKey('groq') && this.groq.streamText) {
+        return await this.groq.streamText(sanitizedMessages, opts, onChunk);
       }
     }
 

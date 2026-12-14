@@ -32,7 +32,8 @@ import {
   isValidDashboardSender,
   parseYearInBlipsRequest
 } from '../main/activity';
-import { getLocalDateString } from '../shared/date';
+import { getLocalDateString, getNextLocalDateString } from '../shared/date';
+import { sanitizePlainText } from '../shared/learn/normalize';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
 export interface HandlerCallbacks {
@@ -339,15 +340,97 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   // Summary handlers
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GET_DAILY, (_event, dateStr?: string) => {
-    const targetDate = dateStr || getLocalDateString();
+    const targetDate =
+      typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : getLocalDateString();
     return summaryManager.getDailySummary(targetDate);
   });
 
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GENERATE_DAILY, async (_event, dateStr?: string) => {
-    const targetDate = dateStr || getLocalDateString();
+    const targetDate =
+      typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : getLocalDateString();
     const res = await summaryManager.generateDailySummary(targetDate, false);
     invalidateReadCaches();
     return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SUMMARY_OPENUI_GENERATE, async (event, rawReq?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for OpenUI summary.');
+    }
+    const reqObj = rawReq && typeof rawReq === 'object' ? (rawReq as Record<string, unknown>) : {};
+    const targetDate =
+      typeof reqObj.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reqObj.date)
+        ? reqObj.date
+        : getLocalDateString();
+    const manualRegenerate = Boolean(reqObj.manualRegenerate);
+    const requestId =
+      typeof reqObj.requestId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(reqObj.requestId)
+        ? reqObj.requestId
+        : `openui-${targetDate}-${Date.now()}`;
+
+    const res = await summaryManager.generateOpenUiSummary({
+      dateStr: targetDate,
+      isCatchup: false,
+      manualRegenerate,
+      requestId,
+      onChunk: (chunkEvt) => {
+        sendToWindow(getDashboardWindow(), IPC_CHANNELS.SUMMARY_OPENUI_CHUNK, chunkEvt);
+      }
+    });
+    invalidateReadCaches();
+    return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SUMMARY_OPENUI_CANCEL, (event, rawRequestId?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for OpenUI cancel.');
+    }
+    const requestId =
+      typeof rawRequestId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(rawRequestId)
+        ? rawRequestId
+        : undefined;
+    return summaryManager.cancelGeneration(requestId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SUMMARY_SET_TOMORROW_FIRST_STEP, (event, rawReq: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for tomorrow step.');
+    }
+    const reqObj = rawReq && typeof rawReq === 'object' ? (rawReq as Record<string, unknown>) : {};
+    const cleanStep = sanitizePlainText(String(reqObj.stepText || '')).slice(0, 160);
+    if (!cleanStep) {
+      throw new Error('Step text cannot be empty.');
+    }
+    if (/https?:\/\/|javascript:|data:text\/html/i.test(cleanStep)) {
+      throw new Error('Links are not allowed inside goal steps.');
+    }
+    const tomorrow = getNextLocalDateString();
+    const db = getDb();
+    const existing = db
+      .prepare<{ id: number; date: string; text: string; categories_json: string; apps_json: string; done: number }>(
+        'SELECT id, date, text, categories_json, apps_json, done FROM goals WHERE date = ? AND text = ? LIMIT 1'
+      )
+      .get(tomorrow, cleanStep);
+    if (existing) {
+      return {
+        ok: true,
+        alreadyExists: true,
+        date: tomorrow,
+        goal: {
+          id: existing.id,
+          date: existing.date,
+          text: existing.text,
+          categories: JSON.parse(existing.categories_json || '["coding"]'),
+          apps: JSON.parse(existing.apps_json || '[]'),
+          done: Boolean(existing.done)
+        }
+      };
+    }
+    const targets = goalManager.getActiveOnGoalTargets();
+    const cats = targets.categories.length > 0 ? targets.categories : (['coding'] as ActivityCategory[]);
+    const goal = goalManager.addGoal(cleanStep, cats, [], tomorrow);
+    invalidateReadCaches();
+    return { ok: true, alreadyExists: false, date: tomorrow, goal };
   });
 
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GET_WEEKLY, () => {

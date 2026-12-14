@@ -5,7 +5,7 @@ export interface DayAggregates {
   date: string;
   total_active_ms: number;
   category_times: Record<ActivityCategory, number>;
-  top_apps: Array<{ app: string; duration_ms: number }>;
+  top_apps: Array<{ app: string; duration_ms: number; category?: ActivityCategory }>;
   longest_focus_streak_min: number;
   context_switches: number;
   goal_progress: number;
@@ -41,6 +41,7 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
   };
 
   const appDurations = new Map<string, number>();
+  const appCatDurations = new Map<string, Map<ActivityCategory, number>>();
   const hourlyProductiveMs = new Array(24).fill(0);
   const hourlyDistractedMs = new Array(24).fill(0);
   const labelCounts = new Map<string, number>();
@@ -66,6 +67,12 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
       total_active_ms += dur;
       const app = seg.app || 'Unknown';
       appDurations.set(app, (appDurations.get(app) || 0) + dur);
+      let catMap = appCatDurations.get(app);
+      if (!catMap) {
+        catMap = new Map<ActivityCategory, number>();
+        appCatDurations.set(app, catMap);
+      }
+      catMap.set(cat, (catMap.get(cat) || 0) + dur);
 
       if (lastApp && lastApp !== app) {
         context_switches++;
@@ -97,7 +104,20 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
 
   // Top apps
   const top_apps = Array.from(appDurations.entries())
-    .map(([app, duration_ms]) => ({ app, duration_ms }))
+    .map(([app, duration_ms]) => {
+      let bestCat: ActivityCategory = 'browsing-unknown';
+      let bestDur = -1;
+      const catMap = appCatDurations.get(app);
+      if (catMap) {
+        for (const [c, d] of catMap.entries()) {
+          if (d > bestDur) {
+            bestDur = d;
+            bestCat = c;
+          }
+        }
+      }
+      return { app, duration_ms, category: bestCat };
+    })
     .sort((a, b) => b.duration_ms - a.duration_ms)
     .slice(0, 5);
 
