@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright-core';
+import { openWritableSqlite } from './e2e-sqlite.mjs';
 
 const require = createRequire(import.meta.url);
-const Database = require('better-sqlite3');
 
 const rootDir = path.resolve(import.meta.dirname, '..');
 const screensDir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.7', 'phase-2');
@@ -30,8 +30,8 @@ function addLocalDays(dateStr, delta) {
   return localDateStr(new Date(y, m - 1, d + delta));
 }
 
-function createSeededDb(dbPath) {
-  const db = new Database(dbPath);
+async function createSeededDb(dbPath) {
+  const db = await openWritableSqlite(dbPath);
   db.exec(`
     CREATE TABLE IF NOT EXISTS segments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -257,7 +257,7 @@ async function main() {
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-e2e-p2-'));
   const dbPath = path.join(tmpDir, 'blip.db');
-  const { pastSegmentId } = createSeededDb(dbPath);
+  const { pastSegmentId } = await createSeededDb(dbPath);
 
   const { app, overlayPage, dashPage } = await launchApp(tmpDir);
 
@@ -471,7 +471,7 @@ async function main() {
     // Close app, verify past segment stayed unchanged on disk
     await app.close();
 
-    const checkDb = new Database(dbPath, { readonly: true });
+    const checkDb = await openWritableSqlite(dbPath, { readonly: true });
     const pastRow = checkDb.prepare('SELECT category, label FROM segments WHERE id = ?').get(pastSegmentId);
     checkDb.close();
     assert.equal(pastRow.category, 'entertainment', 'Past days must NEVER be rewritten');

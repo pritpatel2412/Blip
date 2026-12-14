@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { _electron as electron } from 'playwright-core';
+import { openWritableSqlite } from './e2e-sqlite.mjs';
 
 const require = createRequire(import.meta.url);
-const Database = require('better-sqlite3');
 
 const rootDir = path.resolve(import.meta.dirname, '..');
 const screensDir = path.join(rootDir, 'docs', 'build', 'logs', 'screens', 'v1.0.6');
@@ -25,8 +25,8 @@ function addLocalDays(dateStr, delta) {
   return localDateStr(dt);
 }
 
-function createPreseededDb(dbPath, { seed120Days }) {
-  const db = new Database(dbPath);
+async function createPreseededDb(dbPath, { seed120Days }) {
+  const db = await openWritableSqlite(dbPath);
   db.exec(`
     CREATE TABLE IF NOT EXISTS segments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -237,7 +237,7 @@ async function run() {
   // 1. New empty user state
   const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-e2e-empty-'));
   try {
-    createPreseededDb(path.join(emptyDir, 'blip.db'), { seed120Days: false });
+    await createPreseededDb(path.join(emptyDir, 'blip.db'), { seed120Days: false });
     const { app, dashWin } = await launchWithUserData(emptyDir);
     await dashWin.getByRole('button', { name: 'Year in Blips' }).click();
     await dashWin.getByTestId('year-in-blips-empty').waitFor({ state: 'visible', timeout: 10000 });
@@ -254,7 +254,7 @@ async function run() {
   // 2. 120-day seeded history, dark screenshot, day panel, keyboard nav, share image, off switch
   const seededDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-e2e-120d-'));
   try {
-    const { today, targetClickDate } = createPreseededDb(path.join(seededDir, 'blip.db'), { seed120Days: true });
+    const { today, targetClickDate } = await createPreseededDb(path.join(seededDir, 'blip.db'), { seed120Days: true });
     const { app, dashWin } = await launchWithUserData(seededDir);
 
     await dashWin.getByRole('button', { name: 'Year in Blips' }).click();
