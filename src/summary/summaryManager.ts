@@ -14,17 +14,14 @@ import {
 } from '../shared/types';
 import { getLocalDateString, getPreviousLocalDateString } from '../shared/date';
 import { aggregateDaySegments, buildTemplateDailySummary, type DayAggregates } from './summaryAggregator';
-import {
-  OPENUI_CAPS,
-  buildDeterministicOpenUiRecap,
-  buildOpenUiHostBindings,
-  buildOpenUiSystemPrompt,
-  buildOpenUiUserPrompt,
-  computeOpenUiSourceHash,
-  getHeadlessOpenUiParser,
-  stripOpenUiCodeFences,
-  validateOpenUiProgram
-} from '../shared/openui';
+type OpenUiModule = typeof import('../shared/openui');
+let cachedOpenUi: OpenUiModule | null = null;
+function loadOpenUi(): OpenUiModule {
+  if (!cachedOpenUi) {
+    cachedOpenUi = require('../shared/openui') as OpenUiModule;
+  }
+  return cachedOpenUi;
+}
 
 export interface GenerateOpenUiOptions {
   dateStr?: string;
@@ -118,7 +115,7 @@ export class SummaryManager {
     const moodVal = typeof profile.mood === 'number' ? profile.mood : 100;
     const petMoodLabel = moodVal >= 80 ? 'Thriving' : moodVal >= 50 ? 'Steady' : 'Cozy';
 
-    return buildOpenUiHostBindings({
+    return loadOpenUi().buildOpenUiHostBindings({
       aggr,
       focusScore,
       goals,
@@ -151,6 +148,7 @@ export class SummaryManager {
       worst_hour: summary.aggregates?.worst_hour ?? 15,
       notable_labels: []
     };
+    const { buildDeterministicOpenUiRecap, computeOpenUiSourceHash } = loadOpenUi();
     const bindings = this.buildOpenUiBindingsForDate(summary.date, aggrFromSummary);
     const lang = buildDeterministicOpenUiRecap(bindings, summary);
     const sourceHash = computeOpenUiSourceHash(bindings);
@@ -243,7 +241,7 @@ export class SummaryManager {
 
   private extractSummaryFieldsFromOpenUi(lang: string, base: DailySummaryData): DailySummaryData {
     try {
-      const parsed = getHeadlessOpenUiParser().parse(lang);
+      const parsed = loadOpenUi().getHeadlessOpenUiParser().parse(lang);
       if (!parsed.root) return base;
       const wins: string[] = [];
       const time_sinks: string[] = [];
@@ -289,17 +287,18 @@ export class SummaryManager {
     const requestId = opts.requestId || `openui-${dateStr}-${nowMs}`;
     const llm = opts.llm || llmManager;
 
+    const openui = loadOpenUi();
     if (opts.manualRegenerate) {
       const used = this.getDailyRegenCount(today);
-      if (used >= OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS) {
+      if (used >= openui.OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS) {
         const existing = this.getDailySummary(dateStr);
         if (existing) {
           throw new Error(
-            `Daily regenerate limit (${OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS}/day) reached to protect your Groq quota.`
+            `Daily regenerate limit (${openui.OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS}/day) reached to protect your Groq quota.`
           );
         }
         throw new Error(
-          `Daily regenerate limit (${OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS}/day) reached.`
+          `Daily regenerate limit (${openui.OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS}/day) reached.`
         );
       }
     }
@@ -317,8 +316,8 @@ export class SummaryManager {
       const aggr = aggregateDaySegments(dateStr);
       const templateFallback = buildTemplateDailySummary(aggr, isCatchup);
       const bindings = this.buildOpenUiBindingsForDate(dateStr, aggr);
-      const sourceHash = computeOpenUiSourceHash(bindings);
-      const deterministicLang = buildDeterministicOpenUiRecap(bindings, templateFallback);
+      const sourceHash = openui.computeOpenUiSourceHash(bindings);
+      const deterministicLang = openui.buildDeterministicOpenUiRecap(bindings, templateFallback);
 
       let finalLang = deterministicLang;
       let status: 'valid' | 'fallback' = 'fallback';
@@ -330,8 +329,8 @@ export class SummaryManager {
       } else {
         const settings = getSettings();
         const messages = [
-          { role: 'system', content: buildOpenUiSystemPrompt() },
-          { role: 'user', content: buildOpenUiUserPrompt(bindings, aggr.notable_labels) }
+          { role: 'system', content: openui.buildOpenUiSystemPrompt() },
+          { role: 'user', content: openui.buildOpenUiUserPrompt(bindings, aggr.notable_labels) }
         ];
 
         try {
@@ -339,7 +338,7 @@ export class SummaryManager {
             messages,
             {
               model: settings.summaryModel,
-              timeoutMs: OPENUI_CAPS.LLM_TIMEOUT_MS,
+              timeoutMs: openui.OPENUI_CAPS.LLM_TIMEOUT_MS,
               signal: controller.signal,
               isSummary: true,
               payloadType: 'summary'
@@ -349,7 +348,7 @@ export class SummaryManager {
                 requestId,
                 date: dateStr,
                 delta,
-                lang: stripOpenUiCodeFences(fullText),
+                lang: openui.stripOpenUiCodeFences(fullText),
                 hostBindings: bindings,
                 done: false
               });
@@ -360,7 +359,7 @@ export class SummaryManager {
             fallbackReason = 'offline_or_no_key';
           } else {
             modelUsed = streamed.model;
-            const validation = validateOpenUiProgram(streamed.text, bindings);
+            const validation = openui.validateOpenUiProgram(streamed.text, bindings);
             if (validation.valid) {
               finalLang = validation.lang;
               status = 'valid';

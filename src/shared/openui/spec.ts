@@ -250,6 +250,7 @@ export function getHeadlessOpenUiParser(): Parser {
 export function sanitizeUntrustedPromptText(raw: string, maxLen: number = OPENUI_CAPS.MAX_GOAL_TEXT): string {
   return String(raw || '')
     .replace(/[\r\n\t]+/g, ' ')
+    .replace(/https?:\/\/\S+|javascript:\S*|data:text\/html\S*/gi, '[link]')
     .replace(/[<>`@$={}[\]]/g, '')
     .replace(/\s+/g, ' ')
     .trim()

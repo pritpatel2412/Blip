@@ -194,6 +194,45 @@ async function createSeededDb(dbPath, opts = {}) {
       }),
       Date.now()
     );
+  } else if (opts.seedCorruptOpenUiRow) {
+    db.prepare('INSERT INTO daily_summaries (date, json, created_ts) VALUES (?, ?, ?)').run(
+      today,
+      JSON.stringify({
+        date: today,
+        headline: 'Recovered From Corrupt OpenUI',
+        wins: ['Preserved session focus cleanly'],
+        time_sinks: ['Short chat distraction'],
+        one_experiment_for_tomorrow: 'Keep browser notifications muted.',
+        pet_message: 'Recovery still worked cleanly!',
+        openui: {
+          lang: 'root = RecapLayout(broken_ref, [\nStatTile("broken", 999)\n@OpenUrl("https://evil.example")\n<<<truncated',
+          hostBindings: {
+            $petName: 'Mochi',
+            $petMood: 'Steady',
+            $dateLabel: today,
+            $focusMinutes: 95,
+            $activeMinutes: 120,
+            $activeHours: 2.0,
+            $focusScore: 79,
+            $longestStreakMin: 60,
+            $contextSwitches: 4,
+            $goalProgress: 50,
+            $goalsDone: 1,
+            $goalsTotal: 2,
+            $bestHourLabel: '09:00',
+            $worstHourLabel: '15:00',
+            $timelineSegments: [],
+            $categoryItems: [],
+            $goals: []
+          },
+          sourceHash: 'corrupt123',
+          status: 'fallback',
+          fallbackReason: 'simulated_corrupt',
+          generatedAtTs: Date.now()
+        }
+      }),
+      Date.now()
+    );
   } else if (opts.seedLegacyV107Row) {
     db.prepare('INSERT INTO daily_summaries (date, json, created_ts) VALUES (?, ?, ?)').run(
       today,
@@ -250,14 +289,26 @@ async function run() {
       }
     });
 
-    // Attach CDP session before opening Nightly tab to prove OpenUiRecapView-*.js is not parsed on boot
+    // Attach CDP session before opening Nightly tab to prove lazy loading AND zero external requests
     const parsedScripts = new Set();
+    const networkRequests = [];
     const cdp = await dashWin.context().newCDPSession(dashWin);
     cdp.on('Debugger.scriptParsed', (evt) => {
       if (evt.url) parsedScripts.add(evt.url);
     });
+    cdp.on('Network.requestWillBeSent', (evt) => {
+      if (evt.request?.url) networkRequests.push(evt.request.url);
+    });
     await cdp.send('Debugger.enable');
+    await cdp.send('Network.enable');
     await dashWin.waitForTimeout(300);
+
+    const metricsBeforeNightly = await app.evaluate(({ app: electronApp }) =>
+      electronApp.getAppMetrics().map((m) => ({
+        type: m.type,
+        workingSetMB: Number((m.memory.workingSetSize / 1024).toFixed(1))
+      }))
+    );
 
     assert.ok(
       !Array.from(parsedScripts).some((u) => u.includes('OpenUiRecapView')),
@@ -312,6 +363,37 @@ async function run() {
     await dashWin.getByTestId('tomorrow-step-toast').waitFor({ state: 'visible', timeout: 6000 });
     await dashWin.screenshot({ path: path.join(screensDir, 'nightly-next-step-saved.png') });
 
+    const externalRequests = networkRequests.filter((u) => /^https?:/i.test(u));
+    assert.equal(externalRequests.length, 0, `Dashboard renderer made unexpected external HTTP requests: ${externalRequests.join(', ')}`);
+
+    const metricsAfterNightly = await app.evaluate(({ app: electronApp }) =>
+      electronApp.getAppMetrics().map((m) => ({
+        type: m.type,
+        workingSetMB: Number((m.memory.workingSetSize / 1024).toFixed(1))
+      }))
+    );
+    const totalMbBefore = Number(metricsBeforeNightly.reduce((s, p) => s + p.workingSetMB, 0).toFixed(1));
+    const totalMbAfter = Number(metricsAfterNightly.reduce((s, p) => s + p.workingSetMB, 0).toFixed(1));
+    fs.mkdirSync(path.join(rootDir, 'docs', 'build', 'logs'), { recursive: true });
+    fs.writeFileSync(
+      path.join(rootDir, 'docs', 'build', 'logs', 'phase3-dashboard-metrics.json'),
+      JSON.stringify(
+        {
+          measuredAt: new Date().toISOString(),
+          externalRendererRequests: externalRequests,
+          beforeNightlyTotalWorkingSetMB: totalMbBefore,
+          afterNightlyTotalWorkingSetMB: totalMbAfter,
+          deltaWorkingSetMB: Number((totalMbAfter - totalMbBefore).toFixed(1)),
+          processesBeforeNightly: metricsBeforeNightly,
+          processesAfterNightly: metricsAfterNightly
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    console.log(`Dashboard RAM before Nightly=${totalMbBefore} MB, after Nightly+UnderHood=${totalMbAfter} MB`);
+
     await app.close();
     await new Promise((r) => setTimeout(r, 400));
 
@@ -332,6 +414,7 @@ async function run() {
   try {
     await createSeededDb(path.join(dir2, 'blip.db'), { petId: 'dragon', petName: 'Minty' });
     const { app, dashWin } = await launchDashboard(dir2);
+    await dashWin.context().setOffline(true);
 
     await dashWin.getByRole('button', { name: 'Nightly' }).click();
     await dashWin.getByTestId('openui-generate-btn').click();
@@ -369,8 +452,29 @@ async function run() {
     } catch {}
   }
 
+  // Scenario 4: Corrupted / truncated OpenUI program never crashes and keeps visible UI
+  const dir4 = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-openui-e2e-corrupt-'));
+  try {
+    await createSeededDb(path.join(dir4, 'blip.db'), { seedCorruptOpenUiRow: true });
+    const { app, dashWin } = await launchDashboard(dir4);
+    await dashWin.getByRole('button', { name: 'Nightly' }).click();
+    await dashWin.getByTestId('openui-recap-root').waitFor({ state: 'visible', timeout: 10000 });
+    await dashWin.getByTestId('openui-classic-fallback').waitFor({ state: 'visible', timeout: 10000 });
+    const paneText = await dashWin.getByTestId('openui-rendered-pane').textContent();
+    assert.ok(paneText && paneText.includes('Recovery still worked cleanly!'));
+    assert.equal(paneText.includes('999'), false);
+    const linkCount = await dashWin.getByTestId('openui-rendered-pane').locator('a').count();
+    assert.equal(linkCount, 0);
+    await app.close();
+    console.log('E2E Scenario 4 (Corrupt/truncated OpenUI crash-free recovery): PASS');
+  } finally {
+    try {
+      fs.rmSync(dir4, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+    } catch {}
+  }
+
   assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join('; ')}`);
-  console.log('All Phase 2 OpenUI E2E scenarios PASSED.');
+  console.log('All Phase 3 OpenUI E2E scenarios PASSED.');
 }
 
 run().catch((err) => {

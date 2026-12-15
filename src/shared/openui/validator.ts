@@ -173,6 +173,9 @@ export function validateOpenUiProgram(
   if (!parsed.root) {
     return { valid: false, lang: cleaned, reason: 'missing_root' };
   }
+  if (parsed.root.typeName !== 'RecapLayout') {
+    return { valid: false, lang: cleaned, reason: `invalid_root_type:${parsed.root.typeName}` };
+  }
   if (parsed.meta.incomplete) {
     return { valid: false, lang: cleaned, reason: 'incomplete_program' };
   }

@@ -3,6 +3,7 @@ import { Code2, Play, Sparkles, Check, AlertCircle, Zap } from 'lucide-react';
 import { Renderer } from '@openuidev/react-lang';
 import type { DailySummaryData, OpenUiStreamEvent, PetProfile } from '../../shared/types';
 import { OPENUI_CAPS } from '../../shared/openui/spec';
+import { validateOpenUiProgram } from '../../shared/openui/validator';
 import { getLocalDateString } from '../../shared/date';
 import { OpenUiRecapThemeContext, openuiRecapLibrary } from './library';
 
@@ -235,6 +236,17 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
     ? streamLang
     : fullStoredLang;
 
+  const initialBindings = useMemo(
+    () => (dailySummary?.openui?.hostBindings ? { ...dailySummary.openui.hostBindings } : undefined),
+    [dailySummary?.openui?.hostBindings]
+  );
+
+  const isSettledValid = useMemo(() => {
+    if (isStreaming || isReplaying) return true;
+    if (!displayedLang || !initialBindings) return false;
+    return validateOpenUiProgram(displayedLang, initialBindings).valid;
+  }, [isStreaming, isReplaying, displayedLang, initialBindings]);
+
   const currentStatus: 'valid' | 'fallback' =
     (isStreaming ? streamStatus : dailySummary?.openui?.status) || 'fallback';
   const currentReason = isStreaming ? streamReason : dailySummary?.openui?.fallbackReason;
@@ -292,11 +304,6 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
       setStatusError(err?.message || 'Could not save tomorrow goal.');
     }
   };
-
-  const initialBindings = useMemo(
-    () => (dailySummary?.openui?.hostBindings ? { ...dailySummary.openui.hostBindings } : undefined),
-    [dailySummary?.openui?.hostBindings]
-  );
 
   const themeValue = useMemo(
     () => ({
@@ -562,7 +569,7 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
           ) : null}
 
           <section data-testid="openui-rendered-pane">
-            {displayedLang ? (
+            {displayedLang && isSettledValid ? (
               <OpenUiRecapThemeContext.Provider value={themeValue}>
                 <OpenUiErrorBoundary
                   resetKey={`${dailySummary?.date || ''}:${displayedLang.length}:${currentStatus}`}

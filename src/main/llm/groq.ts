@@ -383,6 +383,37 @@ export class GroqProvider implements LLMProvider {
       let buffer = '';
       let usageTokens = 0;
 
+      const onStreamAbort = () => {
+        void reader.cancel().catch(() => {});
+      };
+      controller.signal.addEventListener('abort', onStreamAbort, { once: true });
+
+      const readNextChunk = () =>
+        new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+          if (controller.signal.aborted) {
+            const err: any = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+            return;
+          }
+          const onRaceAbort = () => {
+            const err: any = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          };
+          controller.signal.addEventListener('abort', onRaceAbort, { once: true });
+          reader
+            .read()
+            .then((res) => {
+              controller.signal.removeEventListener('abort', onRaceAbort);
+              resolve(res);
+            })
+            .catch((e) => {
+              controller.signal.removeEventListener('abort', onRaceAbort);
+              reject(e);
+            });
+        });
+
       const handleSseLine = (rawLine: string) => {
         const line = rawLine.trim();
         if (!line || line.startsWith(':') || !line.startsWith('data:')) return;
@@ -404,7 +435,7 @@ export class GroqProvider implements LLMProvider {
       };
 
       while (true) {
-        const { value, done } = await reader.read();
+        const { value, done } = await readNextChunk();
         if (done) {
           buffer += decoder.decode();
           break;
