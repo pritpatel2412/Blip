@@ -1,8 +1,7 @@
 import React, { createContext, useContext } from 'react';
-import { Check, Sparkles, AlertTriangle, Info, ArrowRight, CircleCheck } from 'lucide-react';
+import { Check, Sparkles, ArrowRight, CircleCheck, Info } from 'lucide-react';
 import { useTriggerAction } from '@openuidev/react-lang';
 import { createOpenUiRecapLibrary } from '../../shared/openui/spec';
-import { getPetHeatmapPalette } from '../../main/activity/levels';
 import type {
   OpenUiCategoryItem,
   OpenUiGoalItem,
@@ -11,13 +10,11 @@ import type {
 
 export interface OpenUiRecapContextValue {
   petId: string;
-  accent: string;
   savedNextStep: string | null;
 }
 
 export const OpenUiRecapThemeContext = createContext<OpenUiRecapContextValue>({
   petId: 'cat',
-  accent: '#FF6B4A',
   savedNextStep: null
 });
 
@@ -34,42 +31,30 @@ const CATEGORY_COLORS: Record<string, string> = {
   unknown: '#52525b'
 };
 
-export function useRecapPalette(petId: string) {
-  return getPetHeatmapPalette(petId || 'cat');
-}
-
-const PIXEL_CARD: React.CSSProperties = {
-  background: '#111114',
-  border: '1px solid #262630',
-  borderRadius: 10,
-  boxShadow: '0 4px 0 rgba(0, 0, 0, 0.45)'
-};
-
 export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   RecapHeader: ({ props }) => {
-    const { petId, accent } = useContext(OpenUiRecapThemeContext);
+    const { petId } = useContext(OpenUiRecapThemeContext);
     return (
       <div
         data-openui-component="RecapHeader"
+        className="framer-card-featured"
         style={{
-          ...PIXEL_CARD,
-          padding: '14px 18px',
-          borderTop: `3px solid ${accent}`,
+          padding: '18px 22px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 14,
+          gap: 16,
           flexWrap: 'wrap'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div
             style={{
-              width: 44,
-              height: 44,
-              borderRadius: 8,
-              background: '#1a1a1f',
-              border: `1px solid ${accent}66`,
+              width: 48,
+              height: 48,
+              borderRadius: 'var(--rounded-md)',
+              background: 'rgba(5, 5, 7, 0.35)',
+              border: '1px solid var(--hairline)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -79,26 +64,27 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
             <img
               src={`./assets/pets/${petId || 'cat'}/idle.png`}
               alt={String(props.petName || 'Blip')}
-              style={{ width: 32, height: 32, imageRendering: 'pixelated' }}
+              style={{ width: 40, height: 40, imageRendering: 'auto' }}
             />
           </div>
           <div>
-            <div style={{ fontSize: 12, color: '#a1a1aa', fontWeight: 500 }}>
+            <div className="caption-text" style={{ marginBottom: 3 }}>
               {String(props.dateLabel || '')}
             </div>
-            <h3 style={{ fontSize: 18, fontWeight: 600, color: '#F6F3EE', letterSpacing: '-0.02em' }}>
-              {String(props.petName || 'Blip')}&apos;s Daily Recap
-            </h3>
+            <div className="headline-sm">
+              {String(props.petName || 'Blip')}&apos;s Session Summary
+            </div>
           </div>
         </div>
+
         <span
           style={{
             fontSize: 12,
-            fontWeight: 600,
-            color: '#F6F3EE',
-            background: '#1a1a1f',
-            border: `1px solid ${accent}88`,
-            borderRadius: 999,
+            fontWeight: 500,
+            color: 'var(--ink)',
+            background: 'var(--canvas)',
+            border: '1px solid var(--hairline-soft)',
+            borderRadius: 'var(--rounded-pill)',
             padding: '5px 12px'
           }}
         >
@@ -109,36 +95,34 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   },
 
   StatTile: ({ props }) => {
-    const { accent } = useContext(OpenUiRecapThemeContext);
     const valStr = props.value === null || props.value === undefined ? '0' : String(props.value);
     return (
       <div
         data-openui-component="StatTile"
+        className="framer-card"
         style={{
-          ...PIXEL_CARD,
-          padding: '12px 14px',
-          borderBottom: `2px solid ${accent}88`,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
           minWidth: 0
         }}
       >
-        <div style={{ fontSize: 12, color: '#a1a1aa', marginBottom: 6 }}>
-          {String(props.label || '')}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-          <span
-            className="tnum"
-            style={{ fontSize: 26, fontWeight: 700, color: '#F6F3EE', letterSpacing: '-0.03em' }}
-          >
-            {valStr}
-          </span>
+        <div className="caption-text">{String(props.label || '')}</div>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginTop: 8 }}>
+          <span className="display-lg tnum">{valStr}</span>
           {props.unit ? (
-            <span style={{ fontSize: 12, color: accent, fontWeight: 600 }}>
+            <span
+              className="tnum"
+              style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink-muted)' }}
+            >
               {String(props.unit)}
             </span>
           ) : null}
         </div>
         {props.trend ? (
-          <div style={{ fontSize: 12, color: '#a1a1aa', marginTop: 4 }}>{String(props.trend)}</div>
+          <div className="caption-text" style={{ marginTop: 6 }}>
+            {String(props.trend)}
+          </div>
         ) : null}
       </div>
     );
@@ -148,26 +132,25 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
     const rawSegs: OpenUiTimelineSegment[] = Array.isArray(props.segments) ? props.segments : [];
     const total = rawSegs.reduce((sum, s) => sum + (Number(s?.minutes) || 0), 0);
     return (
-      <div data-openui-component="FocusTimeline" style={{ ...PIXEL_CARD, padding: '14px 16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#F6F3EE' }}>Focus Distribution</span>
-          <span className="tnum" style={{ fontSize: 12, color: '#a1a1aa' }}>
-            {total}m tracked across top apps
-          </span>
+      <div data-openui-component="FocusTimeline" className="framer-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <h3 className="headline-sm">Focus Distribution</h3>
+          <span className="caption-text tnum">{total}m top apps</span>
         </div>
         {rawSegs.length === 0 ? (
-          <div style={{ fontSize: 13, color: '#a1a1aa' }}>No focused sessions recorded for this day.</div>
+          <div className="caption-text" style={{ padding: '12px 0' }}>
+            No focused sessions recorded for this day.
+          </div>
         ) : (
-          <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div
               style={{
                 display: 'flex',
-                gap: 3,
-                height: 14,
-                borderRadius: 4,
+                height: 8,
+                borderRadius: 'var(--rounded-pill)',
                 overflow: 'hidden',
-                background: '#1a1a1f',
-                padding: 2
+                background: 'var(--canvas)',
+                gap: 2
               }}
             >
               {rawSegs.map((seg, idx) => {
@@ -180,25 +163,25 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
                     title={`${seg.label}: ${mins}m`}
                     style={{
                       width: `${pct}%`,
-                      height: '100%',
-                      borderRadius: 2,
-                      background: color
+                      background: color,
+                      borderRadius: 'var(--rounded-pill)'
                     }}
                   />
                 );
               })}
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {rawSegs.slice(0, 6).map((seg, idx) => (
                 <span
                   key={`${seg.label}-chip-${idx}`}
                   style={{
                     fontSize: 12,
-                    color: '#e4e4e7',
-                    background: '#1a1a1f',
-                    border: '1px solid #262630',
-                    borderRadius: 6,
-                    padding: '4px 8px',
+                    color: 'var(--ink)',
+                    background: 'var(--canvas)',
+                    border: '1px solid var(--hairline-soft)',
+                    borderRadius: 'var(--rounded-pill)',
+                    padding: '4px 10px',
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 6
@@ -208,18 +191,16 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
                     style={{
                       width: 7,
                       height: 7,
-                      borderRadius: 2,
+                      borderRadius: '50%',
                       background: CATEGORY_COLORS[seg.category] || '#a855f7'
                     }}
                   />
-                  <span>{String(seg.label)}</span>
-                  <span className="tnum" style={{ color: '#a1a1aa' }}>
-                    {Number(seg.minutes) || 0}m
-                  </span>
+                  <span style={{ fontWeight: 500 }}>{String(seg.label)}</span>
+                  <span className="caption-text tnum">{Number(seg.minutes) || 0}m</span>
                 </span>
               ))}
             </div>
-          </>
+          </div>
         )}
       </div>
     );
@@ -228,36 +209,65 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   CategoryBars: ({ props }) => {
     const items: OpenUiCategoryItem[] = Array.isArray(props.items) ? props.items : [];
     return (
-      <div data-openui-component="CategoryBars" style={{ ...PIXEL_CARD, padding: '14px 16px' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: '#F6F3EE', marginBottom: 10 }}>
-          Category Breakdown
+      <div data-openui-component="CategoryBars" className="framer-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <h3 className="headline-sm">Category Breakdown</h3>
+          <span className="caption-text">Time share</span>
         </div>
         {items.length === 0 ? (
-          <div style={{ fontSize: 13, color: '#a1a1aa' }}>No categorized intervals yet.</div>
+          <div className="caption-text" style={{ padding: '12px 0' }}>
+            No categorized intervals yet.
+          </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
             {items.map((item, idx) => {
               const cat = String(item.category || 'other');
               const pct = Math.max(0, Math.min(100, Number(item.pct) || 0));
               const mins = Math.max(0, Number(item.minutes) || 0);
               const barColor = CATEGORY_COLORS[cat] || '#64748b';
               return (
-                <div key={`${cat}-${idx}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: '#F6F3EE', textTransform: 'capitalize', fontWeight: 500 }}>
-                      {cat}
-                    </span>
-                    <span className="tnum" style={{ color: '#a1a1aa' }}>
+                <div
+                  key={`${cat}-${idx}`}
+                  style={{
+                    padding: '10px 0',
+                    borderBottom: idx < items.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: barColor
+                        }}
+                      />
+                      <span style={{ textTransform: 'capitalize', fontWeight: 500, color: 'var(--ink)' }}>
+                        {cat}
+                      </span>
+                    </div>
+                    <span className="tnum caption-text">
                       {mins}m · {pct}%
                     </span>
                   </div>
-                  <div style={{ height: 7, borderRadius: 3, background: '#1a1a1f', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      height: 4,
+                      borderRadius: 'var(--rounded-pill)',
+                      background: 'var(--canvas)',
+                      overflow: 'hidden'
+                    }}
+                  >
                     <div
                       style={{
                         width: `${Math.max(2, pct)}%`,
                         height: '100%',
                         background: barColor,
-                        borderRadius: 3
+                        borderRadius: 'var(--rounded-pill)'
                       }}
                     />
                   </div>
@@ -273,41 +283,47 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   GoalChecklist: ({ props }) => {
     const goals: OpenUiGoalItem[] = Array.isArray(props.goals) ? props.goals : [];
     return (
-      <div data-openui-component="GoalChecklist" style={{ ...PIXEL_CARD, padding: '14px 16px' }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: '#F6F3EE', marginBottom: 10 }}>
-          Daily Goals (Read-only)
+      <div data-openui-component="GoalChecklist" className="framer-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+          <h3 className="headline-sm">Daily Goals</h3>
+          <span className="caption-text tnum">{goals.filter((g) => g.done).length}/{goals.length} completed</span>
         </div>
         {goals.length === 0 ? (
-          <div style={{ fontSize: 13, color: '#a1a1aa' }}>No goals pinned for this day.</div>
+          <div className="caption-text" style={{ padding: '12px 0' }}>
+            No goals pinned for this day.
+          </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
             {goals.map((g, idx) => (
               <div
                 key={`goal-${idx}`}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 10,
-                  fontSize: 13,
-                  color: g.done ? '#a1a1aa' : '#F6F3EE'
+                  gap: 12,
+                  padding: '10px 2px',
+                  borderBottom: idx < goals.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
+                  fontSize: 14,
+                  fontWeight: 500,
+                  color: g.done ? 'var(--ink-muted)' : 'var(--ink)'
                 }}
               >
-                <span
+                <div
                   aria-hidden
                   style={{
-                    width: 18,
-                    height: 18,
-                    borderRadius: 4,
-                    border: `1px solid ${g.done ? '#22c55e' : '#3f3f46'}`,
-                    background: g.done ? 'rgba(34, 197, 94, 0.16)' : '#1a1a1f',
-                    display: 'inline-flex',
+                    width: 20,
+                    height: 20,
+                    borderRadius: 6,
+                    border: g.done ? 'none' : '1px solid var(--hairline)',
+                    background: g.done ? 'var(--surface-2)' : 'var(--canvas)',
+                    display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0
                   }}
                 >
-                  {g.done ? <Check size={12} color="#22c55e" /> : null}
-                </span>
+                  {g.done ? <Check size={13} color="var(--semantic-success)" /> : null}
+                </div>
                 <span style={{ textDecoration: g.done ? 'line-through' : 'none' }}>
                   {String(g.text || '')}
                 </span>
@@ -320,61 +336,55 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   },
 
   Callout: ({ props }) => {
-    const { accent } = useContext(OpenUiRecapThemeContext);
     const tone = props.tone === 'win' || props.tone === 'drift' ? props.tone : 'neutral';
-    const toneColor = tone === 'win' ? '#22c55e' : tone === 'drift' ? '#fb923c' : accent;
-    const toneLabel = tone === 'win' ? 'Win' : tone === 'drift' ? 'Focus Drift' : 'Note';
-    const Icon = tone === 'win' ? Sparkles : tone === 'drift' ? AlertTriangle : Info;
+    const title = tone === 'win' ? 'Daily Wins' : tone === 'drift' ? 'Attention Traps' : 'Observation';
     return (
-      <div
-        data-openui-component="Callout"
-        style={{
-          ...PIXEL_CARD,
-          borderLeft: `4px solid ${toneColor}`,
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 10
-        }}
-      >
-        <Icon size={16} color={toneColor} style={{ marginTop: 2, flexShrink: 0 }} />
-        <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: toneColor, marginBottom: 3 }}>
-            {toneLabel}
-          </div>
-          <div style={{ fontSize: 14, color: '#F6F3EE', lineHeight: 1.45 }}>
-            {String(props.text || '')}
-          </div>
-        </div>
+      <div data-openui-component="Callout" className="framer-card">
+        <h4
+          className="headline-sm"
+          style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}
+        >
+          {tone === 'win' ? <Sparkles size={15} color="var(--semantic-success)" /> : null}
+          {tone === 'neutral' ? <Info size={15} color="var(--accent-blue)" /> : null}
+          {title}
+        </h4>
+        <p
+          className="body-text"
+          style={{ color: tone === 'drift' ? 'var(--ink-muted)' : 'var(--ink)', lineHeight: 1.45 }}
+        >
+          {tone === 'drift' ? '— ' : ''}
+          {String(props.text || '')}
+        </p>
       </div>
     );
   },
 
   PetSays: ({ props }) => {
-    const { petId, accent } = useContext(OpenUiRecapThemeContext);
+    const { petId } = useContext(OpenUiRecapThemeContext);
     return (
       <div
         data-openui-component="PetSays"
-        style={{
-          ...PIXEL_CARD,
-          borderColor: `${accent}55`,
-          background: '#16161c',
-          padding: '14px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14
-        }}
+        className="framer-card-featured"
+        style={{ display: 'flex', alignItems: 'center', gap: 16 }}
       >
         <img
           src={`./assets/pets/${petId || 'cat'}/celebrate.png`}
           alt="Buddy reaction"
-          style={{ width: 48, height: 48, imageRendering: 'pixelated', flexShrink: 0 }}
+          style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
         />
         <div>
-          <div style={{ fontSize: 12, color: accent, fontWeight: 600, marginBottom: 4 }}>
+          <div className="caption-text" style={{ marginBottom: 4 }}>
             Note from your buddy
           </div>
-          <p style={{ fontSize: 14, fontWeight: 500, color: '#F6F3EE', lineHeight: 1.45 }}>
+          <p
+            style={{
+              fontSize: 15,
+              fontWeight: 500,
+              letterSpacing: '-0.015em',
+              color: 'var(--ink)',
+              lineHeight: 1.4
+            }}
+          >
             &ldquo;{String(props.text || '')}&rdquo;
           </p>
         </div>
@@ -384,7 +394,7 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
 
   NextStepCard: ({ props }) => {
     const triggerAction = useTriggerAction();
-    const { accent, savedNextStep } = useContext(OpenUiRecapThemeContext);
+    const { savedNextStep } = useContext(OpenUiRecapThemeContext);
     const label = String(props.actionLabel || "Set as tomorrow's first step");
     const actionObj = props.action as any;
     const stepText =
@@ -396,29 +406,29 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
     return (
       <div
         data-openui-component="NextStepCard"
+        className="framer-card"
         style={{
-          ...PIXEL_CARD,
-          borderColor: `${accent}66`,
-          padding: '14px 16px',
+          padding: 24,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: 14,
+          gap: 18,
           flexWrap: 'wrap'
         }}
       >
-        <div style={{ flex: '1 1 260px' }}>
-          <div style={{ fontSize: 12, color: '#a1a1aa', marginBottom: 4 }}>
-            Tomorrow&apos;s First Experiment
+        <div style={{ flex: '1 1 280px' }}>
+          <div className="caption-text" style={{ marginBottom: 6 }}>
+            One Experiment for Tomorrow
           </div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#F6F3EE', lineHeight: 1.4 }}>
+          <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', lineHeight: 1.35, color: 'var(--ink)' }}>
             {String(props.text || '')}
-          </div>
+          </p>
         </div>
         <button
           type="button"
           data-openui-action="SetFirstStep"
           disabled={!props.action && !stepText}
+          className={isSaved ? 'btn-secondary' : 'btn-primary'}
           onClick={() => {
             const payload =
               actionObj && (Array.isArray(actionObj.steps) || actionObj.type)
@@ -426,22 +436,13 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
                 : { type: 'SetFirstStep', params: { stepText: String(stepText).slice(0, 160) } };
             void triggerAction(label, undefined, payload);
           }}
-          style={{
-            background: isSaved ? '#163322' : accent,
-            color: isSaved ? '#86efac' : '#050507',
-            border: isSaved ? '1px solid #22c55e' : 'none',
-            borderRadius: 999,
-            padding: '8px 14px',
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            flexShrink: 0
-          }}
+          style={
+            isSaved
+              ? { borderColor: 'rgba(34, 197, 94, 0.4)', color: 'var(--semantic-success)', flexShrink: 0 }
+              : { flexShrink: 0 }
+          }
         >
-          {isSaved ? <CircleCheck size={14} /> : <ArrowRight size={14} />}
+          {isSaved ? <CircleCheck size={14} color="var(--semantic-success)" /> : <ArrowRight size={14} />}
           {isSaved ? 'Saved for tomorrow' : label}
         </button>
       </div>
@@ -451,7 +452,7 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   RecapLayout: ({ props, renderNode }) => (
     <div
       data-openui-component="RecapLayout"
-      style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+      style={{ display: 'flex', flexDirection: 'column', gap: 15 }}
     >
       {props.header ? renderNode(props.header) : null}
       {Array.isArray(props.stats) && props.stats.length > 0 ? (
@@ -459,7 +460,7 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))',
-            gap: 10
+            gap: 15
           }}
         >
           {props.stats.map((tile: unknown, i: number) => (
@@ -468,7 +469,7 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
         </div>
       ) : null}
       {Array.isArray(props.blocks) && props.blocks.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
           {props.blocks.map((block: unknown, i: number) => (
             <React.Fragment key={`block-${i}`}>{renderNode(block)}</React.Fragment>
           ))}

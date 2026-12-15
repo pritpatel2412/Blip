@@ -1,14 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Code2, Play, RefreshCw, Sparkles, Check, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Code2, Play, Sparkles, Check, AlertCircle, Zap } from 'lucide-react';
 import { Renderer } from '@openuidev/react-lang';
 import type { DailySummaryData, OpenUiStreamEvent, PetProfile } from '../../shared/types';
 import { OPENUI_CAPS } from '../../shared/openui/spec';
 import { getLocalDateString } from '../../shared/date';
-import {
-  OpenUiRecapThemeContext,
-  openuiRecapLibrary,
-  useRecapPalette
-} from './library';
+import { OpenUiRecapThemeContext, openuiRecapLibrary } from './library';
 
 interface ErrorBoundaryProps {
   resetKey: string;
@@ -48,32 +44,43 @@ const ClassicPlainRecap: React.FC<{ summary: DailySummaryData; petProfile: PetPr
   summary,
   petProfile
 }) => (
-  <div data-testid="openui-classic-fallback" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+  <div data-testid="openui-classic-fallback" style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
     <div className="framer-card-featured" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
       <img
         src={`./assets/pets/${petProfile.petId || 'cat'}/celebrate.png`}
         alt={petProfile.name || 'Pet'}
-        style={{ width: 48, height: 48, imageRendering: 'pixelated', flexShrink: 0 }}
+        style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
       />
       <div>
         <div className="caption-text" style={{ marginBottom: 4 }}>
           Note from {petProfile.name || 'Mochi'}
         </div>
-        <p style={{ fontSize: 15, fontWeight: 500, color: '#F6F3EE' }}>
+        <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.015em', color: 'var(--ink)' }}>
           &ldquo;{summary.pet_message}&rdquo;
         </p>
       </div>
     </div>
 
-    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
       <div className="framer-card">
-        <h4 className="headline-sm" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Sparkles size={15} color="#22c55e" /> Daily Wins
+        <h4 className="headline-sm" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Sparkles size={15} color="var(--semantic-success)" /> Daily Wins
         </h4>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {summary.wins.map((w, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 14 }}>
-              <Check size={14} color="#22c55e" style={{ marginTop: 3, flexShrink: 0 }} />
+            <div
+              key={i}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 10,
+                paddingBottom: 10,
+                borderBottom: i < summary.wins.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
+                fontSize: 14,
+                lineHeight: 1.4
+              }}
+            >
+              <Check size={15} color="var(--semantic-success)" style={{ marginTop: 2, flexShrink: 0 }} />
               <span>{w}</span>
             </div>
           ))}
@@ -81,13 +88,25 @@ const ClassicPlainRecap: React.FC<{ summary: DailySummaryData; petProfile: PetPr
       </div>
 
       <div className="framer-card">
-        <h4 className="headline-sm" style={{ marginBottom: 12 }}>
+        <h4 className="headline-sm" style={{ marginBottom: 14 }}>
           Attention Traps
         </h4>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {summary.time_sinks.map((s, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 14, color: '#a1a1aa' }}>
-              <span>&mdash;</span>
+            <div
+              key={i}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 10,
+                paddingBottom: 10,
+                borderBottom: i < summary.time_sinks.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
+                fontSize: 14,
+                color: 'var(--ink-muted)',
+                lineHeight: 1.4
+              }}
+            >
+              <span style={{ color: 'var(--ink-muted)' }}>&mdash;</span>
               <span>{s}</span>
             </div>
           ))}
@@ -95,11 +114,11 @@ const ClassicPlainRecap: React.FC<{ summary: DailySummaryData; petProfile: PetPr
       </div>
     </div>
 
-    <div className="framer-card" style={{ padding: 20 }}>
+    <div className="framer-card" style={{ padding: 24 }}>
       <div className="caption-text" style={{ marginBottom: 6 }}>
         One Experiment for Tomorrow
       </div>
-      <p style={{ fontSize: 16, fontWeight: 500, color: '#F6F3EE' }}>
+      <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', lineHeight: 1.35 }}>
         {summary.one_experiment_for_tomorrow}
       </p>
     </div>
@@ -117,7 +136,6 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
   petProfile,
   onSummaryUpdated
 }) => {
-  const palette = useRecapPalette(petProfile.petId || 'cat');
   const [showUnderHood, setShowUnderHood] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamLang, setStreamLang] = useState<string | null>(null);
@@ -283,53 +301,57 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
   const themeValue = useMemo(
     () => ({
       petId: petProfile.petId || 'cat',
-      accent: palette.accent,
       savedNextStep
     }),
-    [petProfile.petId, palette.accent, savedNextStep]
+    [petProfile.petId, savedNextStep]
   );
 
   const hasExistingRecap = Boolean(dailySummary);
 
   return (
-    <div data-testid="openui-recap-root" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Flat dark header matching Blip aesthetic + per-pet accent */}
+    <div data-testid="openui-recap-root" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Signature Framer Nightly Spotlight Banner */}
       <div
+        className="framer-spotlight-magenta"
         style={{
-          background: '#111114',
-          border: '1px solid #262630',
-          borderTop: `3px solid ${palette.accent}`,
-          borderRadius: 14,
-          padding: '20px 24px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: 18,
+          gap: 20,
           flexWrap: 'wrap'
         }}
       >
-        <div style={{ flex: '1 1 320px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 500, color: '#a1a1aa' }}>
-              {dailySummary ? `${dailySummary.date}${dailySummary.is_catchup ? ' · Catch-up' : ''}` : 'Nightly Review'}
+        <div style={{ flex: '1 1 340px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: 12,
+              fontWeight: 500,
+              color: 'rgba(255,255,255,0.85)',
+              marginBottom: 8,
+              flexWrap: 'wrap'
+            }}
+          >
+            <span>
+              {dailySummary
+                ? `${dailySummary.date}${dailySummary.is_catchup ? ' · Catch-up' : ''}`
+                : 'Nightly Review'}
             </span>
             {dailySummary?.openui ? (
               <span
                 data-testid="openui-status-badge"
                 style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  padding: '2px 9px',
-                  borderRadius: 999,
-                  background: '#1a1a1f',
-                  border: `1px solid ${currentStatus === 'valid' ? '#22c55e66' : `${palette.accent}66`}`,
-                  color: currentStatus === 'valid' ? '#4ade80' : palette.accent,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5
+                  fontSize: 11,
+                  fontWeight: 500,
+                  padding: '3px 10px',
+                  borderRadius: 'var(--rounded-pill)',
+                  background: 'rgba(5, 5, 7, 0.28)',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                  color: '#ffffff'
                 }}
               >
-                <ShieldCheck size={12} />
                 {currentStatus === 'valid' ? 'valid' : 'fallback used'}
               </span>
             ) : null}
@@ -339,7 +361,7 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: '#a1a1aa',
+                color: 'rgba(255,255,255,0.82)',
                 fontSize: 12,
                 cursor: 'pointer',
                 textDecoration: 'underline'
@@ -348,44 +370,43 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
               Why this layout?
             </button>
           </div>
-          <h2 className="display-md" style={{ fontSize: 28, color: '#F6F3EE' }}>
+
+          <h2 className="display-md" style={{ fontSize: 30 }}>
             {dailySummary ? dailySummary.headline : 'End-of-Day Reflection'}
           </h2>
-          <p style={{ fontSize: 13, color: '#a1a1aa', marginTop: 6 }}>
-            Built locally from numeric aggregates. All numbers bind strictly to host metrics; raw OCR never leaves your PC.
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 6 }}>
+            Compiled locally from numeric aggregates + activity labels. Raw OCR never leaves your device.
           </p>
+
           {showWhy ? (
             <div
               style={{
-                marginTop: 10,
-                padding: '10px 12px',
-                borderRadius: 8,
-                background: '#1a1a1f',
-                border: '1px solid #262630',
+                marginTop: 12,
+                padding: '10px 14px',
+                borderRadius: 'var(--rounded-md)',
+                background: 'rgba(5, 5, 7, 0.3)',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
                 fontSize: 12,
-                color: '#d4d4d8',
+                color: 'rgba(255,255,255,0.92)',
                 lineHeight: 1.45
               }}
             >
-              Blip adapts the nightly layout to match your day&apos;s pattern (deep focus vs high context switching).
+              Blip adapts your nightly recap layout from today&apos;s focus rhythm and binds all metrics to verified
+              local aggregates.
               {currentStatus === 'fallback' && currentReason
-                ? ` Currently showing the offline-verified template (${currentReason}).`
-                : ' Stats bind to SQLite $variables so numbers cannot be invented.'}
+                ? ` Currently using the offline-verified OpenUI template (${currentReason}).`
+                : ''}
             </div>
           ) : null}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, flexWrap: 'wrap' }}>
           {hasExistingRecap || isStreaming ? (
             <button
               type="button"
               data-testid="toggle-under-the-hood"
               onClick={() => setShowUnderHood((v) => !v)}
-              className="btn-secondary"
-              style={{
-                borderColor: showUnderHood ? palette.accent : '#262630',
-                color: showUnderHood ? palette.accent : '#F6F3EE'
-              }}
+              className="btn-translucent"
             >
               <Code2 size={14} />
               Under the hood
@@ -397,26 +418,14 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
             data-testid="openui-generate-btn"
             disabled={isStreaming || (hasExistingRecap && regensRemaining <= 0)}
             onClick={() => void handleGenerate(hasExistingRecap)}
-            style={{
-              background: palette.accent,
-              color: '#050507',
-              border: 'none',
-              borderRadius: 999,
-              padding: '10px 16px',
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: isStreaming || (hasExistingRecap && regensRemaining <= 0) ? 'not-allowed' : 'pointer',
-              opacity: isStreaming || (hasExistingRecap && regensRemaining <= 0) ? 0.5 : 1,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6
-            }}
+            className="btn-primary"
+            style={{ flexShrink: 0 }}
           >
-            <RefreshCw size={14} />
+            <Zap size={14} />
             {isStreaming
               ? 'Generating...'
               : hasExistingRecap
-              ? `Regenerate (${regensUsedToday}/${OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS} today)`
+              ? `Regenerate (${regensUsedToday}/${OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS})`
               : 'Generate Summary'}
           </button>
         </div>
@@ -425,13 +434,12 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
       {statusError ? (
         <div
           role="alert"
+          className="framer-card"
           style={{
-            background: '#1c1215',
-            border: '1px solid #f43f5e66',
-            borderRadius: 10,
-            padding: '10px 14px',
-            fontSize: 13,
+            padding: '12px 16px',
+            border: '1px solid rgba(244, 63, 94, 0.35)',
             color: '#fda4af',
+            fontSize: 13,
             display: 'flex',
             alignItems: 'center',
             gap: 8
@@ -445,41 +453,37 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
       {stepToast ? (
         <div
           data-testid="tomorrow-step-toast"
+          role="status"
+          className="framer-card"
           style={{
-            background: '#111c16',
-            border: '1px solid #22c55e66',
-            borderRadius: 10,
-            padding: '10px 14px',
+            padding: '12px 16px',
+            background: 'var(--surface-2)',
+            border: '1px solid var(--hairline)',
+            color: 'var(--ink)',
             fontSize: 13,
-            color: '#86efac',
             display: 'flex',
             alignItems: 'center',
             gap: 8
           }}
         >
-          <Check size={15} />
+          <Check size={15} color="var(--semantic-success)" />
           <span>{stepToast}</span>
         </div>
       ) : null}
 
       {!dailySummary && !isStreaming ? (
-        <div className="framer-card" style={{ textAlign: 'center', padding: '52px 24px' }}>
-          <img
-            src={`./assets/pets/${petProfile.petId || 'cat'}/idle.png`}
-            alt={petProfile.name || 'Blip'}
-            style={{ width: 52, height: 52, imageRendering: 'pixelated', marginBottom: 12 }}
-          />
-          <p className="body-text" style={{ color: '#a1a1aa' }}>
-            No nightly recap generated yet today. Scheduled reviews run automatically, or click{' '}
-            <strong style={{ color: '#F6F3EE' }}>Generate Summary</strong> above.
+        <div className="framer-card" style={{ textAlign: 'center', padding: '56px 24px' }}>
+          <p className="body-text" style={{ color: 'var(--ink-muted)' }}>
+            No nightly summary generated yet today. Scheduled reviews run automatically, or click{' '}
+            <strong style={{ color: 'var(--ink)' }}>Generate Summary</strong> above.
           </p>
         </div>
       ) : (
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: showUnderHood ? 'minmax(290px, 0.9fr) minmax(360px, 1.3fr)' : '1fr',
-            gap: 16,
+            gridTemplateColumns: showUnderHood ? 'minmax(300px, 0.88fr) minmax(380px, 1.32fr)' : '1fr',
+            gap: 15,
             alignItems: 'start'
           }}
         >
@@ -487,73 +491,64 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
             <section
               data-testid="under-the-hood-drawer"
               aria-label="Under the hood OpenUI stream inspector"
-              style={{
-                background: '#09090d',
-                border: '1px solid #262630',
-                borderRadius: 12,
-                overflow: 'hidden'
-              }}
+              className="framer-card"
+              style={{ padding: 18 }}
             >
               <div
                 style={{
-                  padding: '10px 14px',
-                  background: '#111114',
-                  borderBottom: '1px solid #262630',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  gap: 8
+                  gap: 8,
+                  paddingBottom: 12,
+                  marginBottom: 12,
+                  borderBottom: '1px solid var(--hairline-soft)'
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#F6F3EE' }}>
+                  <span className="headline-sm" style={{ fontSize: 15 }}>
                     OpenUI Lang
                   </span>
                   <span
                     style={{
-                      fontSize: 12,
-                      padding: '2px 8px',
-                      borderRadius: 6,
-                      background: '#1a1a1f',
-                      color: currentStatus === 'valid' ? '#4ade80' : palette.accent,
-                      fontWeight: 600
+                      fontSize: 11,
+                      fontWeight: 500,
+                      padding: '3px 9px',
+                      borderRadius: 'var(--rounded-pill)',
+                      background: 'var(--surface-2)',
+                      color: currentStatus === 'valid' ? 'var(--semantic-success)' : 'var(--ink-muted)',
+                      border: '1px solid var(--hairline-soft)'
                     }}
                   >
                     {currentStatus === 'valid' ? 'valid' : 'fallback used'}
                   </span>
                 </div>
+
                 <button
                   type="button"
                   data-testid="replay-openui-btn"
                   disabled={!fullStoredLang || isStreaming}
                   onClick={handleReplay}
-                  style={{
-                    background: '#1a1a1f',
-                    color: '#F6F3EE',
-                    border: '1px solid #3f3f46',
-                    borderRadius: 999,
-                    padding: '5px 11px',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    cursor: !fullStoredLang || isStreaming ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5
-                  }}
+                  className="btn-secondary"
+                  style={{ padding: '7px 12px', fontSize: 12 }}
                 >
                   <Play size={12} />
                   {isReplaying ? 'Replaying...' : 'Replay generation'}
                 </button>
               </div>
+
               <pre
                 data-testid="openui-raw-code"
                 style={{
                   margin: 0,
                   padding: 14,
+                  background: 'var(--canvas)',
+                  border: '1px solid var(--hairline-soft)',
+                  borderRadius: 'var(--rounded-md)',
                   fontFamily: "'Cascadia Mono', 'Consolas', 'Courier New', monospace",
-                  fontSize: 12,
+                  fontSize: 11.5,
                   lineHeight: 1.55,
-                  color: '#d4d4d8',
+                  color: 'var(--ink)',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   maxHeight: 540,
