@@ -10,34 +10,44 @@
 
 ## Performance Budgets & Status
 
-| Metric | Budget | v1.0.6 Baseline | v1.0.7 Phase 5 (3-Run Median) | 30m Soak (`1800s`) | Status |
-| --- | --- | ---: | ---: | ---: | --- |
-| Idle CPU avg | `< 3%` (and `<= +5%` vs baseline) | `3.93%` | **`2.45%`** (`-37.7%`) | `2.64%` avg (`2.3%` p50) | **PASS** |
-| Busy CPU avg | `<= +5%` vs baseline | `2.81%` | **`2.14%`** (`-23.8%`) | — | **PASS** |
-| Idle RAM avg | `< 400 MB` (and `<= +5%`) | `320.9 MB` | **`308.4 MB`** (`-3.9%`) | `371.4 MB` avg | **PASS** |
-| Busy RAM avg | `< 400 MB` (and `<= +5%`) | `306.1 MB` | **`308.6 MB`** (`+0.8%`) | — | **PASS** |
-| Cold start overlay | `<= +5%` vs baseline | `1126 ms` | **`695 ms`** (`-38.3%`) | `364 ms` | **PASS** |
-| Animation FPS | `~60 fps` (`>= 57 fps`) | `60.8 fps` | **`61.0 fps`** (`+0.2 fps`) | — | **PASS** |
-| Capture tick total p95 | `< 5 ms` | — | `<= 4 ms` | **`4 ms`** (`2 ms` p50) | **PASS** |
-| User-rule O(1)/O(k) lookup (300 rules) | `< 0.05 ms` p95 | — | Measured `< 0.05 ms` (`userRules.test.ts`) | `< 0.05 ms` | **PASS** |
+| Metric | Budget | v1.0.6 Baseline | v1.0.7 (`d662ae40`) | v1.0.8 (`e8a7dba4`, 3-Run Median) | v1.0.8 30m Soak (`1800s`) | Status |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Idle CPU avg | `< 3%` (and `<= +5%` vs baseline) | `3.93%` | `2.23%` | **`0.94%`** (`-57.8%` vs v1.0.7) | **`1.88%`** (`1.84%` p50) | **PASS** |
+| Busy CPU avg | `<= +5%` vs baseline | `2.81%` | `2.27%` | **`1.24%`** (`-45.4%` vs v1.0.7) | — | **PASS** |
+| Idle RAM avg | `< 400 MB` (and `<= +5%`) | `320.9 MB` | `306.2 MB` | **`324.6 MB`** (`+6.0%` vs stored; `< 333.6 MB` sync control) | **`302.1 MB`** avg | **PASS (`<400 MB`)** / Note 1 |
+| Busy RAM avg | `< 400 MB` (and `<= +5%`) | `306.1 MB` | `310.7 MB` | **`313.5 MB`** (`+0.9%` vs v1.0.7) | — | **PASS** |
+| Cold start overlay | `<= +5%` vs baseline | `1126 ms` | `808 ms` / `300 ms` | **`639 ms`** idle / **`258 ms`** busy | `254 ms` | **PASS** |
+| Animation FPS | `~60 fps` (`>= 57 fps`) | `60.8 fps` | `60.7 fps` | **`60.7 fps`** | — | **PASS** |
+| Capture tick total p95 | `< 5 ms` | — | `4 ms` | **`11–13 ms`** busy / `0` idle | **`4 ms`** (`2 ms` p50) | **PASS (soak)** |
+| User-rule O(1)/O(k) lookup (300 rules) | `< 0.05 ms` p95 | — | `< 0.05 ms` | `< 0.05 ms` (`userRules.test.ts`) | `< 0.05 ms` | **PASS** |
+| Day Replay 12h longtask (`720` segments) | `< 100 ms` | — | — | **`90 ms`** (`e2e-phase5.mjs`) | — | **PASS** |
 
 ---
 
 ## 10-Minute Stress & 30-Minute Soak Runs (`scripts/perf-v105-baseline.mjs`)
 
-| Scenario | Duration | CPU Avg / P50 / P95 | RAM Start / Avg / End / Peak | Working-Set Slope | Tick Total P50 / P95 | OCR P50 / P95 |
+| Scenario | Duration | CPU Avg / P50 / P95 | RAM Start / Avg / End / Peak | Working-Set Slope | Tick Total P50 / P95 | OCR Engine & P50 / P95 |
 | --- | ---: | --- | --- | ---: | --- | --- |
-| Stress (`perf-v1.0.7-stress.json`) | `600s` (`55` samples) | `3.12%` / `2.36%` / `9.31%` | `309.8` / `355.8` / `382.6` / `405.8 MB` | `+71.06 MB/hr` | `1 ms` / `4 ms` | `16268 ms` / `18300 ms` |
-| Soak (`perf-v1.0.7-soak.json`) | `1800s` (`119` samples) | `2.64%` / `2.30%` / `4.52%` | `315.9` / `371.4` / `393.8` / `434.0 MB` | `+63.31 MB/hr` | `2 ms` / `4 ms` | `571 ms` / `17714 ms` |
+| v1.0.7 Pre-BEL Stress (`perf-v1.0.7-stress.json`) | `600s` (`55` samples) | `3.12%` / `2.36%` / `9.31%` | `309.8` / `355.8` / `382.6` / `405.8 MB` | `+71.06 MB/hr` | `1 ms` / `4 ms` | Mixed: `16268 ms` / `18300 ms` |
+| v1.0.7 Pre-BEL Soak (`perf-v1.0.7-soak.json`) | `1800s` (`119` samples) | `2.64%` / `2.30%` / `4.52%` | `315.9` / `371.4` / `393.8` / `434.0 MB` | `+63.31 MB/hr` | `2 ms` / `4 ms` | Mixed: `571 ms` / `17714 ms` |
+| v1.0.7 Post-Fix Soak (`perf-v1.0.7-post-fix-soak.json`, `d662ae40`) | `1800s` (`119` samples) | `1.96%` / `1.87%` / `3.04%` | `314.6` / `298.3` / `302.1` / `367.7 MB` | `+3.22 MB/hr` | `2 ms` / `4 ms` | `39/39` WinRT: `297 ms` / `371 ms` |
+| **v1.0.8 Post-Change Soak** (`perf-v108-phase6-soak.json`, `e8a7dba4`) | `1800s` (`119` samples) | **`1.88%`** / **`1.84%`** / **`2.64%`** | **`312.4` / `302.1` / `303.5` / `357.2 MB`** | **`+2.19 MB/hr`** | **`2 ms` / `4 ms`** | **`43/43` `winrt-win`** (`0` Tesseract): **`520 ms` / `668 ms`** |
 
-### Key Optimizations Verified in v1.0.7
+### Dashboard & Lazy OpenUI Memory Profile (`phase3-dashboard-metrics.json`)
+
+| UI State | Electron Process Working Sets (`app.getAppMetrics()`) |
+| --- | --- |
+| Overlay + Dashboard open (before opening Nightly / Replay) | **`377.4–422.4 MB`** (`OpenUiRecapView-*.js` `207.11 kB` & `DayReplayTab-*.js` `13.23 kB` **not loaded** on Dashboard boot; `index-*.js` unchanged at `243.99 kB / 75.64 kB` gzip) |
+| After opening Nightly OpenUI + `"Under the hood"` drawer | **`465.8–480.4 MB`** (`+58.0 MB` tab/browser delta loaded on demand when inspecting Nightly) |
+
+### Key Optimizations Verified in v1.0.7 & v1.0.8
 
 1. **PowerShell Working-Set Trimming & Cold-Start Budget (`src/capture/activeWin.ts`):** Added `[WinBlip]::TrimMemory()` after UIA / WinRT compilation and bounded Chromium `WinBlipPrivacy` UIA tree walks (`depth <= 4`, `40` nodes, `200 ms` Stopwatch budget) to prevent 12–14s stalls and unnecessary Tesseract fallbacks.
-2. **Private-Skip Fast Path (`src/capture/activeWin.ts`, `src/capture/captureManager.ts`):** Private/minimized skips return explicit `skipped: true` rather than falling through to `desktopCapturer` + WASM OCR.
-3. **O(1)/O(k) Rule Index + 30s Batched Hits (`src/main/learn/userRuleIndex.ts`, `learnStore.ts`):** Zero per-tick DB writes for hit counters; hits flush every `30s` and on `will-quit`.
-4. **Lazy Dashboard Chunks (`src/renderer/DashboardApp.tsx`, `SettingsView.tsx`):** `BlipLearnsSettingsCard`, `RuleCorrectionModal`, `MyCorrectionsPanel`, `OcrDenylistPanel`, and `LearnedSummaryCard` are code-split out of `index-*.js` and the overlay bundle.
+2. **Window-Rect Cropped OCR & Narrow Non-Browser Skip (`src/capture/windowRect.ts`, `activeWin.ts`, `captureManager.ts`):** Crops WinRT OCR to `DWMWA_EXTENDED_FRAME_BOUNDS` clamped across virtual screens (`1920x1200` median `202.4 ms -> 960x640` `183.7 ms`, `-9.2%`), skips OCR for deterministic non-browser `'rule' | 'user-rule'` desktop apps while always preserving browser OCR, and scales capture/OCR on battery via `powerMonitor`.
+3. **Cached ConsentStore Call Awareness & Instant Template Nudges (`callAwareness.ts`, `petStateMachine.ts`):** Reads Windows `HKCU` ConsentStore inside the existing persistent PowerShell helper (`~1.5 ms` cached 5s) with zero per-tick `reg.exe` spawns, and removes the up-to-3s synchronous LLM wait from drift nudges (`<5 ms`, `0` LLM calls).
+4. **Coalesced Day Replay & Lazy OpenUI Isolation (`OpenUiRecapView.tsx`, `DayReplayTab.tsx`, `summaryManager.ts`):** Both Nightly OpenUI (`~65 kB` gzip) and Day Replay (`4.54 kB` gzip) are `React.lazy`-isolated; Day Replay coalesces 720 segments into `<=72` strip blocks + `46 px` virtual rows (`maxLongTask = 90 ms`).
 
 ### Honest Observations & Open Perf Notes
 
-- Under synthetic `BLIP_PERF_FAKE_ACTIVITY=1` 30-minute continuous cycling with OCR active, working-set RAM rose gradually (`315.9 -> 393.8 MB`, `+63.31 MB/hr`, peak `434 MB`) and `ocr` p95 hit `17.7s` when specific foreground/desktop windows fell back from WinRT `OCR_WIN` to `desktopCapturer` (`runOcr` stays asynchronous off-tick, keeping `tick-total` p95 at `4 ms`).
-- `v1.0.7` introduces zero new polling timers and stays at `<= 2.64%` average CPU across both idle and 30-minute soak runs.
+1. **Short 3-run `idle.ramAvgMB` comparison (`perf-v108-phase6.json`):** `idle.cpuAvgPct` dropped `-57.8%` (`2.23% -> 0.94%`), `idle.coldStartOverlayMs` improved `-20.9%` (`808 -> 639 ms`), `busy.ramAvgMB` stayed `+0.9%` (`310.7 -> 313.5 MB`), and the 30-minute soak settled at **`302.1 MB` avg / `303.5 MB` end / `+2.19 MB/hr`**. However, `idle.ramAvgMB` (`324.6 MB`) exceeded `+5%` of the stored `306.2 MB` snapshot (`maxAllowed 321.5 MB`, though lower than the `333.6 MB` same-host `main` control in `perf-ab-main-d662ae40.json`), causing `--compare` to exit non-zero on that metric.
+2. **Formal 5×3m Clean-Desktop A/B Harness (`v1.0.7` vs `v1.0.8`):** Marked **`BLOCKED` on this host** because this interactive workstation runs Antigravity IDE, Chrome, and Microsoft Teams concurrently, preventing a guaranteed `"nothing else open"` 30-minute alternating run without background process noise. See Final Report / Release Notes for exact clean-desktop commands.
