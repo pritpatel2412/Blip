@@ -29,7 +29,17 @@ const REPLAY_CATEGORY_COLORS: Record<string, string> = {
 const PLAYBACK_DURATION_MS = 20_000;
 const ROW_HEIGHT_PX = 46;
 const VIEWPORT_HEIGHT_PX = 380;
-const OVERSCAN_ROWS = 4;
+const OVERSCAN_ROWS = 2;
+const ROW_PILL_BTN_STYLE: React.CSSProperties = {
+  padding: '3px 9px',
+  fontSize: 11,
+  fontWeight: 500,
+  borderRadius: 'var(--rounded-pill)',
+  background: 'rgba(255, 255, 255, 0.08)',
+  color: 'var(--ink)',
+  border: '1px solid rgba(255, 255, 255, 0.14)',
+  cursor: 'pointer'
+};
 
 function formatClock(ts: number): string {
   const d = new Date(ts);
@@ -144,34 +154,31 @@ const ReplayRow = React.memo<{
         <>
           <button
             type="button"
-            className="btn-secondary"
             onClick={(e) => {
               e.stopPropagation();
               onSelect(seg, 'on-goal');
             }}
-            style={{ padding: '2px 8px', fontSize: 11 }}
+            style={ROW_PILL_BTN_STYLE}
           >
             On-goal
           </button>
           <button
             type="button"
-            className="btn-secondary"
             onClick={(e) => {
               e.stopPropagation();
               onSelect(seg, 'drift');
             }}
-            style={{ padding: '2px 8px', fontSize: 11 }}
+            style={ROW_PILL_BTN_STYLE}
           >
             Off-goal
           </button>
           <button
             type="button"
-            className="btn-secondary"
             onClick={(e) => {
               e.stopPropagation();
               onSelect(seg, 'meeting');
             }}
-            style={{ padding: '2px 8px', fontSize: 11 }}
+            style={ROW_PILL_BTN_STYLE}
           >
             Meeting
           </button>
