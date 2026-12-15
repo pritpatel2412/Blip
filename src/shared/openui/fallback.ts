@@ -88,6 +88,9 @@ export function buildDeterministicOpenUiRecap(
   const actionStep = escapeOpenUiString(nextExperiment, OPENUI_CAPS.MAX_GOAL_TEXT);
 
   const lines: string[] = [];
+  const meetingMinutes = Math.max(0, Math.round(bindings.$meetingMinutes || 0));
+  const meetingCount = Math.max(0, Math.round(bindings.$meetingCount || 0));
+  const hasMeetings = meetingMinutes > 0;
   const blockIds: string[] = [];
   const statIds =
     shape === 'light-day'
@@ -97,10 +100,17 @@ export function buildDeterministicOpenUiRecap(
       : ['s1', 's2', 's3', 's4'];
 
   if (shape === 'light-day') {
-    blockIds.push('c_light', ...(bindings.$goalsTotal > 0 ? ['goals1'] : []), 'p1', 'next1');
+    blockIds.push(
+      'c_light',
+      ...(hasMeetings ? ['c_meet'] : []),
+      ...(bindings.$goalsTotal > 0 ? ['goals1'] : []),
+      'p1',
+      'next1'
+    );
   } else if (shape === 'deep-focus') {
     blockIds.push(
       ...(bindings.$timelineSegments.length > 0 ? ['tl1'] : []),
+      ...(hasMeetings ? ['c_meet'] : []),
       ...(bindings.$categoryItems.length > 0 ? ['bars1'] : []),
       ...(bindings.$goalsTotal > 0 ? ['goals1'] : []),
       'c_win',
@@ -110,6 +120,7 @@ export function buildDeterministicOpenUiRecap(
   } else if (shape === 'high-switch') {
     blockIds.push(
       'c_drift',
+      ...(hasMeetings ? ['c_meet'] : []),
       ...(bindings.$categoryItems.length > 0 ? ['bars1'] : []),
       ...(bindings.$timelineSegments.length > 0 ? ['tl1'] : []),
       ...(bindings.$goalsTotal > 0 ? ['goals1'] : []),
@@ -119,6 +130,7 @@ export function buildDeterministicOpenUiRecap(
   } else {
     blockIds.push(
       ...(bindings.$timelineSegments.length > 0 ? ['tl1'] : []),
+      ...(hasMeetings ? ['c_meet'] : []),
       ...(bindings.$categoryItems.length > 0 ? ['bars1'] : []),
       ...(bindings.$goalsTotal > 0 ? ['goals1'] : []),
       'c_win',
@@ -160,6 +172,10 @@ export function buildDeterministicOpenUiRecap(
   }
   if (blockIds.includes('c_win')) {
     lines.push(`c_win = Callout("win", "${topWin}")`);
+  }
+  if (blockIds.includes('c_meet')) {
+    const plural = meetingCount === 1 ? 'session' : 'sessions';
+    lines.push(`c_meet = Callout("neutral", "Meetings: ${meetingMinutes} min (${meetingCount} ${plural}) kept neutral toward goals.")`);
   }
   if (blockIds.includes('c_drift')) {
     lines.push(`c_drift = Callout("drift", "${driftNote}")`);

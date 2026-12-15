@@ -278,7 +278,7 @@ export class GoalManager {
       this.latestIdleResult = null;
       this.latestSmoothingState = null;
 
-      if (segment.category === 'idle') {
+      if (segment.category === 'idle' || segment.category === 'meeting' || tickCtx?.inCall) {
         return false;
       }
 
@@ -314,7 +314,8 @@ export class GoalManager {
           ? Math.max(settings.idleThresholdSec || 60, Math.round((now - (segment.start_ts || now)) / 1000))
           : 0;
 
-    let isSuppressed = false;
+    const inCallNow = Boolean(tickCtx?.inCall || segment.category === 'meeting');
+    let isSuppressed = inCallNow;
     let isAway = false;
     if (useIdleGuard) {
       const idleRes = this.idleGuard.step({
@@ -322,11 +323,11 @@ export class GoalManager {
         idleSeconds,
         isLocked: Boolean(tickCtx?.isLocked),
         isFullscreen: Boolean(tickCtx?.isFullscreen),
-        inCall: Boolean(tickCtx?.inCall),
+        inCall: inCallNow,
         idleFreezeThresholdSec: learn.idleThresholdSec
       });
       this.latestIdleResult = idleRes;
-      isSuppressed = idleRes.isSuppressed;
+      isSuppressed = isSuppressed || idleRes.isSuppressed;
       isAway = idleRes.isAway;
       if (idleRes.frozenMsThisStep > 0 && this.continuousOffGoalStart !== null) {
         this.continuousOffGoalStart = Math.min(now, this.continuousOffGoalStart + idleRes.frozenMsThisStep);
@@ -339,7 +340,8 @@ export class GoalManager {
     }
 
     if (useSmoothing) {
-      const isIdle = segment.category === 'idle' || isAway;
+      const isNeutralOrIdle = segment.category === 'idle' || segment.category === 'meeting' || inCallNow || isAway;
+      const isIdle = isNeutralOrIdle;
       const onGoal = !isIdle && this.isSegmentOnGoal(segment);
       const ruleOverride = !isIdle ? learnStore.lookupRule(segment.app, segment.title) : null;
       const isExplicitDrift =
@@ -394,7 +396,7 @@ export class GoalManager {
     }
 
     this.latestSmoothingState = null;
-    if (segment.category === 'idle' || isAway) {
+    if (segment.category === 'idle' || segment.category === 'meeting' || inCallNow || isAway) {
       return false;
     }
 

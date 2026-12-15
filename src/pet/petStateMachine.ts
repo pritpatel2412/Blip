@@ -50,6 +50,7 @@ export class PetStateMachine {
   private isThinking: boolean = false;
   private currentActivity?: ActivitySummarySnapshot;
   private lastEmitKey: string = '';
+  private bubbleExpiresAt: number = 0;
 
   constructor() {
     onDataWipe(() => this.clearCache());
@@ -241,6 +242,13 @@ export class PetStateMachine {
       label: segment.label
     };
 
+    if (this.speechBubble && this.bubbleExpiresAt > 0 && now >= this.bubbleExpiresAt) {
+      this.dismissSpeechBubble();
+      if (this.currentState === 'alert' || this.currentState === 'celebrate') {
+        this.transitionTo('idle');
+      }
+    }
+
     if (this.isThinking) {
       this.emitChange();
       return;
@@ -266,6 +274,18 @@ export class PetStateMachine {
       this.focusedSince = null;
       this.offGoalSince = null;
       this.transitionTo('sleepy');
+      return;
+    }
+
+    // 2.5 Meetings / active calls: stay calm and neutral (reuse idle pose, zero guilt or mood drop)
+    if (segment.category === 'meeting') {
+      this.focusedSince = null;
+      this.offGoalSince = null;
+      if (this.currentState !== 'celebrate' && this.currentState !== 'alert') {
+        this.transitionTo('idle');
+      } else {
+        this.emitChange();
+      }
       return;
     }
 
@@ -407,45 +427,18 @@ export class PetStateMachine {
       return false;
     }
 
-    if (this.isMeetingOrFullscreen(appName, windowTitle, isFullscreen)) {
+    if (
+      this.currentActivity?.category === 'meeting' ||
+      this.isMeetingOrFullscreen(appName, windowTitle, isFullscreen)
+    ) {
       return false;
     }
 
     this.lastNudgeTime = now;
     this.dailyNudgesCount++;
 
-    const template = getRandomNudgeTemplate();
-    let nudgeMessage = template;
-
-    // Enforce a hard 3s total budget across retries + fallback providers
-    const nudgeAbort = new AbortController();
-    const deadlineTimer = setTimeout(() => nudgeAbort.abort(), 3000);
-    if ((deadlineTimer as any).unref) (deadlineTimer as any).unref();
-    try {
-      const res: any = await llmManager.chatJSON(
-        [
-          {
-            role: 'system',
-            content:
-              'You are Blip, a warm, gentle pixel pet companion. Rephrase this nudge to be friendly, concise (under 20 words), and encouraging, never shaming.'
-          },
-          {
-            role: 'user',
-            content: `Rephrase as JSON {"nudge": "<rephrased_text>"}: "${template}"`
-          }
-        ],
-        null,
-        { model: settings.classifyModel, timeoutMs: 3000, signal: nudgeAbort.signal, payloadType: 'nudge' }
-      );
-      if (res && typeof res.nudge === 'string' && res.nudge.trim()) {
-        nudgeMessage = res.nudge.trim();
-      }
-    } catch (err) {
-      logger.debug('[Pet] Nudge LLM rephrase timed out or skipped; using template:', err);
-      nudgeMessage = template;
-    } finally {
-      clearTimeout(deadlineTimer);
-    }
+    // Instant template delivery (Phase 5.3 #3): zero network / LLM latency on nudges
+    const nudgeMessage = getRandomNudgeTemplate();
 
     this.transitionTo('alert');
     const interactiveEnabled =
@@ -481,6 +474,7 @@ export class PetStateMachine {
       this.bubbleTimeout = undefined;
     }
     this.speechBubble = undefined;
+    this.bubbleExpiresAt = 0;
     this.emitChange();
   }
 
@@ -497,10 +491,12 @@ export class PetStateMachine {
       clearTimeout(this.bubbleTimeout);
     }
     this.speechBubble = options ? { text, durationMs, ...options } : { text, durationMs };
+    this.bubbleExpiresAt = Date.now() + durationMs;
     this.emitChange();
 
     this.bubbleTimeout = setTimeout(() => {
       this.speechBubble = undefined;
+      this.bubbleExpiresAt = 0;
       if (this.currentState === 'alert' || this.currentState === 'celebrate') {
         this.transitionTo('idle');
       } else {

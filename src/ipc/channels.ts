@@ -34,6 +34,7 @@ export const IPC_CHANNELS = {
   DEMO_CHANGED: 'demo:changed',
 
   TIMELINE_GET_TODAY: 'timeline:getToday',
+  TIMELINE_GET_REPLAY: 'timeline:getReplay',
 
   SETTINGS_GET: 'settings:get',
   SETTINGS_SAVE: 'settings:save',

@@ -14,6 +14,7 @@
     "e2e": "node scripts/e2e-year-in-blips.mjs",
     "e2e:learn": "node scripts/e2e-blip-learns.mjs",
     "e2e:openui": "node scripts/e2e-openui.mjs",
+    "e2e:phase5": "node scripts/e2e-phase5.mjs",
     "start": "electron .",
     "test": "npm run build:electron && node --test --test-concurrency=4 dist-electron/tests/*.test.js",
     "dist": "npm run build && npm run rebuild && electron-builder --win",

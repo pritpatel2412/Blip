@@ -3,6 +3,7 @@ export type ActivityCategory =
   | 'learning'
   | 'writing'
   | 'communication'
+  | 'meeting'
   | 'entertainment'
   | 'social'
   | 'browsing-unknown'
@@ -84,6 +85,8 @@ export interface OpenUiHostBindings {
   $timelineSegments: OpenUiTimelineSegment[];
   $categoryItems: OpenUiCategoryItem[];
   $goals: OpenUiGoalItem[];
+  $meetingMinutes?: number;
+  $meetingCount?: number;
 }
 
 export interface OpenUiRecapMeta {
@@ -168,6 +171,8 @@ export interface AppSettings {
   pauseHotkey: string;             // default "Ctrl+Alt+P"
   launchAtLogin: boolean;          // default false
   autoCheckUpdates?: boolean;      // default true (opt-out in Onboarding/Settings)
+  callAwareness?: boolean;         // default true: local mic/cam status -> meeting neutrality & no nudges
+  batteryAware?: boolean;          // default true: slow capture/OCR intervals when on battery power
   language: string;                // default "en"
   overlayPosition?: { x: number; y: number };
   yearInBlips?: {

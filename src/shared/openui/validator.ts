@@ -53,6 +53,8 @@ export function buildAllowedNumbersSet(bindings: OpenUiHostBindings): Set<number
   addNum(bindings.$goalProgress);
   addNum(bindings.$goalsDone);
   addNum(bindings.$goalsTotal);
+  if (typeof bindings.$meetingMinutes === 'number') addNum(bindings.$meetingMinutes);
+  if (typeof bindings.$meetingCount === 'number') addNum(bindings.$meetingCount);
 
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(bindings.$dateLabel);
   if (dateMatch) {

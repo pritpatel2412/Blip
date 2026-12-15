@@ -9,7 +9,7 @@ export interface PrecedenceClassification {
   label: string;
   confidence: number;
   source: PrecedenceSource;
-  userVerdict?: 'on-goal' | 'drift';
+  userVerdict?: 'on-goal' | 'drift' | 'meeting';
   userRuleId?: string;
 }
 
@@ -45,6 +45,9 @@ export function resolveCategoryForUserRule(
   rule: UserRule,
   baseRuleCategory?: ActivityCategory | null
 ): ActivityCategory {
+  if (rule.verdict === 'meeting') {
+    return 'meeting';
+  }
   if (rule.verdict === 'on-goal') {
     if (baseRuleCategory && PRODUCTIVE_CATEGORIES.has(baseRuleCategory)) {
       return baseRuleCategory;
@@ -79,9 +82,11 @@ export function resolveUserRuleOverride(
   }
 
   const category = resolveCategoryForUserRule(matched, baseRuleCategory);
+  const verdictPrefix =
+    matched.verdict === 'meeting' ? 'Meeting' : matched.verdict === 'on-goal' ? 'On-goal' : 'Drift';
   return {
     category,
-    label: `${matched.verdict === 'on-goal' ? 'On-goal' : 'Drift'}: ${matched.matcher}`,
+    label: `${verdictPrefix}: ${matched.matcher}`,
     confidence: 1,
     source: 'user-rule',
     userVerdict: matched.verdict,

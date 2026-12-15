@@ -33,6 +33,7 @@ import ybStrings from '../strings/year-in-blips.en.json';
 import learnStrings from '../strings/blip-learns.en.json';
 
 const YearInBlipsTab = React.lazy(() => import('./activity/YearInBlipsTab'));
+const DayReplayTab = React.lazy(() => import('./replay/DayReplayTab'));
 const OpenUiRecapView = lazy(() => import('./openui/OpenUiRecapView'));
 const RuleCorrectionModal = lazy(() =>
   import('./learn/RuleCorrectionModal').then((m) => ({ default: m.RuleCorrectionModal }))
@@ -71,6 +72,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   learning: '#0099ff',
   writing: '#22c55e',
   communication: '#e2e8f0',
+  meeting: '#38bdf8',
   entertainment: '#fb923c',
   social: '#f43f5e',
   admin: '#737373',
@@ -81,6 +83,7 @@ const getCategoryColor = (cat: string) => CATEGORY_COLORS[cat] || '#666666';
 
 const DASHBOARD_TABS = [
   { id: 'timeline', label: 'Today' },
+  { id: 'replay', label: 'Replay' },
   { id: 'goals', label: 'Goals & Focus' },
   { id: 'summary', label: 'Nightly' },
   { id: 'weekly', label: 'Weekly' },
@@ -202,7 +205,7 @@ const SegmentRow = React.memo<{
 ));
 
 export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
-  const [activeTab, setActiveTab] = useState<'timeline' | 'goals' | 'summary' | 'weekly' | 'year'>('timeline');
+  const [activeTab, setActiveTab] = useState<'timeline' | 'replay' | 'goals' | 'summary' | 'weekly' | 'year'>('timeline');
   const [showYearTab, setShowYearTab] = useState<boolean>(true);
 
   const [timeline, setTimeline] = useState<{
@@ -1377,6 +1380,26 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
               )}
             </>
           )}
+          {/* TAB 1B: DAY REPLAY (lazy loaded) */}
+          {activeTab === 'replay' && (
+            <React.Suspense
+              fallback={
+                <div className="framer-card" style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                  Loading Day Replay...
+                </div>
+              }
+            >
+              <DayReplayTab
+                petProfile={petProfile}
+                onDataCorrected={() => {
+                  sigRef.current.timeline = '';
+                  sigRef.current.summary = '';
+                  void loadData(true);
+                }}
+              />
+            </React.Suspense>
+          )}
+
           {/* TAB 5: YEAR IN BLIPS (lazy loaded) */}
           {activeTab === 'year' && showYearTab && (
             <React.Suspense

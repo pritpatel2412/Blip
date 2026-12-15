@@ -139,6 +139,7 @@ export class SummaryManager {
     const aggrFromSummary: DayAggregates = {
       date: summary.date,
       total_active_ms: summary.aggregates?.total_active_ms || 0,
+      meeting_count: summary.openui?.hostBindings?.$meetingCount || 0,
       category_times: (summary.aggregates?.category_times as any) || {},
       top_apps: summary.aggregates?.top_apps || [],
       longest_focus_streak_min: summary.aggregates?.longest_focus_streak_min || 0,

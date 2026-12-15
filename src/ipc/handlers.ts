@@ -135,7 +135,11 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
     const nowMs = Date.now();
     const isFullscreen = captureManager.isLastWindowFullscreen();
-    const isInCall = petStateMachine.isMeetingOrFullscreen(ctx.segment.app, ctx.segment.title, isFullscreen);
+    const isInCall = Boolean(
+      ctx.inCall ||
+        ctx.segment.category === 'meeting' ||
+        petStateMachine.isMeetingOrFullscreen(ctx.segment.app, ctx.segment.title, isFullscreen)
+    );
     const targets = goalManager.getActiveOnGoalTargets();
     goalManager.checkSegmentDrift(ctx.segment, nowMs, {
       idleSeconds: ctx.idleSeconds,
@@ -488,6 +492,28 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     };
     timelineCache = { date: today, revision, liveKey, goalKey, value };
     return value;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.TIMELINE_GET_REPLAY, (event, dateStr?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for Day Replay.');
+    }
+    const targetDate =
+      typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : getLocalDateString();
+    const targets = goalManager.getActiveOnGoalTargets();
+    const liveSegment = targetDate === getLocalDateString() ? captureManager.getCurrentSegment() : null;
+    const stats = classifier.computeTodaySummaryFromDb(
+      targetDate,
+      targets.categories,
+      targets.apps,
+      liveSegment,
+      2500
+    );
+    return {
+      date: targetDate,
+      goalCategories: targets.categories,
+      ...stats
+    };
   });
 
   // Settings & Privacy handlers

@@ -316,6 +316,8 @@ export function buildOpenUiUserPrompt(bindings: OpenUiHostBindings, notableLabel
     goalsTotal: bindings.$goalsTotal,
     bestHour: bindings.$bestHourLabel,
     worstHour: bindings.$worstHourLabel,
+    meetingMinutes: bindings.$meetingMinutes ?? 0,
+    meetingCount: bindings.$meetingCount ?? 0,
     topSegments: bindings.$timelineSegments.slice(0, 6).map((s) => ({
       app: sanitizeUntrustedPromptText(s.label, 32),
       category: s.category,

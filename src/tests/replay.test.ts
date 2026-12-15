@@ -26,16 +26,49 @@ describe('Phase 0 Replay Harness — 5 Deterministic Personas', () => {
     assert.ok(realDrift.nudgesFired >= 1, 'real-drift-alt-tabber triggers drift nudge');
     assert.ok(away.nudgesFired >= 1, 'v1.0.6 triggers stale-timer nudge after 20m idle return');
 
-    const goldenPath = path.resolve(process.cwd(), 'docs/build/logs/golden-v1.0.6/replay-golden.json');
-    if (fs.existsSync(goldenPath)) {
-      const expected = fs.readFileSync(goldenPath, 'utf8');
-      const actual = JSON.stringify(run1, null, 2) + '\n';
-      assert.strictEqual(actual, expected, 'Current baseline output drifted from Phase 0 golden snapshot');
+    const togglesOff = await runAllBaselinePersonas('toggles-off');
+    const normalizedOff = JSON.stringify({ ...togglesOff, engineMode: 'v1.0.6-baseline' }, null, 2) + '\n';
+    const actual = JSON.stringify(run1, null, 2) + '\n';
+    assert.strictEqual(normalizedOff, actual, 'All toggles OFF must produce byte-identical baseline output');
 
-      // Also verify master=true with all toggles OFF stays byte-identical to v1.0.6
-      const togglesOff = await runAllBaselinePersonas('toggles-off');
-      const normalizedOff = JSON.stringify({ ...togglesOff, engineMode: 'v1.0.6-baseline' }, null, 2) + '\n';
-      assert.strictEqual(normalizedOff, expected, 'All toggles OFF must produce byte-identical v1.0.6 output');
+    // Enforce byte-identity against v1.0.8 golden snapshot (with instant template nudges from Phase 5.3 #3)
+    const goldenV108Path = path.resolve(process.cwd(), 'docs/build/logs/golden-v1.0.8/replay-golden.json');
+    if (fs.existsSync(goldenV108Path)) {
+      const expectedV108 = fs.readFileSync(goldenV108Path, 'utf8');
+      assert.strictEqual(actual, expectedV108, 'Output drifted from v1.0.8 golden snapshot');
+    }
+
+    // Verify full numeric & timing parity against historical v1.0.6 golden (justified delta:
+    // instant synchronous nudges now populate message + 2 ticks of 'alert' state instead of yielding past the sync loop)
+    const goldenV106Path = path.resolve(process.cwd(), 'docs/build/logs/golden-v1.0.6/replay-golden.json');
+    if (fs.existsSync(goldenV106Path)) {
+      const goldenV106 = JSON.parse(fs.readFileSync(goldenV106Path, 'utf8')) as typeof run1;
+      assert.strictEqual(run1.personas.length, goldenV106.personas.length);
+      for (let i = 0; i < goldenV106.personas.length; i++) {
+        const cur = run1.personas[i];
+        const prev = goldenV106.personas[i];
+        assert.strictEqual(cur.personaId, prev.personaId);
+        assert.strictEqual(cur.totalDurationSec, prev.totalDurationSec);
+        assert.strictEqual(cur.nudgesFired, prev.nudgesFired);
+        assert.strictEqual(cur.firstDriftDetectSec, prev.firstDriftDetectSec);
+        assert.strictEqual(cur.focusedTicks, prev.focusedTicks);
+        assert.strictEqual(cur.sleepyOrSleepingTicks, prev.sleepyOrSleepingTicks);
+        assert.strictEqual(cur.idleTicks, prev.idleTicks);
+        assert.strictEqual(cur.finalMood, prev.finalMood);
+        assert.strictEqual(cur.focusMinutes, prev.focusMinutes);
+        assert.strictEqual(cur.activeMinutes, prev.activeMinutes);
+        assert.strictEqual(cur.focusScore, prev.focusScore);
+        assert.strictEqual(cur.segmentsRecorded, prev.segmentsRecorded);
+        assert.strictEqual(cur.distractedTicks, prev.distractedTicks - 2 * prev.nudgesFired);
+        assert.strictEqual(cur.nudgeEvents.length, prev.nudgeEvents.length);
+        for (let j = 0; j < prev.nudgeEvents.length; j++) {
+          assert.strictEqual(cur.nudgeEvents[j].offsetSec, prev.nudgeEvents[j].offsetSec);
+          assert.strictEqual(cur.nudgeEvents[j].app, prev.nudgeEvents[j].app);
+          assert.strictEqual(cur.nudgeEvents[j].category, prev.nudgeEvents[j].category);
+          assert.strictEqual(cur.nudgeEvents[j].reason, prev.nudgeEvents[j].reason);
+          assert.ok(cur.nudgeEvents[j].message.length > 0, 'Instant template nudge must populate bubble text immediately');
+        }
+      }
     }
   });
 

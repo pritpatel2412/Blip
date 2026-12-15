@@ -61,6 +61,8 @@ export function buildOpenUiHostBindings(input: HostBindingsInput): OpenUiHostBin
   }));
   const goalsDone = safeGoals.filter((g) => g.done).length;
   const goalsTotal = safeGoals.length;
+  const meetingMinutes = Math.max(0, Math.round((aggr.category_times?.meeting || 0) / 60000));
+  const meetingCount = Math.max(0, Math.round(aggr.meeting_count || (meetingMinutes > 0 ? 1 : 0)));
 
   return {
     $petName: String(petName || 'Mochi').slice(0, 32),
@@ -79,7 +81,9 @@ export function buildOpenUiHostBindings(input: HostBindingsInput): OpenUiHostBin
     $worstHourLabel: formatHourHH00(aggr.worst_hour),
     $timelineSegments: timelineSegments,
     $categoryItems: categoryItems.slice(0, 8),
-    $goals: safeGoals
+    $goals: safeGoals,
+    $meetingMinutes: meetingMinutes,
+    $meetingCount: meetingCount
   };
 }
 

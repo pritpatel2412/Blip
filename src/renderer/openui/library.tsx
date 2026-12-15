@@ -24,6 +24,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   learning: '#0099ff',
   writing: '#22c55e',
   communication: '#e2e8f0',
+  meeting: '#38bdf8',
   entertainment: '#fb923c',
   social: '#f43f5e',
   'browsing-unknown': '#64748b',

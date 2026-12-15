@@ -104,6 +104,8 @@ const api = {
   },
   getWeeklyReview: (): Promise<WeeklyReviewData> => ipcRenderer.invoke('summary:getWeekly'),
   getTodayTimeline: (): Promise<TimelineResponse> => ipcRenderer.invoke('timeline:getToday'),
+  getTodayReplaySegments: (date?: string): Promise<TimelineResponse & { goalCategories?: ActivityCategory[] }> =>
+    ipcRenderer.invoke('timeline:getReplay', date),
   yearInBlips: (req: YearInBlipsIpcRequest): Promise<any> => ipcRenderer.invoke('activity:yearGraph', req),
 
   // Learn ("Blip learns you")

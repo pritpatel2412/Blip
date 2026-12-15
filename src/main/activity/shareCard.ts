@@ -476,6 +476,7 @@ const ALLOWED_RECAP_CATEGORIES: Record<string, { label: string; color: string }>
   learning: { label: 'LEARN', color: '#0099FF' },
   writing: { label: 'WRITING', color: '#22C55E' },
   communication: { label: 'COMMS', color: '#E2E8F0' },
+  meeting: { label: 'MEET', color: '#38BDF8' },
   admin: { label: 'ADMIN', color: '#737373' },
   entertainment: { label: 'BREAK', color: '#FB923C' },
   social: { label: 'SOCIAL', color: '#F43F5E' },

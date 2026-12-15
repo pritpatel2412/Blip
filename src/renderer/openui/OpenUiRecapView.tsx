@@ -44,23 +44,34 @@ class OpenUiErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBound
 const ClassicPlainRecap: React.FC<{ summary: DailySummaryData; petProfile: PetProfile }> = ({
   summary,
   petProfile
-}) => (
-  <div data-testid="openui-classic-fallback" style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
-    <div className="framer-card-featured" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-      <img
-        src={`./assets/pets/${petProfile.petId || 'cat'}/celebrate.png`}
-        alt={petProfile.name || 'Pet'}
-        style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
-      />
-      <div>
-        <div className="caption-text" style={{ marginBottom: 4 }}>
-          Note from {petProfile.name || 'Mochi'}
+}) => {
+  const meetMins =
+    summary.openui?.hostBindings?.$meetingMinutes ??
+    Math.round((summary.aggregates?.category_times?.meeting || 0) / 60000);
+  const meetCount = summary.openui?.hostBindings?.$meetingCount ?? (meetMins > 0 ? 1 : 0);
+
+  return (
+    <div data-testid="openui-classic-fallback" style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
+      <div className="framer-card-featured" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+        <img
+          src={`./assets/pets/${petProfile.petId || 'cat'}/celebrate.png`}
+          alt={petProfile.name || 'Pet'}
+          style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
+        />
+        <div>
+          <div className="caption-text" style={{ marginBottom: 4 }}>
+            Note from {petProfile.name || 'Mochi'}
+          </div>
+          <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.015em', color: 'var(--ink)' }}>
+            &ldquo;{summary.pet_message}&rdquo;
+          </p>
+          {meetMins > 0 ? (
+            <div className="caption-text tnum" style={{ marginTop: 6, color: '#38bdf8' }}>
+              Meetings: {meetMins} min ({meetCount} {meetCount === 1 ? 'session' : 'sessions'})
+            </div>
+          ) : null}
         </div>
-        <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.015em', color: 'var(--ink)' }}>
-          &ldquo;{summary.pet_message}&rdquo;
-        </p>
       </div>
-    </div>
 
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
       <div className="framer-card">
@@ -124,7 +135,8 @@ const ClassicPlainRecap: React.FC<{ summary: DailySummaryData; petProfile: PetPr
       </p>
     </div>
   </div>
-);
+  );
+};
 
 export interface OpenUiRecapViewProps {
   dailySummary: DailySummaryData | null;

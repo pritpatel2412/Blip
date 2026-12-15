@@ -790,6 +790,40 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 {ybStrings.settings.whyExplanation}
               </div>
             </div>
+
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--hairline-soft)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                  <input
+                    data-testid="toggle-call-awareness"
+                    type="checkbox"
+                    checked={settings.callAwareness !== false}
+                    onChange={(e) => handleSave({ callAwareness: e.target.checked })}
+                    style={{ width: 16, height: 16, accentColor: 'var(--accent-blue)' }}
+                  />
+                  <span style={{ fontSize: 13, fontWeight: 500 }}>Call awareness (pause nudges during calls)</span>
+                </label>
+                <div className="caption-text" style={{ fontSize: 11, marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
+                  Reads local Windows mic/camera session flags and meeting window titles to label calls as neutral Meetings and suppress drift nudges. Never reads audio, transcripts, or calendar data.
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                  <input
+                    data-testid="toggle-battery-aware"
+                    type="checkbox"
+                    checked={settings.batteryAware !== false}
+                    onChange={(e) => handleSave({ batteryAware: e.target.checked })}
+                    style={{ width: 16, height: 16, accentColor: 'var(--accent-blue)' }}
+                  />
+                  <span style={{ fontSize: 13, fontWeight: 500 }}>Battery saver profile</span>
+                </label>
+                <div className="caption-text" style={{ fontSize: 11, marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
+                  Automatically slows background capture (1.5&times;) and OCR intervals (2&times;) when unplugged on battery power.
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* SECTION 4: AUDIT & WIPE */}

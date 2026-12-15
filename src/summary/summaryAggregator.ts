@@ -4,6 +4,7 @@ import { ActivityCategory, DailySummaryData, WeeklyReviewData } from '../shared/
 export interface DayAggregates {
   date: string;
   total_active_ms: number;
+  meeting_count: number;
   category_times: Record<ActivityCategory, number>;
   top_apps: Array<{ app: string; duration_ms: number; category?: ActivityCategory }>;
   longest_focus_streak_min: number;
@@ -32,6 +33,7 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
     learning: 0,
     writing: 0,
     communication: 0,
+    meeting: 0,
     entertainment: 0,
     social: 0,
     'browsing-unknown': 0,
@@ -51,6 +53,8 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
   let lastApp = '';
   let longest_focus_streak_ms = 0;
   let current_focus_streak_ms = 0;
+  let meeting_count = 0;
+  let lastMeetingEndTs = -1;
 
   for (const seg of segments) {
     const s = Math.max(seg.start_ts, startOfDay);
@@ -61,6 +65,13 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
     const cat = (seg.category as ActivityCategory) || 'browsing-unknown';
     if (category_times[cat] !== undefined) {
       category_times[cat] += dur;
+    }
+
+    if (cat === 'meeting') {
+      if (lastMeetingEndTs < 0 || s - lastMeetingEndTs > 2 * 60_000) {
+        meeting_count++;
+      }
+      lastMeetingEndTs = e;
     }
 
     if (cat !== 'idle') {
@@ -74,10 +85,12 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
       }
       catMap.set(cat, (catMap.get(cat) || 0) + dur);
 
-      if (lastApp && lastApp !== app) {
-        context_switches++;
+      if (cat !== 'meeting') {
+        if (lastApp && lastApp !== app) {
+          context_switches++;
+        }
+        lastApp = app;
       }
-      lastApp = app;
 
       const hour = new Date(s).getHours();
       if (['coding', 'writing', 'learning'].includes(cat)) {
@@ -87,9 +100,11 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
           longest_focus_streak_ms = current_focus_streak_ms;
         }
       } else {
-        current_focus_streak_ms = 0;
-        if (['entertainment', 'social'].includes(cat)) {
-          hourlyDistractedMs[hour] += dur;
+        if (cat !== 'meeting') {
+          current_focus_streak_ms = 0;
+          if (['entertainment', 'social'].includes(cat)) {
+            hourlyDistractedMs[hour] += dur;
+          }
         }
       }
 
@@ -159,6 +174,7 @@ export function aggregateDaySegments(dateStr: string): DayAggregates {
   return {
     date: dateStr,
     total_active_ms,
+    meeting_count,
     category_times,
     top_apps,
     longest_focus_streak_min: Math.round(longest_focus_streak_ms / 60000),

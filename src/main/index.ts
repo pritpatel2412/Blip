@@ -417,7 +417,10 @@ function registerGlobalShortcuts(pauseHotkey?: string) {
 }
 
 function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
-  if (updated.captureIntervalSec !== prev.captureIntervalSec) {
+  if (
+    updated.captureIntervalSec !== prev.captureIntervalSec ||
+    (updated.batteryAware !== false) !== (prev.batteryAware !== false)
+  ) {
     captureManager.restart();
   }
   if (JSON.stringify(updated.blocklist) !== JSON.stringify(prev.blocklist)) {
