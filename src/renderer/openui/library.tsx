@@ -67,7 +67,7 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
             <img
               src={`./assets/pets/${petId || 'cat'}/idle.png`}
               alt={String(props.petName || 'Blip')}
-              style={{ width: 40, height: 40, imageRendering: 'auto' }}
+              style={{ width: 40, height: 40, imageRendering: 'pixelated' }}
             />
           </div>
           <div>
@@ -412,7 +412,7 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
           <img
             src={`./assets/pets/${petId || 'cat'}/celebrate.png`}
             alt="Buddy reaction"
-            style={{ width: 46, height: 46, imageRendering: 'auto' }}
+            style={{ width: 46, height: 46, imageRendering: 'pixelated' }}
           />
         </div>
         <div>

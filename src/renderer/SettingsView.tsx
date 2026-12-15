@@ -803,7 +803,7 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                   />
                   <span style={{ fontSize: 13, fontWeight: 500 }}>Call awareness (pause nudges during calls)</span>
                 </label>
-                <div className="caption-text" style={{ fontSize: 11, marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
+                <div className="caption-text" style={{ marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
                   Reads local Windows mic/camera session flags and meeting window titles to label calls as neutral Meetings and suppress drift nudges. Never reads audio, transcripts, or calendar data.
                 </div>
               </div>
@@ -819,7 +819,7 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                   />
                   <span style={{ fontSize: 13, fontWeight: 500 }}>Battery saver profile</span>
                 </label>
-                <div className="caption-text" style={{ fontSize: 11, marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
+                <div className="caption-text" style={{ marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
                   Automatically slows background capture (1.5&times;) and OCR intervals (2&times;) when unplugged on battery power.
                 </div>
               </div>
@@ -935,7 +935,7 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
           </div>
 
           {(devUnlocked || demoActive) && (
-            <div className="framer-card" data-testid="dev-settings-panel" style={{ padding: 28 }}>
+            <div className="framer-card" data-testid="dev-settings-panel" style={{ padding: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
                 <div>
                   <h3 className="headline-sm" style={{ marginBottom: 4 }}>

@@ -541,28 +541,17 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         overflow: 'hidden'
       }}
     >
-      {/* Top Sticky Nav (56px Framer bar) */}
-      <header
-        style={{
-          height: 60,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 24px',
-          background: 'var(--canvas)',
-          borderBottom: '1px solid var(--hairline-soft)',
-          flexShrink: 0
-        }}
-      >
+      {/* Top Sticky Nav (60px Framer bar, responsive at 150%-200% scaling) */}
+      <header className="framer-dashboard-header">
         {/* Left: Blip Brand & Companion Identity */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
           <img
             src="./assets/brand/blip-logo.png"
             alt="Blip"
             title="Blip — Your tiny workday buddy"
             style={{ width: 28, height: 28, borderRadius: 7, flexShrink: 0 }}
           />
-          <div style={{ width: 1, height: 20, background: 'var(--hairline-soft)' }} />
+          <div style={{ width: 1, height: 20, background: 'var(--hairline-soft)', flexShrink: 0 }} />
           <div
             style={{
               width: 36,
@@ -573,18 +562,19 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              overflow: 'hidden'
+              overflow: 'hidden',
+              flexShrink: 0
             }}
           >
             <img
               src={`./assets/pets/${petProfile.petId || 'cat'}/${petState}.png`}
               alt={petState}
-              style={{ width: 30, height: 30, imageRendering: 'auto' }}
+              style={{ width: 30, height: 30, imageRendering: 'pixelated' }}
             />
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
               <span style={{ fontWeight: 600, fontSize: 14, letterSpacing: '-0.02em' }}>{petProfile.name}</span>
               <span
                 className="tnum"
@@ -595,12 +585,14 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                   color: 'var(--ink)',
                   padding: '2px 8px',
                   borderRadius: 'var(--rounded-pill)',
-                  border: '1px solid var(--hairline-soft)'
+                  border: '1px solid var(--hairline-soft)',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
                 }}
               >
                 Lv.{petProfile.level} · {petProfile.xp} XP
               </span>
-              <span className="caption-text" style={{ textTransform: 'capitalize' }}>
+              <span className="caption-text" style={{ textTransform: 'capitalize', flexShrink: 0 }}>
                 {petState}
               </span>
             </div>
@@ -608,17 +600,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         </div>
 
         {/* Center: Framer Pill Tab Switcher (Surface lift = selected) */}
-        <nav
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            background: 'var(--canvas)',
-            padding: 4,
-            borderRadius: 'var(--rounded-pill)',
-            border: '1px solid var(--hairline-soft)'
-          }}
-        >
+        <nav className="framer-dashboard-nav">
           {DASHBOARD_TABS.filter((tab) => tab.id !== 'year' || showYearTab).map((tab) => {
             const selected = activeTab === tab.id;
             return (
@@ -646,7 +628,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         </nav>
 
         {/* Right: Pill CTAs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <button
             onClick={togglePause}
             className="btn-secondary"
@@ -781,7 +763,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                     <img
                       src={`./assets/pets/${petProfile.petId || 'cat'}/${petState}.png`}
                       alt={petState}
-                      style={{ width: 92, height: 92, imageRendering: 'auto' }}
+                      style={{ width: 92, height: 92, imageRendering: 'pixelated' }}
                     />
                   </div>
                 </div>

@@ -30,14 +30,24 @@ const PLAYBACK_DURATION_MS = 20_000;
 const ROW_HEIGHT_PX = 46;
 const VIEWPORT_HEIGHT_PX = 380;
 const OVERSCAN_ROWS = 2;
-const ROW_PILL_BTN_STYLE: React.CSSProperties = {
-  padding: '3px 9px',
+const ROW_ACTION_PRIMARY_STYLE: React.CSSProperties = {
+  padding: '3px 10px',
   fontSize: 11,
   fontWeight: 500,
   borderRadius: 'var(--rounded-pill)',
-  background: 'rgba(255, 255, 255, 0.08)',
+  background: 'var(--surface-2)',
   color: 'var(--ink)',
-  border: '1px solid rgba(255, 255, 255, 0.14)',
+  border: '1px solid var(--hairline-soft)',
+  cursor: 'pointer'
+};
+const ROW_ACTION_MUTED_STYLE: React.CSSProperties = {
+  padding: '3px 10px',
+  fontSize: 11,
+  fontWeight: 500,
+  borderRadius: 'var(--rounded-pill)',
+  background: 'var(--canvas)',
+  color: 'var(--ink-muted)',
+  border: '1px solid var(--hairline-soft)',
   cursor: 'pointer'
 };
 
@@ -109,7 +119,7 @@ const ReplayRow = React.memo<{
       cursor: 'pointer'
     }}
   >
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
       <span
         aria-hidden
         style={{
@@ -120,17 +130,13 @@ const ReplayRow = React.memo<{
           flexShrink: 0
         }}
       />
-      <span className="caption-text tnum" style={{ flexShrink: 0, minWidth: 42 }}>
-        {formatClock(seg.start_ts)}
-      </span>
       <span
         style={{
           fontSize: 11,
           fontWeight: 500,
-          padding: '2px 8px',
+          padding: '3px 9px',
           borderRadius: 'var(--rounded-pill)',
-          background: 'var(--canvas)',
-          border: '1px solid var(--hairline-soft)',
+          background: 'var(--surface-2)',
           color: 'var(--ink)',
           textTransform: 'capitalize',
           flexShrink: 0
@@ -149,16 +155,16 @@ const ReplayRow = React.memo<{
       </span>
     </div>
 
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
       {seg.category !== 'idle' && (
-        <>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onSelect(seg, 'on-goal');
             }}
-            style={ROW_PILL_BTN_STYLE}
+            style={ROW_ACTION_PRIMARY_STYLE}
           >
             On-goal
           </button>
@@ -168,7 +174,7 @@ const ReplayRow = React.memo<{
               e.stopPropagation();
               onSelect(seg, 'drift');
             }}
-            style={ROW_PILL_BTN_STYLE}
+            style={ROW_ACTION_MUTED_STYLE}
           >
             Off-goal
           </button>
@@ -178,14 +184,17 @@ const ReplayRow = React.memo<{
               e.stopPropagation();
               onSelect(seg, 'meeting');
             }}
-            style={ROW_PILL_BTN_STYLE}
+            style={ROW_ACTION_MUTED_STYLE}
           >
             Meeting
           </button>
-        </>
+        </div>
       )}
-      <span className="caption-text tnum" style={{ minWidth: 36, textAlign: 'right' }}>
+      <span className="tnum" style={{ fontSize: 13, fontWeight: 500, color: 'var(--ink)', minWidth: 34, textAlign: 'right' }}>
         {formatDurationMin(seg.start_ts, seg.end_ts)}
+      </span>
+      <span className="tnum caption-text" style={{ minWidth: 40, textAlign: 'right' }}>
+        {formatClock(seg.start_ts)}
       </span>
     </div>
   </div>
@@ -386,7 +395,7 @@ export const DayReplayTab: React.FC<DayReplayTabProps> = ({ petProfile, onDataCo
         <img
           src={`./assets/pets/${petProfile.petId || 'cat'}/idle.png`}
           alt={petProfile.name}
-          style={{ width: 64, height: 64, imageRendering: 'auto' }}
+          style={{ width: 64, height: 64, imageRendering: 'pixelated' }}
         />
         <h3 className="headline-sm">Nothing recorded today yet</h3>
         <p className="caption-text" style={{ maxWidth: 420, lineHeight: 1.5 }}>
@@ -420,7 +429,7 @@ export const DayReplayTab: React.FC<DayReplayTabProps> = ({ petProfile, onDataCo
                 data-pose={petPose}
                 src={`./assets/pets/${petProfile.petId || 'cat'}/${petPose}.png`}
                 alt={`${petProfile.name} ${petPose}`}
-                style={{ width: 46, height: 46, imageRendering: 'auto' }}
+                style={{ width: 46, height: 46, imageRendering: 'pixelated' }}
               />
             </div>
 
@@ -558,6 +567,14 @@ export const DayReplayTab: React.FC<DayReplayTabProps> = ({ petProfile, onDataCo
           }}
           style={{ width: '100%', accentColor: 'var(--accent-blue)', cursor: 'pointer' }}
         />
+        <div
+          className="caption-text tnum"
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: -10 }}
+        >
+          <span>{formatClock(dayStartTs)}</span>
+          <span>Click any bar or row below to adjust</span>
+          <span>{formatClock(dayEndTs)}</span>
+        </div>
 
         {activeSeg && activeSeg.category !== 'idle' && (
           <div
@@ -566,13 +583,13 @@ export const DayReplayTab: React.FC<DayReplayTabProps> = ({ petProfile, onDataCo
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 10,
-              paddingTop: 6,
+              paddingTop: 10,
               borderTop: '1px solid var(--hairline-soft)',
               flexWrap: 'wrap'
             }}
           >
             <span className="caption-text">
-              Quick fix for <strong>{activeSeg.app}</strong> (reuses &ldquo;My corrections&rdquo; &amp; updates today):
+              Teach Blip how to classify <strong style={{ color: 'var(--ink)' }}>{activeSeg.app}</strong>:
             </span>
             <div style={{ display: 'flex', gap: 6 }}>
               <button

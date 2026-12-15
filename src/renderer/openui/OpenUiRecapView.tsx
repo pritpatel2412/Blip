@@ -56,7 +56,7 @@ const ClassicPlainRecap: React.FC<{ summary: DailySummaryData; petProfile: PetPr
         <img
           src={`./assets/pets/${petProfile.petId || 'cat'}/celebrate.png`}
           alt={petProfile.name || 'Pet'}
-          style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
+          style={{ width: 52, height: 52, imageRendering: 'pixelated', flexShrink: 0 }}
         />
         <div>
           <div className="caption-text" style={{ marginBottom: 4 }}>
@@ -618,7 +618,7 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
                   border: '1px solid var(--hairline-soft)',
                   borderRadius: 'var(--rounded-md)',
                   fontFamily: "'Cascadia Mono', 'Consolas', 'Courier New', monospace",
-                  fontSize: 11.5,
+                  fontSize: 12,
                   lineHeight: 1.55,
                   color: 'var(--ink)',
                   whiteSpace: 'pre-wrap',

@@ -20,7 +20,7 @@
 | Animation FPS | `~60 fps` (`>= 57 fps`) | `60.8 fps` | `60.7 fps` | **`60.7 fps`** | — | **PASS** |
 | Capture tick total p95 | `< 5 ms` | — | `4 ms` | **`11–13 ms`** busy / `0` idle | **`4 ms`** (`2 ms` p50) | **PASS (soak)** |
 | User-rule O(1)/O(k) lookup (300 rules) | `< 0.05 ms` p95 | — | `< 0.05 ms` | `< 0.05 ms` (`userRules.test.ts`) | `< 0.05 ms` | **PASS** |
-| Day Replay 12h longtask (`720` segments) | `< 100 ms` | — | — | **`79 ms`** (`e2e-phase5.mjs`) | — | **PASS** |
+| Day Replay 12h longtask (`720` segments) | `< 100 ms` | — | — | **`55 ms`** (`e2e-phase5.mjs`) | — | **PASS** |
 
 ---
 
@@ -37,7 +37,7 @@
 
 | UI State | Electron Process Working Sets (`app.getAppMetrics()`) |
 | --- | --- |
-| Overlay + Dashboard open (before opening Nightly / Replay) | **`377.4–422.4 MB`** (`OpenUiRecapView-*.js` `207.11 kB` & `DayReplayTab-*.js` `13.27 kB` **not loaded** on Dashboard boot; `index-*.js` unchanged at `243.99 kB / 75.64 kB` gzip) |
+| Overlay + Dashboard open (before opening Nightly / Replay) | **`377.4–422.4 MB`** (`OpenUiRecapView-*.js` `207.12 kB` & `DayReplayTab-*.js` `13.77 kB` **not loaded** on Dashboard boot; `index-*.js` unchanged at `243.99 kB / 75.64 kB` gzip) |
 | After opening Nightly OpenUI + `"Under the hood"` drawer | **`465.8–480.4 MB`** (`+58.0 MB` tab/browser delta loaded on demand when inspecting Nightly) |
 
 ### Key Optimizations Verified in v1.0.7 & v1.0.8
@@ -45,7 +45,7 @@
 1. **PowerShell Working-Set Trimming & Cold-Start Budget (`src/capture/activeWin.ts`):** Added `[WinBlip]::TrimMemory()` after UIA / WinRT compilation and bounded Chromium `WinBlipPrivacy` UIA tree walks (`depth <= 4`, `40` nodes, `200 ms` Stopwatch budget) to prevent 12–14s stalls and unnecessary Tesseract fallbacks.
 2. **Window-Rect Cropped OCR & Narrow Non-Browser Skip (`src/capture/windowRect.ts`, `activeWin.ts`, `captureManager.ts`):** Crops WinRT OCR to `DWMWA_EXTENDED_FRAME_BOUNDS` clamped across virtual screens (`1920x1200` median `202.4 ms -> 960x640` `183.7 ms`, `-9.2%`), skips OCR for deterministic non-browser `'rule' | 'user-rule'` desktop apps while always preserving browser OCR, and scales capture/OCR on battery via `powerMonitor`.
 3. **Cached ConsentStore Call Awareness & Instant Template Nudges (`callAwareness.ts`, `petStateMachine.ts`):** Reads Windows `HKCU` ConsentStore inside the existing persistent PowerShell helper (`~1.5 ms` cached 5s) with zero per-tick `reg.exe` spawns, and removes the up-to-3s synchronous LLM wait from drift nudges (`<5 ms`, `0` LLM calls).
-4. **Coalesced Day Replay & Lazy OpenUI Isolation (`OpenUiRecapView.tsx`, `DayReplayTab.tsx`, `summaryManager.ts`):** Both Nightly OpenUI (`~65 kB` gzip) and Day Replay (`4.58 kB` gzip) are `React.lazy`-isolated; Day Replay coalesces 720 segments into `<=72` strip blocks + flat `46 px` virtual rows with no `backdrop-filter` blur passes (`maxLongTask = 79 ms`).
+4. **Coalesced Day Replay & Lazy OpenUI Isolation (`OpenUiRecapView.tsx`, `DayReplayTab.tsx`, `summaryManager.ts`):** Both Nightly OpenUI (`65.09 kB` gzip) and Day Replay (`4.60 kB` gzip) are `React.lazy`-isolated; Day Replay coalesces 720 segments into `<=72` strip blocks + flat `46 px` virtual rows with no `backdrop-filter` blur passes (`maxLongTask = 55 ms`).
 
 ### Honest Observations & Open Perf Notes
 
