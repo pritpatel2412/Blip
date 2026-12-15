@@ -23,6 +23,7 @@ import {
   ActivityCategory,
   HourlyFocusPoint,
   CategoryBreakdownItem,
+  DemoModeState,
   UpdateStatus
 } from '../shared/types';
 import type { ApplyCorrectionResult, UserRuleVerdict } from '../shared/learn/types';
@@ -248,6 +249,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const [segmentRenderLimit, setSegmentRenderLimit] = useState(40);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [canCorrectRows, setCanCorrectRows] = useState<boolean>(true);
+  const [demoStatus, setDemoStatus] = useState<DemoModeState>({ active: false });
   const [correctionTarget, setCorrectionTarget] = useState<{
     seg: ActivitySegment;
     verdict: UserRuleVerdict;
@@ -383,6 +385,16 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       setUpdateStatus(s);
     });
 
+    window.electronAPI.getDemoStatus?.().then((ds) => {
+      if (ds) setDemoStatus(ds);
+    });
+    const unsubDemo = window.electronAPI.onDemoModeChange?.((ds) => {
+      setDemoStatus(ds);
+      sigRef.current = { timeline: '', goals: '', focus: '', summary: '', weekly: '', paused: '' };
+      firstDataLoadLogged.current = false;
+      void loadData(true);
+    });
+
     // Perf instrumentation: report long tasks + first data-ready time
     let longTaskObs: PerformanceObserver | null = null;
     try {
@@ -402,6 +414,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       unsubPet();
       if (unsubUpdate) unsubUpdate();
       if (unsubLearn) unsubLearn();
+      if (unsubDemo) unsubDemo();
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (longTaskObs) longTaskObs.disconnect();
     };
@@ -1285,6 +1298,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
               <OpenUiRecapView
                 dailySummary={dailySummary}
                 petProfile={petProfile}
+                isDemoMode={demoStatus.active}
                 onSummaryUpdated={(next) => {
                   sigRef.current.summary = `${next.date}|${next.headline}|${next.is_catchup ? 1 : 0}|${next.openui?.generatedAtTs || 0}|${next.openui?.status || ''}`;
                   setDailySummary(next);
@@ -1377,6 +1391,42 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
           )}
         </div>
       </main>
+      {demoStatus.active ? (
+        <footer
+          data-testid="demo-mode-footer"
+          style={{
+            height: 34,
+            flexShrink: 0,
+            padding: '0 24px',
+            background: 'var(--surface-1)',
+            borderTop: '1px solid var(--hairline-soft)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            fontSize: 12,
+            color: 'var(--ink-muted)'
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span
+              aria-hidden
+              style={{ width: 7, height: 7, borderRadius: '50%', background: '#FF6B4A', flexShrink: 0 }}
+            />
+            <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>Demo data</strong>
+            <span>&middot; Synthetic workday loaded in memory (real database untouched)</span>
+          </span>
+          <button
+            type="button"
+            data-testid="exit-demo-btn"
+            onClick={() => void window.electronAPI.setDemoMode?.(false)}
+            className="btn-secondary"
+            style={{ fontSize: 11, padding: '3px 10px' }}
+          >
+            Exit Demo
+          </button>
+        </footer>
+      ) : null}
     </div>
   );
 };

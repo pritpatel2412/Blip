@@ -2,6 +2,7 @@ import React, { createContext, useContext } from 'react';
 import { Check, Sparkles, ArrowRight, CircleCheck, Info } from 'lucide-react';
 import { useTriggerAction } from '@openuidev/react-lang';
 import { createOpenUiRecapLibrary } from '../../shared/openui/spec';
+import { getPetThemeColors } from '../../shared/petPalettes';
 import type {
   OpenUiCategoryItem,
   OpenUiGoalItem,
@@ -34,6 +35,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   RecapHeader: ({ props }) => {
     const { petId } = useContext(OpenUiRecapThemeContext);
+    const { accent } = getPetThemeColors(petId);
     return (
       <div
         data-openui-component="RecapHeader"
@@ -53,8 +55,8 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
               width: 48,
               height: 48,
               borderRadius: 'var(--rounded-md)',
-              background: 'rgba(5, 5, 7, 0.35)',
-              border: '1px solid var(--hairline)',
+              background: 'rgba(5, 5, 7, 0.4)',
+              border: `1px solid ${accent}44`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -85,9 +87,21 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
             background: 'var(--canvas)',
             border: '1px solid var(--hairline-soft)',
             borderRadius: 'var(--rounded-pill)',
-            padding: '5px 12px'
+            padding: '5px 12px',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 7
           }}
         >
+          <span
+            aria-hidden
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: '50%',
+              background: accent
+            }}
+          />
           Mood · {String(props.mood || 'Steady')}
         </span>
       </div>
@@ -95,7 +109,10 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
   },
 
   StatTile: ({ props }) => {
+    const { petId } = useContext(OpenUiRecapThemeContext);
+    const { accent } = getPetThemeColors(petId);
     const valStr = props.value === null || props.value === undefined ? '0' : String(props.value);
+    const isScoreTile = String(props.label || '').toLowerCase().includes('score');
     return (
       <div
         data-openui-component="StatTile"
@@ -107,9 +124,19 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
           minWidth: 0
         }}
       >
-        <div className="caption-text">{String(props.label || '')}</div>
+        <div className="caption-text" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {isScoreTile ? (
+            <span
+              aria-hidden
+              style={{ width: 6, height: 6, borderRadius: '50%', background: accent, flexShrink: 0 }}
+            />
+          ) : null}
+          <span>{String(props.label || '')}</span>
+        </div>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginTop: 8 }}>
-          <span className="display-lg tnum">{valStr}</span>
+          <span className="display-lg tnum" style={isScoreTile ? { color: accent } : undefined}>
+            {valStr}
+          </span>
           {props.unit ? (
             <span
               className="tnum"
@@ -361,20 +388,39 @@ export const openuiRecapLibrary = createOpenUiRecapLibrary<React.ReactNode>({
 
   PetSays: ({ props }) => {
     const { petId } = useContext(OpenUiRecapThemeContext);
+    const { accent } = getPetThemeColors(petId);
     return (
       <div
         data-openui-component="PetSays"
         className="framer-card-featured"
         style={{ display: 'flex', alignItems: 'center', gap: 16 }}
       >
-        <img
-          src={`./assets/pets/${petId || 'cat'}/celebrate.png`}
-          alt="Buddy reaction"
-          style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
-        />
+        <div
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: 'var(--rounded-md)',
+            background: 'rgba(5, 5, 7, 0.36)',
+            border: `1px solid ${accent}38`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}
+        >
+          <img
+            src={`./assets/pets/${petId || 'cat'}/celebrate.png`}
+            alt="Buddy reaction"
+            style={{ width: 46, height: 46, imageRendering: 'auto' }}
+          />
+        </div>
         <div>
-          <div className="caption-text" style={{ marginBottom: 4 }}>
-            Note from your buddy
+          <div className="caption-text" style={{ marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span
+              aria-hidden
+              style={{ width: 6, height: 6, borderRadius: '50%', background: accent, flexShrink: 0 }}
+            />
+            <span>Note from your buddy</span>
           </div>
           <p
             style={{

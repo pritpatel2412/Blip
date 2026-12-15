@@ -7,7 +7,9 @@ import { openWritableSqlite } from './e2e-sqlite.mjs';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
 const screensDir = path.join(rootDir, 'docs', 'build', 'screens', 'phase-2');
+const phase4ScreensDir = path.join(rootDir, 'docs', 'build', 'screens', 'phase-4');
 fs.mkdirSync(screensDir, { recursive: true });
+fs.mkdirSync(phase4ScreensDir, { recursive: true });
 
 function localDateStr(d = new Date()) {
   const y = d.getFullYear();
@@ -252,8 +254,8 @@ async function createSeededDb(dbPath, opts = {}) {
   return { today, tomorrow: nextLocalDateStr() };
 }
 
-async function launchDashboard(userDataDir) {
-  const env = { ...process.env };
+async function launchDashboard(userDataDir, extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({
     args: [rootDir, `--user-data-dir=${userDataDir}`],
@@ -473,8 +475,107 @@ async function run() {
     } catch {}
   }
 
+  // Scenario 5: BLIP_DEMO=1 isolated demo workday, "Demo data" badge/footer, Recap Share Card PNG export
+  const dir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-openui-e2e-demo-'));
+  try {
+    const sentinelDbPath = path.join(dir5, 'blip.db');
+    await createSeededDb(sentinelDbPath, { petId: 'dragon', petName: 'REAL_USER_DB_PET' });
+    const beforeSentinel = fs.readFileSync(sentinelDbPath);
+
+    const { app, dashWin } = await launchDashboard(dir5, { BLIP_DEMO: '1' });
+    dashWin.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+        console.error('[E2E Demo Browser Error]', msg.text());
+      }
+    });
+
+    await dashWin.getByTestId('demo-mode-footer').waitFor({ state: 'visible', timeout: 10000 });
+    const footerText = await dashWin.getByTestId('demo-mode-footer').textContent();
+    assert.ok(footerText?.includes('Demo data'));
+
+    await dashWin.getByRole('button', { name: 'Nightly' }).click();
+    await dashWin.getByTestId('openui-demo-pill').waitFor({ state: 'visible', timeout: 10000 });
+    await dashWin.locator('[data-openui-component="RecapLayout"]').waitFor({ state: 'visible', timeout: 10000 });
+    const recapText = await dashWin.getByTestId('openui-rendered-pane').textContent();
+    assert.ok(recapText?.includes('Ship the landing page'), 'Demo recap must show synthetic demo goal');
+    assert.equal(recapText?.includes('REAL_USER_DB_PET'), false, 'Real DB pet must stay untouched in BLIP_DEMO=1');
+
+    await dashWin.screenshot({ path: path.join(phase4ScreensDir, 'nightly-demo-mode.png') });
+
+    // Mock Electron save dialog and verify Nightly Recap PNG Share Card export
+    const shareCardOut = path.join(phase4ScreensDir, 'recap-share-card.png');
+    await app.evaluate(async ({ dialog }, outPath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: outPath });
+    }, shareCardOut);
+    await dashWin.getByTestId('openui-export-png-btn').click();
+    await dashWin.getByTestId('tomorrow-step-toast').waitFor({ state: 'visible', timeout: 10000 });
+    const toastMsg = await dashWin.getByTestId('tomorrow-step-toast').textContent();
+    assert.ok(toastMsg?.includes('Saved Nightly Recap PNG card'));
+    assert.ok(fs.existsSync(shareCardOut), 'Recap share PNG must exist on disk');
+    const cardBytes = fs.readFileSync(shareCardOut);
+    assert.equal(cardBytes.readUInt32BE(0), 0x89504e47, 'Exported recap share card must be valid PNG');
+    assert.ok(cardBytes.length > 1500);
+
+    // Also verify 200%-equivalent compact viewport clipping on demo screen
+    await dashWin.setViewportSize({ width: 840, height: 640 });
+    await dashWin.screenshot({ path: path.join(phase4ScreensDir, 'nightly-demo-200pct.png') });
+
+    const afterSentinel = fs.readFileSync(sentinelDbPath);
+    assert.equal(Buffer.compare(beforeSentinel, afterSentinel), 0, 'BLIP_DEMO=1 must NEVER touch blip.db');
+
+    await app.close();
+    console.log('E2E Scenario 5 (BLIP_DEMO=1 + Framer demo recap + Share PNG export): PASS');
+  } finally {
+    try {
+      fs.rmSync(dir5, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+    } catch {}
+  }
+
+  // Scenario 6: Settings 5-click Developer unlock -> toggle Demo Mode ON/OFF -> restore real DB cleanly
+  const dir6 = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-openui-e2e-dev-toggle-'));
+  try {
+    await createSeededDb(path.join(dir6, 'blip.db'), { seedValidSummaryRow: true });
+    const { app, dashWin } = await launchDashboard(dir6);
+    dashWin.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+        console.error('[E2E Settings Demo Toggle Error]', msg.text());
+      }
+    });
+
+    await dashWin.getByTitle('Settings').click();
+    await dashWin.getByTestId('about-version-pill').waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await dashWin.getByTestId('dev-settings-panel').count(), 0);
+
+    for (let i = 0; i < 5; i++) {
+      await dashWin.getByTestId('about-version-pill').click();
+    }
+    await dashWin.getByTestId('dev-settings-panel').waitFor({ state: 'visible', timeout: 5000 });
+    await dashWin.getByTestId('dev-settings-panel').scrollIntoViewIfNeeded();
+    await dashWin.getByTestId('demo-mode-toggle').click();
+    await dashWin.waitForTimeout(200);
+    await dashWin.screenshot({ path: path.join(phase4ScreensDir, 'settings-developer-demo.png') });
+    await dashWin.getByRole('button', { name: 'Dashboard' }).click();
+
+    await dashWin.getByTestId('demo-mode-footer').waitFor({ state: 'visible', timeout: 10000 });
+    await dashWin.getByTestId('exit-demo-btn').click();
+    await dashWin.getByTestId('demo-mode-footer').waitFor({ state: 'detached', timeout: 10000 });
+
+    await dashWin.getByRole('button', { name: 'Nightly' }).click();
+    const restoredPane = await dashWin.getByTestId('openui-rendered-pane').textContent();
+    assert.ok(restoredPane?.includes('Ship Phase 2 OpenUI recap'), 'Exiting Demo Mode must restore real user DB');
+
+    await app.close();
+    console.log('E2E Scenario 6 (Settings 5-click Developer unlock & Demo Mode roundtrip): PASS');
+  } finally {
+    try {
+      fs.rmSync(dir6, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+    } catch {}
+  }
+
   assert.equal(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join('; ')}`);
-  console.log('All Phase 3 OpenUI E2E scenarios PASSED.');
+  console.log('All Phase 4 OpenUI E2E scenarios PASSED.');
 }
 
 run().catch((err) => {

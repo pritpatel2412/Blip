@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Code2, Play, Sparkles, Check, AlertCircle, Zap } from 'lucide-react';
+import { Code2, Play, Sparkles, Check, AlertCircle, Zap, Share2 } from 'lucide-react';
 import { Renderer } from '@openuidev/react-lang';
 import type { DailySummaryData, OpenUiStreamEvent, PetProfile } from '../../shared/types';
 import { OPENUI_CAPS } from '../../shared/openui/spec';
@@ -129,12 +129,14 @@ const ClassicPlainRecap: React.FC<{ summary: DailySummaryData; petProfile: PetPr
 export interface OpenUiRecapViewProps {
   dailySummary: DailySummaryData | null;
   petProfile: PetProfile;
+  isDemoMode?: boolean;
   onSummaryUpdated: (summary: DailySummaryData) => void;
 }
 
 export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
   dailySummary,
   petProfile,
+  isDemoMode = false,
   onSummaryUpdated
 }) => {
   const [showUnderHood, setShowUnderHood] = useState(false);
@@ -148,6 +150,7 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
   const [stepToast, setStepToast] = useState<string | null>(null);
   const [savedNextStep, setSavedNextStep] = useState<string | null>(null);
   const [showWhy, setShowWhy] = useState(false);
+  const [exportingCard, setExportingCard] = useState(false);
 
   const activeRequestIdRef = useRef<string | null>(null);
   const replayTimerRef = useRef<number | null>(null);
@@ -305,6 +308,27 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
     }
   };
 
+  const handleExportCard = async () => {
+    if (!dailySummary || isStreaming || exportingCard) return;
+    setExportingCard(true);
+    setStatusError(null);
+    try {
+      const res = await window.electronAPI.exportRecapShareCard?.(dailySummary.date);
+      if (res?.saved && res.filePath) {
+        const fileName = res.filePath.split(/[\\/]/).pop() || res.filePath;
+        setStepToast(`Saved Nightly Recap PNG card: ${fileName}`);
+        if (toastTimerRef.current !== null) {
+          window.clearTimeout(toastTimerRef.current);
+        }
+        toastTimerRef.current = window.setTimeout(() => setStepToast(null), 5000);
+      }
+    } catch (err: any) {
+      setStatusError(err?.message || 'Could not export share card.');
+    } finally {
+      setExportingCard(false);
+    }
+  };
+
   const themeValue = useMemo(
     () => ({
       petId: petProfile.petId || 'cat',
@@ -346,6 +370,22 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
                 ? `${dailySummary.date}${dailySummary.is_catchup ? ' · Catch-up' : ''}`
                 : 'Nightly Review'}
             </span>
+            {isDemoMode ? (
+              <span
+                data-testid="openui-demo-pill"
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  padding: '3px 10px',
+                  borderRadius: 'var(--rounded-pill)',
+                  background: 'rgba(255, 107, 74, 0.25)',
+                  border: '1px solid rgba(255, 173, 145, 0.45)',
+                  color: '#ffffff'
+                }}
+              >
+                Demo data
+              </span>
+            ) : null}
             {dailySummary?.openui ? (
               <span
                 data-testid="openui-status-badge"
@@ -417,6 +457,19 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
             >
               <Code2 size={14} />
               Under the hood
+            </button>
+          ) : null}
+
+          {hasExistingRecap ? (
+            <button
+              type="button"
+              data-testid="openui-export-png-btn"
+              disabled={isStreaming || exportingCard}
+              onClick={() => void handleExportCard()}
+              className="btn-translucent"
+            >
+              <Share2 size={14} />
+              {exportingCard ? 'Exporting...' : 'Share PNG'}
             </button>
           ) : null}
 
@@ -568,7 +621,10 @@ export const OpenUiRecapView: React.FC<OpenUiRecapViewProps> = ({
             </section>
           ) : null}
 
-          <section data-testid="openui-rendered-pane">
+          <section
+            data-testid="openui-rendered-pane"
+            data-openui-streaming={isStreaming || isReplaying ? 'true' : 'false'}
+          >
             {displayedLang && isSettledValid ? (
               <OpenUiRecapThemeContext.Provider value={themeValue}>
                 <OpenUiErrorBoundary

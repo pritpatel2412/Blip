@@ -46,6 +46,10 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     tagline: 'Blip. Your tiny workday buddy.'
   });
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [devClickCount, setDevClickCount] = useState(0);
+  const [devUnlocked, setDevUnlocked] = useState(false);
+  const [demoActive, setDemoActive] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
 
   const refreshStats = () => {
     window.electronAPI.hasApiKey('groq').then(setHasGroqKey);
@@ -67,9 +71,20 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     const unsubUpdate = window.electronAPI.onUpdateStatusChange?.((s) => {
       setUpdateStatus(s);
     });
+    window.electronAPI.getDemoStatus?.().then((ds) => {
+      if (ds) {
+        setDemoActive(ds.active);
+        if (ds.active) setDevUnlocked(true);
+      }
+    });
+    const unsubDemo = window.electronAPI.onDemoModeChange?.((ds) => {
+      setDemoActive(ds.active);
+      if (ds.active) setDevUnlocked(true);
+    });
     refreshStats();
     return () => {
       if (unsubUpdate) unsubUpdate();
+      if (unsubDemo) unsubDemo();
       if (blocklistTimerRef.current) {
         clearTimeout(blocklistTimerRef.current);
         blocklistTimerRef.current = null;
@@ -813,19 +828,32 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span
+                <button
+                  type="button"
+                  data-testid="about-version-pill"
                   className="tnum"
+                  onClick={() => {
+                    const next = devClickCount + 1;
+                    if (next >= 5) {
+                      setDevClickCount(0);
+                      setDevUnlocked((v) => !v);
+                    } else {
+                      setDevClickCount(next);
+                    }
+                  }}
+                  title="About Blip version"
                   style={{
                     fontSize: 12,
                     color: 'var(--ink-secondary)',
                     background: 'var(--surface-2)',
                     padding: '4px 10px',
                     borderRadius: 'var(--rounded-pill)',
-                    border: '1px solid var(--hairline-soft)'
+                    border: '1px solid var(--hairline-soft)',
+                    cursor: 'pointer'
                   }}
                 >
                   v{appInfo.version}
-                </span>
+                </button>
                 {updateStatus?.state === 'downloaded' ? (
                   <button
                     type="button"
@@ -871,6 +899,42 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
               </div>
             )}
           </div>
+
+          {(devUnlocked || demoActive) && (
+            <div className="framer-card" data-testid="dev-settings-panel" style={{ padding: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                <div>
+                  <h3 className="headline-sm" style={{ marginBottom: 4 }}>
+                    Developer &amp; Demo Mode
+                  </h3>
+                  <p className="caption-text" style={{ lineHeight: 1.5, maxWidth: 520 }}>
+                    Load a deterministic synthetic workday (goals, 3 meetings, 2 brief drifts, and an OpenUI Nightly
+                    Recap) into an isolated in-memory database. Your real database stays untouched on disk.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={demoActive}
+                  data-testid="demo-mode-toggle"
+                  disabled={demoBusy}
+                  onClick={async () => {
+                    setDemoBusy(true);
+                    try {
+                      const next = await window.electronAPI.setDemoMode?.(!demoActive);
+                      if (next) setDemoActive(next.active);
+                    } finally {
+                      setDemoBusy(false);
+                    }
+                  }}
+                  className={demoActive ? 'btn-primary' : 'btn-secondary'}
+                  style={{ flexShrink: 0, fontSize: 12, padding: '8px 16px' }}
+                >
+                  {demoBusy ? 'Switching...' : demoActive ? 'Demo data: ON' : 'Enable Demo Mode'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </main>
 

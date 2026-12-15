@@ -6,6 +6,7 @@ import type {
   AppSettings,
   DailySummaryData,
   DailyUsageStat,
+  DemoModeState,
   FocusSessionInfo,
   Goal,
   KeyTestResult,
@@ -17,7 +18,7 @@ import type {
   UpdateStatus,
   WeeklyReviewData
 } from '../shared/types';
-import type { YearInBlipsIpcRequest } from '../main/activity/types';
+import type { ShareCardSaveResult, YearInBlipsIpcRequest } from '../main/activity/types';
 import type {
   ApplyCorrectionRequest,
   ApplyCorrectionResult,
@@ -91,6 +92,16 @@ const api = {
     stepText: string
   ): Promise<{ ok: boolean; alreadyExists: boolean; date: string; goal: Goal }> =>
     ipcRenderer.invoke('summary:setTomorrowFirstStep', { stepText }),
+  exportRecapShareCard: (date?: string): Promise<ShareCardSaveResult> =>
+    ipcRenderer.invoke('summary:openuiShareCard', date ? { date } : {}),
+  getDemoStatus: (): Promise<DemoModeState> => ipcRenderer.invoke('demo:getStatus'),
+  setDemoMode: (enabled: boolean): Promise<DemoModeState> =>
+    ipcRenderer.invoke('demo:setEnabled', { enabled }),
+  onDemoModeChange: (callback: (state: DemoModeState) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, state: DemoModeState) => callback(state);
+    ipcRenderer.on('demo:changed', listener);
+    return () => ipcRenderer.removeListener('demo:changed', listener);
+  },
   getWeeklyReview: (): Promise<WeeklyReviewData> => ipcRenderer.invoke('summary:getWeekly'),
   getTodayTimeline: (): Promise<TimelineResponse> => ipcRenderer.invoke('timeline:getToday'),
   yearInBlips: (req: YearInBlipsIpcRequest): Promise<any> => ipcRenderer.invoke('activity:yearGraph', req),

@@ -288,3 +288,8 @@ export interface UpdateStatus {
   lastCheckedAt?: number;
   message?: string;
 }
+
+export interface DemoModeState {
+  active: boolean;
+  reason?: string;
+}
