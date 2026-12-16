@@ -159,14 +159,15 @@ npm run dist
 ### Benchmark Hardware & Methodology
 
 - **Test Machine:** Windows 11 on Dell Inspiron 14 5430 · 13th Gen Intel Core i5-1335U · `16 GB` RAM · Intel Iris Xe (integrated GPU, no discrete GPU).
-- **Methodology:** Steady CPU and RAM figures were sampled across idle, active capture, offline, and fullscreen runs using `src/main/perf/perfInstrument.ts` telemetry logs under an isolated `BLIP_USER_DATA_DIR` profile (`--max-old-space-size=192`, hardware acceleration disabled). SQLite and OCR timings reflect isolated microbenchmark runs comparing native `better-sqlite3` WAL vs. the legacy `sql.js` full-DB export path on a 20,000-row seeded database and cold vs. warm runs of bundled `eng.traineddata.gz`. Results will vary slightly across CPUs, disk speed, and open apps.
+- **Methodology:** Steady CPU, RAM, capture tick latency, and OCR engine telemetry were measured across `scripts/perf-v105-baseline.mjs` 3-run `36s` idle/busy medians, a `10-minute` rapid alt-tab stress run, and a `30-minute` (`1800s`, `119` samples) continuous soak with `50` seeded local rules under isolated `BLIP_USER_DATA_DIR` profiles ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)). SQLite microbenchmarks compare native `better-sqlite3` WAL vs. the legacy `sql.js` full-DB export path on a 20,000-row seeded database, and Tesseract numbers measure cold vs. warm fallback runs of bundled `eng.traineddata.gz`. Results vary across CPUs, disk speed, and foreground workloads.
 
-| Metric | Measured Result | Target / Budget |
+| Metric | Measured Result (`v1.0.8`) | Target / Budget |
 |---|---|---|
-| Idle average CPU (all Blip processes) | **2.27%** | `< 3%` target (`< 5%` hard limit) |
-| Steady RAM (idle / busy / offline / fullscreen) | **302.8–332.6 MB** (`391.5 MB` with Dashboard open) | `< 400 MB` across all processes |
-| Capture tick latency (`p95`) | **4–6 ms** | `< 50 ms` |
-| Dashboard first data load (`30d` seeded) | **296 ms** (`56 ms` p95 long-task) | `< 1,000 ms` |
+| Average CPU (`30m` soak / `3-run` idle median) | **1.88%** (`1.84%` p50) / **0.94%** idle | `< 3%` target (`< 5%` hard limit) |
+| Working-set RAM (`30m` soak avg / short busy & idle) | **302.1 MB** (`+2.19 MB/hr`, peak `357.2 MB`) / **313.5–324.6 MB** | `< 400 MB` across all processes |
+| Capture tick latency (`30m` soak `p50` / `p95`) | **2 ms / 4 ms** (`<0.05 ms` p95 across 300 user rules) | `< 5 ms` p95 budget (`< 50 ms` hard) |
+| Overlay animation cadence | **60.7 fps** (`55 ms` max long-task on 720-row Day Replay) | `60 fps` (`< 100 ms` long-task) |
+| Primary cropped WinRT OCR (`43/43` soak samples) | **520 ms p50 / 668 ms p95** (`0` Tesseract fallbacks) | Off-tick async worker |
 | Native `better-sqlite3` WAL (`20k` segments microbenchmark) | **113 ms** inserts, **18 ms** full-day scan, **0.8 ms** timeline query | Avoids `~2.1s` `sql.js` insert / export stall |
 | Bundled `tesseract.js` fallback (`eng.traineddata.gz`) | **469 ms** cold / **71 ms** warm (`0` network calls) | Used only when Windows WinRT OCR is unavailable |
 
