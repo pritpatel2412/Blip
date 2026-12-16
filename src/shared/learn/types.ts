@@ -4,7 +4,7 @@ export const USER_RULES_CAP = 300;
 export const MATCHER_MAX_LEN = 60;
 
 export type UserRuleScope = 'app' | 'domain' | 'keyword';
-export type UserRuleVerdict = 'on-goal' | 'drift';
+export type UserRuleVerdict = 'on-goal' | 'drift' | 'meeting';
 
 export interface UserRule {
   id: string;

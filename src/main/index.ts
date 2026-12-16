@@ -16,6 +16,7 @@ import { warmActiveWin } from '../capture/activeWin';
 import { migrateLegacyUserData, cleanupLegacyLoginItems, getAppVersionSafe } from './migration';
 import { updaterManager } from './updater';
 import { learnStore } from './learn';
+import { demoModeManager } from './demo/demoMode';
 import { AppSettings } from '../shared/types';
 import { initPerfInstrument, perfEvent, flushPerf } from './perf/perfInstrument';
 import {
@@ -416,7 +417,10 @@ function registerGlobalShortcuts(pauseHotkey?: string) {
 }
 
 function applySettingsSideEffects(updated: AppSettings, prev: AppSettings) {
-  if (updated.captureIntervalSec !== prev.captureIntervalSec) {
+  if (
+    updated.captureIntervalSec !== prev.captureIntervalSec ||
+    (updated.batteryAware !== false) !== (prev.batteryAware !== false)
+  ) {
     captureManager.restart();
   }
   if (JSON.stringify(updated.blocklist) !== JSON.stringify(prev.blocklist)) {
@@ -468,10 +472,17 @@ async function bootstrap() {
   }
 
   const dbPath = path.join(userDataDir, 'blip.db');
-  await initDatabase(dbPath);
-  perfEvent('db-ready', 0, 'database initialized');
-  if (process.env.BLIP_PERF_FAKE_ACTIVITY !== '1') {
-    warmActiveWin();
+  demoModeManager.setRealDbPath(dbPath);
+  if (demoModeManager.isActive()) {
+    await initDatabase(':memory:');
+    demoModeManager.seedSyntheticDay();
+    perfEvent('db-ready', 0, 'demo in-memory database initialized');
+  } else {
+    await initDatabase(dbPath);
+    perfEvent('db-ready', 0, 'database initialized');
+    if (process.env.BLIP_PERF_FAKE_ACTIVITY !== '1') {
+      warmActiveWin();
+    }
   }
   classifier.initRules(userDataDir);
 
@@ -532,7 +543,9 @@ async function bootstrap() {
     }
   }
 
-  captureManager.start();
+  if (!demoModeManager.isActive()) {
+    captureManager.start();
+  }
   classifier.start();
   summaryManager.start();
   updaterManager.start();

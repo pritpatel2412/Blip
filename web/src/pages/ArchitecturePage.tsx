@@ -12,35 +12,35 @@ interface ArchitecturePageProps {
 const PIPELINE_STAGES = [
   {
     id: 'stage-window',
-    title: '1. Foreground-Window Metadata Polling',
+    title: '1. Foreground-Window Polling & ConsentStore Call Awareness',
     summary:
-      'Every 5 seconds, MeetBlip (Blip Desktop) queries active foreground window metadata—process name, window title, executable path, and optional browser URL—via Win32 APIs inside Electron on Windows 11. It never logs keystrokes, mouse clicks, or raw typing cadence anywhere in memory or on disk.',
-    modulePath: 'src/capture/activeWin.ts & src/capture/captureManager.ts',
-    guarantee: '4–6 ms p95 capture tick · 0 keystroke logging'
+      'Every 5 seconds (scaled 1.5x on battery via Electron powerMonitor), MeetBlip queries active foreground window metadata and cached HKCU ConsentStore mic/camera session flags (~1.5 ms) inside its persistent helper on Windows 11. Active calls classify neutrally as Meeting without ever accessing audio or transcripts.',
+    modulePath: 'src/capture/activeWin.ts, captureManager.ts & callAwareness.ts',
+    guarantee: '4 ms p95 tick · 0 keystroke or audio capture'
   },
   {
     id: 'stage-classify',
-    title: '2. Deterministic Local Activity Classification',
+    title: '2. Deterministic Rules, 300 Personal Overrides & Day Replay',
     summary:
-      'Active window metadata is matched locally in milliseconds against editable app, title keyword, and URL rules stored in rules.json and a local SQLite classification cache. Core activity categorization runs completely offline without sending titles or URLs to external servers.',
-    modulePath: 'src/classify/classifier.ts & src/classify/rules.json',
-    guarantee: '100% offline rules & local cache'
+      'Windows match locally in <0.05 ms against rules.json, up to 300 user-taught On-goal/Drift/Meeting rules (edited cleanly via Timeline or scrubbable Day Replay with 10s Undo), and SQLite cache. Unknown batches sent to optional LLM providers cap strictly at 30 items.',
+    modulePath: 'src/classify/classifier.ts, src/main/learn/ & DayReplayTab.tsx',
+    guarantee: '100% offline rules · 55–61 ms Replay longtask'
   },
   {
     id: 'stage-ocr',
-    title: '3. RAM-Only Screenshot OCR & Automatic Privacy Shield',
+    title: '3. Cropped Window-Rect RAM OCR & Fail-Closed Privacy Shield',
     summary:
-      'Before OCR runs (throttled to 30-second intervals), MeetBlip checks blocklists covering Private/Incognito browsers, password managers, banking keywords, lock screens, and UAC prompts. Permitted captures stay strictly in volatile RAM for Windows WinRT OCR or bundled Tesseract fallback, then dereference immediately.',
-    modulePath: 'src/capture/ocrWorker.ts & src/capture/captureManager.ts',
-    guarantee: '0 disk screenshots · 1,500-char snippet cap · 7-day auto-expiry'
+      'Captures crop to DWMWA_EXTENDED_FRAME_BOUNDS clamped to the multi-monitor virtual desktop in RAM for WinRT OCR (fallback offline Tesseract). Deterministic non-browser apps skip OCR to save CPU, while browsers retain OCR so post-OCR Private/Incognito and blocklist scrubbing always execute.',
+    modulePath: 'src/capture/windowRect.ts, activeWin.ts & ocrWorker.ts',
+    guarantee: '0 disk images · fail-closed 200 ms UIA · 43/43 WinRT'
   },
   {
     id: 'stage-redact',
-    title: '4. Local Storage & Optional Nightly AI Reflection Pipeline',
+    title: '4. Local SQLite Storage & Validated OpenUI Nightly Pipeline',
     summary:
-      'Compiled timeline segments live locally in %APPDATA%\\blip\\blip.db powered by native better-sqlite3 WAL with automatic sql.js WASM fallback. Without an API key, 22:00 nightly reflections compile offline via NullProvider templates; optional Groq or Gemini keys encrypt via Windows DPAPI after redactText() PII masking.',
-    modulePath: 'src/db/database.ts, src/main/privacy/redactor.ts & src/main/llm/index.ts',
-    guarantee: 'DPAPI safeStorage · one-click full local wipe'
+      'Segments and summaries live in %APPDATA%\\blip\\blip.db via native better-sqlite3 WAL (sql.js fallback). Nightly OpenUI recaps run offline templates by default or optional DPAPI-encrypted Groq streaming behind AST/numbers validation and build-time CDN telemetry stripping.',
+    modulePath: 'src/shared/openui/validator.ts, summaryManager.ts & vite.config.ts',
+    guarantee: 'DPAPI safeStorage · 0 OpenUI CDN telemetry · Demo isolation'
   }
 ];
 
@@ -150,8 +150,8 @@ export const ArchitecturePage: React.FC<ArchitecturePageProps> = ({ onNavigate }
                 <dd style={{ fontSize: 14, fontWeight: 500 }}>Native better-sqlite3 (WAL + 64-stmt cache) &amp; sql.js fallback</dd>
               </div>
               <div style={{ background: 'var(--canvas)', padding: 14, borderRadius: 'var(--rounded-md)', border: '1px solid var(--hairline-soft)' }}>
-                <dt className="caption-text" style={{ marginBottom: 4 }}>Measured Resource Footprint</dt>
-                <dd className="tnum" style={{ fontSize: 14, fontWeight: 500 }}>2.27% idle CPU · 302.8–332.6 MB RAM (&lt;400 MB cap)</dd>
+                <dt className="caption-text" style={{ marginBottom: 4 }}>Measured Resource Footprint (v{APP_VERSION})</dt>
+                <dd className="tnum" style={{ fontSize: 14, fontWeight: 500 }}>1.88% soak / 0.94% idle CPU · 302.1 MB soak RAM (&lt;400 MB cap)</dd>
               </div>
               <div style={{ background: 'var(--canvas)', padding: 14, borderRadius: 'var(--rounded-md)', border: '1px solid var(--hairline-soft)' }}>
                 <dt className="caption-text" style={{ marginBottom: 4 }}>License &amp; Repository</dt>

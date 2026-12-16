@@ -3,6 +3,7 @@ import { Writable, Readable } from 'stream';
 import readline from 'readline';
 import { logger } from '../main/logger';
 import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
+import type { ConsentStoreEntry } from './callAwareness';
 
 export interface WindowInfo {
   app: string;
@@ -12,6 +13,10 @@ export interface WindowInfo {
   pid?: number;
   isFullscreen?: boolean;
   isPrivateBrowser?: boolean;
+  uiaOutcome?: string;
+  isMinimized?: boolean;
+  consentEntries?: ConsentStoreEntry[];
+  consentReadFailed?: boolean;
 }
 
 export interface ForegroundOcrResult {
@@ -28,6 +33,7 @@ using System.Collections.Generic;
 using System.Windows.Automation;
 
 public class WinBlipPrivacy {
+    public static string LastOutcome = "none";
     private static readonly Dictionary<long, bool> _cache = new Dictionary<long, bool>();
     private static readonly Dictionary<long, long> _failClosedUntil = new Dictionary<long, long>();
     private static readonly HashSet<string> _browsers = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
@@ -72,16 +78,26 @@ public class WinBlipPrivacy {
     }
 
     public static bool IsPrivateBrowserWindow(IntPtr hwnd, string appName, string win32Title, int maxMs, int maxNodes, bool useCache) {
+        LastOutcome = "non-browser";
         if (hwnd == IntPtr.Zero || !IsBrowserApp(appName)) return false;
-        if (TitleHasPrivateMarker(win32Title)) return true;
+        if (TitleHasPrivateMarker(win32Title)) {
+            LastOutcome = "title-private";
+            return true;
+        }
 
         long key = hwnd.ToInt64();
         if (useCache) {
             bool cached;
-            if (_cache.TryGetValue(key, out cached)) return cached;
+            if (_cache.TryGetValue(key, out cached)) {
+                LastOutcome = cached ? "cached-private" : "cached-ok";
+                return cached;
+            }
             long untilTicks;
             if (_failClosedUntil.TryGetValue(key, out untilTicks)) {
-                if (DateTime.UtcNow.Ticks < untilTicks) return true;
+                if (DateTime.UtcNow.Ticks < untilTicks) {
+                    LastOutcome = "cached-fail-closed";
+                    return true;
+                }
                 _failClosedUntil.Remove(key);
             }
         }
@@ -89,6 +105,7 @@ public class WinBlipPrivacy {
         bool detected = false;
         bool capHit = false;
         bool uiaError = false;
+        string capReason = "fail-closed-time-cap";
         try {
             AutomationElement root = AutomationElement.FromHandle(hwnd);
             if (root == null) {
@@ -141,8 +158,12 @@ public class WinBlipPrivacy {
                             if (capHit) break;
                         }
                     }
-                    if (!detected && (sw.ElapsedMilliseconds >= maxMs || (visited >= maxNodes && q.Count > 0))) {
+                    if (!detected && sw.ElapsedMilliseconds >= maxMs) {
                         capHit = true;
+                        capReason = "fail-closed-time-cap";
+                    } else if (!detected && visited >= maxNodes && q.Count > 0) {
+                        capHit = true;
+                        capReason = "fail-closed-node-cap";
                     }
                 }
             }
@@ -152,12 +173,15 @@ public class WinBlipPrivacy {
 
         // Fail closed: if traversal hits the time/node cap or UIA errors, treat browser window as private (skip capture)
         if (!detected && (capHit || uiaError)) {
+            LastOutcome = uiaError ? "fail-closed-uia-error" : capReason;
             if (useCache) {
                 if (_failClosedUntil.Count >= 64) _failClosedUntil.Clear();
                 _failClosedUntil[key] = DateTime.UtcNow.Ticks + TimeSpan.TicksPerSecond * 15;
             }
             return true;
         }
+
+        LastOutcome = detected ? "uia-private" : "ok";
 
         if (useCache) {
             if (_cache.Count >= 64) _cache.Clear();
@@ -198,6 +222,9 @@ public class WinBlip {
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int nIndex);
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
     [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
     [DllImport("user32.dll")] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
@@ -276,6 +303,77 @@ $script:decM = $null
 $script:bmpM = $null
 $script:ocrM = $null
 $script:ocrCount = 0
+$script:consentLastTick = [long]-100000
+$script:consentCachedEntries = @()
+$script:consentCachedFailed = $false
+
+function Read-ConsentStoreCached {
+    $nowTicks = [Environment]::TickCount64
+    if (($nowTicks - $script:consentLastTick) -lt 5000) {
+        return @{ entries = $script:consentCachedEntries; failed = $script:consentCachedFailed }
+    }
+    $script:consentLastTick = $nowTicks
+    $basePath = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore"
+    $entries = New-Object System.Collections.ArrayList
+    $failed = $false
+    try {
+        foreach ($cap in @('microphone', 'webcam')) {
+            $capKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$basePath\\$cap")
+            if ($null -eq $capKey) { continue }
+            try {
+                foreach ($subName in $capKey.GetSubKeyNames()) {
+                    if ($subName -eq 'NonPackaged') {
+                        $npKey = $capKey.OpenSubKey('NonPackaged')
+                        if ($null -ne $npKey) {
+                            try {
+                                foreach ($appKeyName in $npKey.GetSubKeyNames()) {
+                                    $ak = $npKey.OpenSubKey($appKeyName)
+                                    if ($null -ne $ak) {
+                                        try {
+                                            $st = $ak.GetValue('LastUsedTimeStart', $null)
+                                            $sp = $ak.GetValue('LastUsedTimeStop', $null)
+                                            if ($null -ne $st -and $null -ne $sp -and [long]$st -gt 0 -and [long]$sp -eq 0) {
+                                                [void]$entries.Add([PSCustomObject]@{
+                                                    capability = $cap
+                                                    keyName = $appKeyName
+                                                    startFileTime = [string]$st
+                                                    stopFileTime = [string]$sp
+                                                    isPackaged = $false
+                                                })
+                                            }
+                                        } finally { $ak.Dispose() }
+                                    }
+                                }
+                            } finally { $npKey.Dispose() }
+                        }
+                    } else {
+                        $pk = $capKey.OpenSubKey($subName)
+                        if ($null -ne $pk) {
+                            try {
+                                $st = $pk.GetValue('LastUsedTimeStart', $null)
+                                $sp = $pk.GetValue('LastUsedTimeStop', $null)
+                                if ($null -ne $st -and $null -ne $sp -and [long]$st -gt 0 -and [long]$sp -eq 0) {
+                                    [void]$entries.Add([PSCustomObject]@{
+                                        capability = $cap
+                                        keyName = $subName
+                                        startFileTime = [string]$st
+                                        stopFileTime = [string]$sp
+                                        isPackaged = $true
+                                    })
+                                }
+                            } finally { $pk.Dispose() }
+                        }
+                    }
+                }
+            } finally { $capKey.Dispose() }
+        }
+    } catch {
+        $failed = $true
+    }
+    $script:consentCachedEntries = @($entries)
+    $script:consentCachedFailed = $failed
+    return @{ entries = $script:consentCachedEntries; failed = $script:consentCachedFailed }
+}
 
 function Ensure-WinRtOcr {
     if ($script:ocrReady) { return $true }
@@ -347,8 +445,20 @@ function Read-FgMeta {
     }
     $rect = New-Object RECT
     $isFull = $false
+    $isMinimized = [WinBlip]::IsIconic($h)
     $cx = 0; $cy = 0; $cw = 0; $ch = 0
-    if ([WinBlip]::GetWindowRect($h, [ref]$rect)) {
+    $gotRect = $false
+    try {
+        # Prefer DWMWA_EXTENDED_FRAME_BOUNDS (9) on Win10/11 to exclude invisible drop-shadow padding
+        $hr = [WinBlip]::DwmGetWindowAttribute($h, 9, [ref]$rect, [System.Runtime.InteropServices.Marshal]::SizeOf($rect))
+        if ($hr -eq 0 -and $rect.Right -gt $rect.Left -and $rect.Bottom -gt $rect.Top) {
+            $gotRect = $true
+        }
+    } catch {}
+    if (-not $gotRect) {
+        $gotRect = [WinBlip]::GetWindowRect($h, [ref]$rect)
+    }
+    if (-not $isMinimized -and $gotRect -and $rect.Left -gt -28000) {
         $mon = [WinBlip]::MonitorFromWindow($h, 2)
         $mi = New-Object MONITORINFO
         $mi.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf($mi)
@@ -356,21 +466,30 @@ function Read-FgMeta {
             if ($rect.Left -le $mi.rcMonitor.Left -and $rect.Top -le $mi.rcMonitor.Top -and $rect.Right -ge $mi.rcMonitor.Right -and $rect.Bottom -ge $mi.rcMonitor.Bottom) {
                 $isFull = $true
             }
-            $cx = [Math]::Max($mi.rcMonitor.Left, $rect.Left)
-            $cy = [Math]::Max($mi.rcMonitor.Top, $rect.Top)
-            $cr = [Math]::Min($mi.rcMonitor.Right, $rect.Right)
-            $cb = [Math]::Min($mi.rcMonitor.Bottom, $rect.Bottom)
+        }
+        $vsX = [WinBlip]::GetSystemMetrics(76)
+        $vsY = [WinBlip]::GetSystemMetrics(77)
+        $vsW = [WinBlip]::GetSystemMetrics(78)
+        $vsH = [WinBlip]::GetSystemMetrics(79)
+        if ($vsW -ge 40 -and $vsH -ge 40) {
+            $cx = [Math]::Max($vsX, $rect.Left)
+            $cy = [Math]::Max($vsY, $rect.Top)
+            $cr = [Math]::Min($vsX + $vsW, $rect.Right)
+            $cb = [Math]::Min($vsY + $vsH, $rect.Bottom)
             $cw = $cr - $cx
             $ch = $cb - $cy
         }
     }
     $rawTitle = $sb.ToString()
     $isPrivate = $false
+    $uiaOutcome = "non-browser"
     try {
         $isPrivate = [WinBlipPrivacy]::IsPrivateBrowserWindow($h, $appName, $rawTitle)
+        $uiaOutcome = [WinBlipPrivacy]::LastOutcome
     } catch {
         if (($appName -replace '\\.exe$', '') -match '^(chrome|msedge|brave|firefox|opera|vivaldi|waterfox|arc|chromium|floorp|librewolf)$') {
             $isPrivate = $true
+            $uiaOutcome = "fail-closed-exception"
         }
     }
     $cleanTitle = [regex]::Replace($rawTitle, '[\\x00-\\x1f\\x7f]', ' ')
@@ -382,7 +501,9 @@ function Read-FgMeta {
         processPath = $cleanPath
         pid = [int]$procId
         isFullscreen = $isFull
+        isMinimized = $isMinimized
         isPrivate = $isPrivate
+        uiaOutcome = $uiaOutcome
         x = $cx; y = $cy; w = $cw; h = $ch
     }
 }
@@ -395,7 +516,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
 
     if ($cmd -eq 'WIN') {
         try {
+            $wantCallCheck = ($parts.Length -ge 3 -and $parts[2] -eq '1')
             $meta = Read-FgMeta
+            $consent = if ($wantCallCheck) { Read-ConsentStoreCached } else { @{ entries = @(); failed = $false } }
             if ($null -eq $meta) {
                 [Console]::Out.WriteLine(('{"id":' + $reqId + '}'))
             } else {
@@ -406,9 +529,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                     processPath = $meta.processPath
                     pid = $meta.pid
                     isFullscreen = $meta.isFullscreen
+                    isMinimized = $meta.isMinimized
                     isPrivate = $meta.isPrivate
+                    uiaOutcome = $meta.uiaOutcome
+                    consentEntries = $consent.entries
+                    consentReadFailed = $consent.failed
                 }
-                [Console]::Out.WriteLine(($obj | ConvertTo-Json -Compress))
+                [Console]::Out.WriteLine(($obj | ConvertTo-Json -Depth 4 -Compress))
             }
         } catch {
             [Console]::Out.WriteLine(('{"id":' + $reqId + '}'))
@@ -430,9 +557,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         try {
             $maxW = if ($parts.Length -ge 3 -and $parts[2]) { [int]$parts[2] } else { 960 }
             $meta = Read-FgMeta
-            if ($null -eq $meta -or $meta.isPrivate -or $meta.w -lt 40 -or $meta.h -lt 40) {
-                $skipReason = if ($null -ne $meta -and $meta.isPrivate) { 'private' } else { 'unavailable' }
+            if ($null -eq $meta -or $meta.isPrivate -or $meta.isMinimized) {
+                $skipReason = if ($null -ne $meta -and $meta.isPrivate) { 'private' } elseif ($null -ne $meta -and $meta.isMinimized) { 'minimized' } else { 'unavailable' }
                 [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":true,"skipped":true,"reason":"' + $skipReason + '"}'))
+                continue
+            }
+            if ($meta.w -lt 40 -or $meta.h -lt 40) {
+                [Console]::Out.WriteLine(('{"id":' + $reqId + ',"ok":false,"reason":"rect-unavailable"}'))
                 continue
             }
             if (-not (Ensure-WinRtOcr)) {
@@ -571,8 +702,8 @@ export function warmActiveWin(): void {
   }
 }
 
-async function queryPsHelper(): Promise<WindowInfo | null> {
-  const parsed = await sendPsCommand<any>('WIN', 2500);
+async function queryPsHelper(includeCallCheck: boolean): Promise<WindowInfo | null> {
+  const parsed = await sendPsCommand<any>(includeCallCheck ? 'WIN|1' : 'WIN|0', 2500);
   if (parsed && (parsed.app || parsed.title)) {
     return {
       app: parsed.app || 'unknown',
@@ -580,7 +711,11 @@ async function queryPsHelper(): Promise<WindowInfo | null> {
       processPath: parsed.processPath || undefined,
       pid: typeof parsed.pid === 'number' && parsed.pid > 0 ? parsed.pid : undefined,
       isFullscreen: Boolean(parsed.isFullscreen),
-      isPrivateBrowser: Boolean(parsed.isPrivate)
+      isMinimized: Boolean(parsed.isMinimized),
+      isPrivateBrowser: Boolean(parsed.isPrivate),
+      uiaOutcome: typeof parsed.uiaOutcome === 'string' ? parsed.uiaOutcome : undefined,
+      consentEntries: Array.isArray(parsed.consentEntries) ? parsed.consentEntries : undefined,
+      consentReadFailed: Boolean(parsed.consentReadFailed)
     };
   }
   return null;
@@ -662,14 +797,14 @@ function getFakeActiveWindow(): WindowInfo | null {
   };
 }
 
-export async function getActiveWindow(): Promise<WindowInfo | null> {
+export async function getActiveWindow(includeCallCheck: boolean = false): Promise<WindowInfo | null> {
   if (process.env.BLIP_PERF_FAKE_ACTIVITY === '1') {
     return getFakeActiveWindow();
   }
 
   // On Windows, our persistent Win32 daemon gives both exe path and isFullscreen without native-addon block risk.
   if (process.platform === 'win32') {
-    return await queryPsHelper();
+    return await queryPsHelper(includeCallCheck);
   }
 
   // Non-Windows fallback (macOS/Linux): use active-win unless unavailable

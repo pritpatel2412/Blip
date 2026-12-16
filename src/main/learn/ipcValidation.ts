@@ -12,7 +12,7 @@ import { sanitizePlainText } from '../../shared/learn/normalize';
 import { normalizeDenylistEntry } from './ocrDenylist';
 
 const VALID_SCOPES = new Set<UserRuleScope>(['app', 'domain', 'keyword']);
-const VALID_VERDICTS = new Set<UserRuleVerdict>(['on-goal', 'drift']);
+const VALID_VERDICTS = new Set<UserRuleVerdict>(['on-goal', 'drift', 'meeting']);
 
 export function isValidBlipSender(
   event: IpcMainInvokeEvent,

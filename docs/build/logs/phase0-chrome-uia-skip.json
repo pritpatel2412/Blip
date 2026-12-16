@@ -1,0 +1,15 @@
+{
+  "durationSec": 935,
+  "tabsOpen": 15,
+  "chromeTotal": 83,
+  "chromeFailClosed": 0,
+  "chromeSkipPct": 0,
+  "allBrowserTotal": 83,
+  "allBrowserFailClosed": 0,
+  "allBrowserSkipPct": 0,
+  "outcomes": {
+    "chrome:cached-ok": 77,
+    "chrome:ok": 6
+  },
+  "logSummary": []
+}

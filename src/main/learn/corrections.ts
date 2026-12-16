@@ -166,7 +166,13 @@ class CorrectionService {
       const targets = getTargetsForDate(goalsByDate.get(todayDate)?.rawGoals || []);
       const defaultOnGoalCategory: ActivityCategory = targets.categories[0] || 'coding';
 
-      const newLabel = `${savedRule.verdict === 'on-goal' ? 'On-goal' : 'Drift'}: ${savedRule.matcher}`.slice(0, 80);
+      const verdictPrefix =
+        savedRule.verdict === 'meeting'
+          ? 'Meeting'
+          : savedRule.verdict === 'on-goal'
+          ? 'On-goal'
+          : 'Drift';
+      const newLabel = `${verdictPrefix}: ${savedRule.matcher}`.slice(0, 80);
       const updateStmt = db.prepare('UPDATE segments SET category = ?, label = ? WHERE id = ?');
 
       for (const row of todayRows) {
@@ -177,7 +183,9 @@ class CorrectionService {
           label: row.label || ''
         });
         const nextCategory =
-          savedRule.verdict === 'on-goal'
+          savedRule.verdict === 'meeting'
+            ? 'meeting'
+            : savedRule.verdict === 'on-goal'
             ? targets.categories.includes(row.category as ActivityCategory)
               ? (row.category as ActivityCategory)
               : defaultOnGoalCategory

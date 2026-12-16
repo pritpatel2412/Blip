@@ -17,6 +17,8 @@ import { perfEvent, isPerfEnabled } from '../main/perf/perfInstrument';
 import { ActivitySegment } from '../shared/types';
 import { normalizeMatchText } from '../shared/blocklist';
 import { learnStore, isOcrDenylisted } from '../main/learn';
+import { detectActiveCall } from './callAwareness';
+import { shouldSkipOcrForClassifiedWindow } from './windowRect';
 
 export interface OcrCaptureDeps {
   captureWinFn: (maxWidth: number) => Promise<{ app: string; processPath?: string; title: string; text: string; skipped?: boolean } | null>;
@@ -50,6 +52,17 @@ export async function runGuardedOcrCapture(
     return null;
   }
 
+  const normalizedApp = (params.appName || '').toLowerCase().replace(/\.exe$/, '');
+  const isBrowser =
+    normalizedApp === 'chrome' ||
+    normalizedApp === 'msedge' ||
+    normalizedApp === 'brave' ||
+    normalizedApp === 'firefox' ||
+    normalizedApp === 'opera' ||
+    normalizedApp === 'vivaldi' ||
+    normalizedApp === 'arc' ||
+    normalizedApp === 'chromium';
+
   const platform = params.platform ?? process.platform;
   const ocrEngineEnv = params.ocrEngineEnv ?? process.env.BLIP_OCR_ENGINE;
 
@@ -70,15 +83,36 @@ export async function runGuardedOcrCapture(
     }
   }
 
+  // Fallback to full screen ONLY on cropped window error (skip if browser might have gone private while minimized/unavailable)
   const imageBuffer = await deps.captureThumbnailFn();
   if (!imageBuffer || (deps.isStoppedFn && deps.isStoppedFn())) return null;
+  void isBrowser;
   return await deps.runOcrFn(imageBuffer, params.ocrMinSec);
+}
+
+export function computeEffectiveCaptureIntervalMs(
+  baseIntervalSec: number,
+  batteryAware: boolean,
+  onBattery: boolean
+): number {
+  const safeBaseMs = Math.max(2, baseIntervalSec || 5) * 1000;
+  return batteryAware && onBattery ? Math.round(safeBaseMs * 1.5) : safeBaseMs;
+}
+
+export function computeEffectiveOcrIntervalSec(
+  baseOcrSec: number,
+  batteryAware: boolean,
+  onBattery: boolean
+): number {
+  const safeBase = Math.max(5, baseOcrSec || 30);
+  return batteryAware && onBattery ? safeBase * 2 : safeBase;
 }
 
 export interface CaptureContext {
   segment: ActivitySegment;
   idleSeconds: number;
   isFullscreen: boolean;
+  inCall?: boolean;
 }
 
 export type SegmentListener = (ctx: CaptureContext) => void;
@@ -104,6 +138,8 @@ export class CaptureManager {
   private intervalMs: number = 5000;
   private lastSeenRuleCacheVersion: number = -1;
   private lastClassificationSource: ClassificationResult['source'] = 'fallback';
+  private browserUiaStats = { total: 0, failClosed: 0, privateDetected: 0, ok: 0 };
+  private isOnBattery: boolean = false;
 
   // Precomputed lowercased blocklist cache
   private blocklistSourceRef: string[] | null = null;
@@ -134,8 +170,29 @@ export class CaptureManager {
       powerMonitor.on('resume', () => {
         this.handleSystemResume();
       });
+
+      this.isOnBattery = Boolean(powerMonitor.isOnBatteryPower?.());
+      powerMonitor.on('on-battery', () => {
+        this.handleBatteryStateChange(true);
+      });
+      powerMonitor.on('on-ac', () => {
+        this.handleBatteryStateChange(false);
+      });
     } catch (err) {
       logger.debug('[Capture] powerMonitor unavailable (headless/test):', err);
+    }
+  }
+
+  public isRunningOnBattery(): boolean {
+    return this.isOnBattery;
+  }
+
+  public handleBatteryStateChange(onBattery: boolean): void {
+    if (this.isOnBattery === onBattery) return;
+    this.isOnBattery = onBattery;
+    logger.info(`[Capture] Power source changed: ${onBattery ? 'battery (saver pacing)' : 'AC power'}`);
+    if (!this.isStopped && this.timer) {
+      this.restart();
     }
   }
 
@@ -215,7 +272,11 @@ export class CaptureManager {
   public start() {
     this.isStopped = false;
     const settings = getSettings();
-    const targetMs = Math.max(2, settings.captureIntervalSec || 5) * 1000;
+    const targetMs = computeEffectiveCaptureIntervalMs(
+      settings.captureIntervalSec || 5,
+      settings.batteryAware !== false,
+      this.isOnBattery
+    );
     if (this.timer && this.intervalMs === targetMs) return;
     if (this.timer) clearInterval(this.timer);
     this.intervalMs = targetMs;
@@ -247,6 +308,12 @@ export class CaptureManager {
     }
     this.finalizeCurrentSegment();
     disposeActiveWin();
+    if (this.browserUiaStats.total > 0) {
+      const pct = ((this.browserUiaStats.failClosed / this.browserUiaStats.total) * 100).toFixed(2);
+      logger.info(
+        `[Capture] Browser UIA summary: total=${this.browserUiaStats.total} failClosed=${this.browserUiaStats.failClosed} (${pct}%) private=${this.browserUiaStats.privateDetected} ok=${this.browserUiaStats.ok}`
+      );
+    }
     logger.info('[Capture] Stopped capture loop');
   }
 
@@ -451,12 +518,27 @@ export class CaptureManager {
 
     const tickStart = isPerfEnabled() ? Date.now() : 0;
     const windowReadStart = isPerfEnabled() ? Date.now() : 0;
-    const windowInfo = await getActiveWindow();
+    const callAwarenessOn = settings.callAwareness !== false;
+    const windowInfo = await getActiveWindow(callAwarenessOn);
     if (isPerfEnabled()) {
       perfEvent('tick-window-read', Date.now() - windowReadStart, '');
     }
     if (!windowInfo || (!windowInfo.app && !windowInfo.title)) {
       return;
+    }
+
+    if (windowInfo.uiaOutcome && windowInfo.uiaOutcome !== 'none' && windowInfo.uiaOutcome !== 'non-browser') {
+      this.browserUiaStats.total++;
+      if (windowInfo.uiaOutcome.includes('fail-closed')) {
+        this.browserUiaStats.failClosed++;
+      } else if (windowInfo.uiaOutcome.includes('private')) {
+        this.browserUiaStats.privateDetected++;
+      } else {
+        this.browserUiaStats.ok++;
+      }
+      if (isPerfEnabled()) {
+        perfEvent('chrome-uia', 0, `${windowInfo.app}:${windowInfo.uiaOutcome}`);
+      }
     }
 
     const appName = windowInfo.app || 'unknown';
@@ -478,23 +560,51 @@ export class CaptureManager {
 
     this.lastCapturedWindow = { app: appName, title: windowTitle, url: windowUrl };
 
+    const callCheck = detectActiveCall({
+      app: appName,
+      title: windowTitle,
+      enabled: callAwarenessOn,
+      consentEntries: windowInfo.consentEntries,
+      consentReadFailed: windowInfo.consentReadFailed,
+      nowMs: now
+    });
+
     // 1. Record / classify segment immediately without blocking on OCR
-    this.recordActiveSegment(appName, windowTitle, windowUrl, '', now, idleSeconds, this.lastIsFullscreen);
+    this.recordActiveSegment(
+      appName,
+      windowTitle,
+      windowUrl,
+      '',
+      now,
+      idleSeconds,
+      this.lastIsFullscreen,
+      callCheck.inCall
+    );
     const targetSegment = this.currentSegment;
 
-    const ocrMinSec = settings.ocrMinIntervalSec || 30;
+    const ocrMinSec = computeEffectiveOcrIntervalSec(
+      settings.ocrMinIntervalSec || 30,
+      settings.batteryAware !== false,
+      this.isOnBattery
+    );
     const timeSinceLastScreenshot = now - this.lastScreenshotTime;
     const shouldScreenshot =
       isOcrReady(ocrMinSec, now) && (windowChanged || timeSinceLastScreenshot >= 60000);
 
-    if (windowChanged) {
+    if (windowChanged && !callCheck.inCall) {
       petStateMachine.pulseThinking(1000);
     }
 
-    // 2. Run screenshot + OCR asynchronously off-tick so capture tick latency stays minimal
+    // 2. Run screenshot + OCR asynchronously off-tick so capture tick latency stays minimal.
+    // Skip OCR carefully for confident non-browser rules (Phase 5.3 #5) and during active calls,
+    // while ALWAYS running OCR on browsers so post-OCR privacy & incognito scrubs still work.
     const isDenylistedForOcr = isOcrDenylisted(appName, windowTitle, windowUrl);
+    const skipByNarrowRule = !callCheck.inCall && shouldSkipOcrForClassifiedWindow(appName, this.lastClassificationSource);
     if (
       shouldScreenshot &&
+      !callCheck.inCall &&
+      !windowInfo.isMinimized &&
+      !skipByNarrowRule &&
       !settings.titlesOnlyMode &&
       !isDenylistedForOcr &&
       !this.ocrInFlight &&
@@ -594,19 +704,26 @@ export class CaptureManager {
     ocrSnippet: string,
     now: number,
     idleSeconds: number,
-    isFullscreen: boolean
+    isFullscreen: boolean,
+    inCall: boolean = false
   ) {
     const curRuleVer = learnStore.getCacheVersion();
     const ruleChanged = curRuleVer !== this.lastSeenRuleCacheVersion;
+    const prevWasMeeting = this.currentSegment?.category === 'meeting';
     if (
       this.currentSegment &&
       this.currentSegment.app === app &&
       this.currentSegment.title === title &&
       this.currentSegment.category !== 'idle' &&
+      prevWasMeeting === inCall &&
       now - this.currentSegment.end_ts <= 15000
     ) {
       this.currentSegment.end_ts = now;
-      if (ruleChanged) {
+      if (inCall) {
+        this.lastClassificationSource = 'rule';
+        this.currentSegment.category = 'meeting';
+        this.currentSegment.label = `Meeting: ${app}`.slice(0, 80);
+      } else if (ruleChanged) {
         this.lastSeenRuleCacheVersion = curRuleVer;
         const quick = classifier.quickClassify(app, title, url, now);
         this.lastClassificationSource = quick.source;
@@ -620,24 +737,34 @@ export class CaptureManager {
         this.updateDbSegment(this.currentSegment);
         this.lastSegmentDbSyncTime = now;
       }
-      this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen);
+      this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen, inCall);
     } else {
       this.lastSeenRuleCacheVersion = curRuleVer;
       this.finalizeCurrentSegment();
-      const quick = classifier.quickClassify(app, title, url, now);
-      this.lastClassificationSource = quick.source;
+      let resolvedCategory: ActivitySegment['category'];
+      let resolvedLabel: string;
+      if (inCall) {
+        this.lastClassificationSource = 'rule';
+        resolvedCategory = 'meeting';
+        resolvedLabel = `Meeting: ${app}`.slice(0, 80);
+      } else {
+        const quick = classifier.quickClassify(app, title, url, now);
+        this.lastClassificationSource = quick.source;
+        resolvedCategory = quick.category;
+        resolvedLabel = quick.label;
+      }
       this.currentSegment = {
         start_ts: now,
         end_ts: now,
         app,
         title,
-        category: quick.category,
-        label: quick.label,
+        category: resolvedCategory,
+        label: resolvedLabel,
         ocr_snippet: ocrSnippet
       };
       this.insertDbSegment(this.currentSegment);
       this.lastSegmentDbSyncTime = now;
-      this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen);
+      this.notifyListeners(this.currentSegment, idleSeconds, isFullscreen, inCall);
     }
   }
 
@@ -703,11 +830,17 @@ export class CaptureManager {
     }
   }
 
-  private notifyListeners(segment: ActivitySegment, idleSeconds: number, isFullscreen: boolean) {
+  private notifyListeners(
+    segment: ActivitySegment,
+    idleSeconds: number,
+    isFullscreen: boolean,
+    inCall: boolean = false
+  ) {
     const ctx: CaptureContext = {
       segment: { ...segment },
       idleSeconds,
-      isFullscreen
+      isFullscreen,
+      inCall
     };
     for (const listener of this.listeners) {
       try {

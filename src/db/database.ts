@@ -684,6 +684,17 @@ export function onDataWipe(listener: () => void): void {
   wipeListeners.add(listener);
 }
 
+/** Notifies in-memory caches (settings, classifier, goals, learn rules, activity, handlers) to reset after DB wipe or DB swap. */
+export function resetAllInMemoryDbCaches(): void {
+  for (const listener of wipeListeners) {
+    try {
+      listener();
+    } catch (err) {
+      logger.warn('[DB] Cache wipe listener error:', err);
+    }
+  }
+}
+
 export async function wipeAllUserData(): Promise<void> {
   const db = getDb();
   db.exec(`
@@ -695,13 +706,7 @@ export async function wipeAllUserData(): Promise<void> {
     DELETE FROM settings WHERE key LIKE 'api_key_%' OR key IN ('userRules', 'learn');
     UPDATE pet SET level = 1, mood = 80, xp = 0;
   `);
-  for (const listener of wipeListeners) {
-    try {
-      listener();
-    } catch (err) {
-      logger.warn('[DB] Cache wipe listener error:', err);
-    }
-  }
+  resetAllInMemoryDbCaches();
   await db.flush();
 }
 

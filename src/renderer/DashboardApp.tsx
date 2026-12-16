@@ -23,6 +23,7 @@ import {
   ActivityCategory,
   HourlyFocusPoint,
   CategoryBreakdownItem,
+  DemoModeState,
   UpdateStatus
 } from '../shared/types';
 import type { ApplyCorrectionResult, UserRuleVerdict } from '../shared/learn/types';
@@ -32,6 +33,8 @@ import ybStrings from '../strings/year-in-blips.en.json';
 import learnStrings from '../strings/blip-learns.en.json';
 
 const YearInBlipsTab = React.lazy(() => import('./activity/YearInBlipsTab'));
+const DayReplayTab = React.lazy(() => import('./replay/DayReplayTab'));
+const OpenUiRecapView = lazy(() => import('./openui/OpenUiRecapView'));
 const RuleCorrectionModal = lazy(() =>
   import('./learn/RuleCorrectionModal').then((m) => ({ default: m.RuleCorrectionModal }))
 );
@@ -69,6 +72,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   learning: '#0099ff',
   writing: '#22c55e',
   communication: '#e2e8f0',
+  meeting: '#38bdf8',
   entertainment: '#fb923c',
   social: '#f43f5e',
   admin: '#737373',
@@ -79,6 +83,7 @@ const getCategoryColor = (cat: string) => CATEGORY_COLORS[cat] || '#666666';
 
 const DASHBOARD_TABS = [
   { id: 'timeline', label: 'Today' },
+  { id: 'replay', label: 'Replay' },
   { id: 'goals', label: 'Goals & Focus' },
   { id: 'summary', label: 'Nightly' },
   { id: 'weekly', label: 'Weekly' },
@@ -200,7 +205,7 @@ const SegmentRow = React.memo<{
 ));
 
 export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
-  const [activeTab, setActiveTab] = useState<'timeline' | 'goals' | 'summary' | 'weekly' | 'year'>('timeline');
+  const [activeTab, setActiveTab] = useState<'timeline' | 'replay' | 'goals' | 'summary' | 'weekly' | 'year'>('timeline');
   const [showYearTab, setShowYearTab] = useState<boolean>(true);
 
   const [timeline, setTimeline] = useState<{
@@ -233,7 +238,6 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
 
   const [dailySummary, setDailySummary] = useState<DailySummaryData | null>(null);
   const [weeklyReview, setWeeklyReview] = useState<WeeklyReviewData | null>(null);
-  const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
 
   const [petProfile, setPetProfile] = useState<PetProfile>({
     id: 'pet_default',
@@ -248,6 +252,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
   const [segmentRenderLimit, setSegmentRenderLimit] = useState(40);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [canCorrectRows, setCanCorrectRows] = useState<boolean>(true);
+  const [demoStatus, setDemoStatus] = useState<DemoModeState>({ active: false });
   const [correctionTarget, setCorrectionTarget] = useState<{
     seg: ActivitySegment;
     verdict: UserRuleVerdict;
@@ -294,7 +299,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         }
       }
       if (needSummary && sum) {
-        const sSig = `${sum.date}|${sum.headline}|${sum.is_catchup ? 1 : 0}`;
+        const sSig = `${sum.date}|${sum.headline}|${sum.is_catchup ? 1 : 0}|${sum.openui?.generatedAtTs || 0}|${sum.openui?.status || ''}`;
         if (sSig !== sigRef.current.summary) {
           sigRef.current.summary = sSig;
           setDailySummary(sum);
@@ -383,6 +388,16 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       setUpdateStatus(s);
     });
 
+    window.electronAPI.getDemoStatus?.().then((ds) => {
+      if (ds) setDemoStatus(ds);
+    });
+    const unsubDemo = window.electronAPI.onDemoModeChange?.((ds) => {
+      setDemoStatus(ds);
+      sigRef.current = { timeline: '', goals: '', focus: '', summary: '', weekly: '', paused: '' };
+      firstDataLoadLogged.current = false;
+      void loadData(true);
+    });
+
     // Perf instrumentation: report long tasks + first data-ready time
     let longTaskObs: PerformanceObserver | null = null;
     try {
@@ -402,6 +417,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
       unsubPet();
       if (unsubUpdate) unsubUpdate();
       if (unsubLearn) unsubLearn();
+      if (unsubDemo) unsubDemo();
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (longTaskObs) longTaskObs.disconnect();
     };
@@ -499,15 +515,11 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
     setFocusSession(null);
   };
 
-  const handleGenerateSummary = async () => {
-    setIsGeneratingSummary(true);
-    try {
-      const res = await window.electronAPI.generateDailySummary();
-      setDailySummary(res);
-    } finally {
-      setIsGeneratingSummary(false);
+  useEffect(() => {
+    if (activeTab === 'summary' || activeTab === 'weekly') {
+      void loadData(true);
     }
-  };
+  }, [activeTab]);
 
   const togglePause = async () => {
     const res = await window.electronAPI.setCapturePaused(!isPaused);
@@ -529,28 +541,17 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         overflow: 'hidden'
       }}
     >
-      {/* Top Sticky Nav (56px Framer bar) */}
-      <header
-        style={{
-          height: 60,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 24px',
-          background: 'var(--canvas)',
-          borderBottom: '1px solid var(--hairline-soft)',
-          flexShrink: 0
-        }}
-      >
+      {/* Top Sticky Nav (60px Framer bar, responsive at 150%-200% scaling) */}
+      <header className="framer-dashboard-header">
         {/* Left: Blip Brand & Companion Identity */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
           <img
             src="./assets/brand/blip-logo.png"
             alt="Blip"
             title="Blip — Your tiny workday buddy"
             style={{ width: 28, height: 28, borderRadius: 7, flexShrink: 0 }}
           />
-          <div style={{ width: 1, height: 20, background: 'var(--hairline-soft)' }} />
+          <div style={{ width: 1, height: 20, background: 'var(--hairline-soft)', flexShrink: 0 }} />
           <div
             style={{
               width: 36,
@@ -561,18 +562,19 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              overflow: 'hidden'
+              overflow: 'hidden',
+              flexShrink: 0
             }}
           >
             <img
               src={`./assets/pets/${petProfile.petId || 'cat'}/${petState}.png`}
               alt={petState}
-              style={{ width: 30, height: 30, imageRendering: 'auto' }}
+              style={{ width: 30, height: 30, imageRendering: 'pixelated' }}
             />
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
               <span style={{ fontWeight: 600, fontSize: 14, letterSpacing: '-0.02em' }}>{petProfile.name}</span>
               <span
                 className="tnum"
@@ -583,12 +585,14 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                   color: 'var(--ink)',
                   padding: '2px 8px',
                   borderRadius: 'var(--rounded-pill)',
-                  border: '1px solid var(--hairline-soft)'
+                  border: '1px solid var(--hairline-soft)',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
                 }}
               >
                 Lv.{petProfile.level} · {petProfile.xp} XP
               </span>
-              <span className="caption-text" style={{ textTransform: 'capitalize' }}>
+              <span className="caption-text" style={{ textTransform: 'capitalize', flexShrink: 0 }}>
                 {petState}
               </span>
             </div>
@@ -596,17 +600,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         </div>
 
         {/* Center: Framer Pill Tab Switcher (Surface lift = selected) */}
-        <nav
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            background: 'var(--canvas)',
-            padding: 4,
-            borderRadius: 'var(--rounded-pill)',
-            border: '1px solid var(--hairline-soft)'
-          }}
-        >
+        <nav className="framer-dashboard-nav">
           {DASHBOARD_TABS.filter((tab) => tab.id !== 'year' || showYearTab).map((tab) => {
             const selected = activeTab === tab.id;
             return (
@@ -634,7 +628,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
         </nav>
 
         {/* Right: Pill CTAs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <button
             onClick={togglePause}
             className="btn-secondary"
@@ -769,7 +763,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
                     <img
                       src={`./assets/pets/${petProfile.petId || 'cat'}/${petState}.png`}
                       alt={petState}
-                      style={{ width: 92, height: 92, imageRendering: 'auto' }}
+                      style={{ width: 92, height: 92, imageRendering: 'pixelated' }}
                     />
                   </div>
                 </div>
@@ -1277,143 +1271,25 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
             </>
           )}
 
-          {/* TAB 3: NIGHTLY SUMMARY */}
+          {/* TAB 3: NIGHTLY SUMMARY (lazy OpenUI Recap) */}
           {activeTab === 'summary' && (
-            <>
-              <div
-                className="framer-spotlight-magenta"
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 20
+            <Suspense
+              fallback={
+                <div className="framer-card" style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                  Loading Nightly Recap...
+                </div>
+              }
+            >
+              <OpenUiRecapView
+                dailySummary={dailySummary}
+                petProfile={petProfile}
+                isDemoMode={demoStatus.active}
+                onSummaryUpdated={(next) => {
+                  sigRef.current.summary = `${next.date}|${next.headline}|${next.is_catchup ? 1 : 0}|${next.openui?.generatedAtTs || 0}|${next.openui?.status || ''}`;
+                  setDailySummary(next);
                 }}
-              >
-                <div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: 'rgba(255,255,255,0.8)',
-                      marginBottom: 8
-                    }}
-                  >
-                    {dailySummary ? `${dailySummary.date}${dailySummary.is_catchup ? ' · Catch-up' : ''}` : 'Nightly Review'}
-                  </div>
-                  <h2 className="display-md" style={{ fontSize: 30 }}>
-                    {dailySummary ? dailySummary.headline : 'End-of-Day Reflection'}
-                  </h2>
-                  <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 6 }}>
-                    Compiled locally from aggregates + 10 activity labels. Raw OCR never leaves your device.
-                  </p>
-                </div>
-
-                <button
-                  onClick={handleGenerateSummary}
-                  disabled={isGeneratingSummary}
-                  className="btn-primary"
-                  style={{ flexShrink: 0 }}
-                >
-                  <Zap size={14} />
-                  {isGeneratingSummary ? 'Generating...' : 'Generate Summary'}
-                </button>
-              </div>
-
-              {dailySummary ? (
-                <>
-                  {/* Pet Reflection Card */}
-                  <div
-                    className="framer-card-featured"
-                    style={{ display: 'flex', alignItems: 'center', gap: 16 }}
-                  >
-                    <img
-                      src={`./assets/pets/${petProfile.petId || 'cat'}/celebrate.png`}
-                      alt="Pet"
-                      style={{ width: 52, height: 52, imageRendering: 'auto', flexShrink: 0 }}
-                    />
-                    <div>
-                      <div className="caption-text" style={{ marginBottom: 4 }}>
-                        Note from {petProfile.name}
-                      </div>
-                      <p style={{ fontSize: 15, fontWeight: 500, letterSpacing: '-0.015em', color: 'var(--ink)' }}>
-                        “{dailySummary.pet_message}”
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Wins & Attention Traps */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 15 }}>
-                    <div className="framer-card">
-                      <h4 className="headline-sm" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Sparkles size={15} color="var(--semantic-success)" /> Daily Wins
-                      </h4>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {dailySummary.wins.map((w, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'flex-start',
-                              gap: 10,
-                              paddingBottom: 10,
-                              borderBottom: i < dailySummary.wins.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
-                              fontSize: 14,
-                              lineHeight: 1.4
-                            }}
-                          >
-                            <Check size={15} color="var(--semantic-success)" style={{ marginTop: 2, flexShrink: 0 }} />
-                            <span>{w}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="framer-card">
-                      <h4 className="headline-sm" style={{ marginBottom: 14 }}>
-                        Attention Traps
-                      </h4>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {dailySummary.time_sinks.map((s, i) => (
-                          <div
-                            key={i}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'flex-start',
-                              gap: 10,
-                              paddingBottom: 10,
-                              borderBottom: i < dailySummary.time_sinks.length - 1 ? '1px solid var(--hairline-soft)' : 'none',
-                              fontSize: 14,
-                              color: 'var(--ink-muted)',
-                              lineHeight: 1.4
-                            }}
-                          >
-                            <span style={{ color: 'var(--ink-muted)' }}>—</span>
-                            <span>{s}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* One Experiment */}
-                  <div className="framer-card" style={{ padding: 24 }}>
-                    <div className="caption-text" style={{ marginBottom: 6 }}>
-                      One Experiment for Tomorrow
-                    </div>
-                    <p style={{ fontSize: 18, fontWeight: 500, letterSpacing: '-0.02em', lineHeight: 1.35 }}>
-                      {dailySummary.one_experiment_for_tomorrow}
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <div className="framer-card" style={{ textAlign: 'center', padding: '56px 24px' }}>
-                  <p className="body-text" style={{ color: 'var(--ink-muted)' }}>
-                    No nightly summary generated yet today. Scheduled reviews run automatically, or click{' '}
-                    <strong style={{ color: 'var(--ink)' }}>Generate Summary</strong> above.
-                  </p>
-                </div>
-              )}
-            </>
+              />
+            </Suspense>
           )}
 
           {/* TAB 4: WEEKLY REVIEW */}
@@ -1486,6 +1362,26 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
               )}
             </>
           )}
+          {/* TAB 1B: DAY REPLAY (lazy loaded) */}
+          {activeTab === 'replay' && (
+            <React.Suspense
+              fallback={
+                <div className="framer-card" style={{ padding: 32, textAlign: 'center', color: 'var(--ink-muted)' }}>
+                  Loading Day Replay...
+                </div>
+              }
+            >
+              <DayReplayTab
+                petProfile={petProfile}
+                onDataCorrected={() => {
+                  sigRef.current.timeline = '';
+                  sigRef.current.summary = '';
+                  void loadData(true);
+                }}
+              />
+            </React.Suspense>
+          )}
+
           {/* TAB 5: YEAR IN BLIPS (lazy loaded) */}
           {activeTab === 'year' && showYearTab && (
             <React.Suspense
@@ -1500,6 +1396,42 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
           )}
         </div>
       </main>
+      {demoStatus.active ? (
+        <footer
+          data-testid="demo-mode-footer"
+          style={{
+            height: 34,
+            flexShrink: 0,
+            padding: '0 24px',
+            background: 'var(--surface-1)',
+            borderTop: '1px solid var(--hairline-soft)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            fontSize: 12,
+            color: 'var(--ink-muted)'
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span
+              aria-hidden
+              style={{ width: 7, height: 7, borderRadius: '50%', background: '#FF6B4A', flexShrink: 0 }}
+            />
+            <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>Demo data</strong>
+            <span>&middot; Synthetic workday loaded in memory (real database untouched)</span>
+          </span>
+          <button
+            type="button"
+            data-testid="exit-demo-btn"
+            onClick={() => void window.electronAPI.setDemoMode?.(false)}
+            className="btn-secondary"
+            style={{ fontSize: 11, padding: '3px 10px' }}
+          >
+            Exit Demo
+          </button>
+        </footer>
+      ) : null}
     </div>
   );
 };

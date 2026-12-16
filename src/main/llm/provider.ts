@@ -6,6 +6,11 @@ export interface ChatOptions {
   payloadType?: 'classify' | 'summary' | 'nudge';
 }
 
+export interface StreamTextResult {
+  text: string;
+  model: string;
+}
+
 export interface LLMProvider {
   readonly name: string;
   chatJSON(
@@ -13,6 +18,11 @@ export interface LLMProvider {
     schema?: any,
     opts?: ChatOptions
   ): Promise<any>;
+  streamText?(
+    messages: Array<{ role: string; content: string }>,
+    opts?: ChatOptions,
+    onChunk?: (delta: string, fullText: string) => void
+  ): Promise<StreamTextResult>;
   listModels?(): Promise<string[]>;
 }
 

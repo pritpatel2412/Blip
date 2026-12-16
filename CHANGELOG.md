@@ -2,6 +2,25 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.8] - 2026-12-15
+
+### Added
+- **Generative Nightly Recap ("Blip Draws Your Day")**: Replaced the static Nightly text card with a lazy-loaded OpenUI Lang recap (`@openuidev/react-lang@^1.3.0` + `@openuidev/lang-core@^1.3.0`, Framer dark pixel-art component library, streaming SSE Groq support with a `20s` timeout and `3/day` manual regeneration cap, automatic offline `buildDeterministicOpenUiRecap` templates, `"Under the hood"` live DSL inspector + offline replay, and one-click **Set as tomorrow's first step** (`@SetFirstStep`) action).
+- **Grounded Numbers & OpenUI Validation (`src/shared/openui/validator.ts`)**: Deterministic AST safety validator enforcing component/action whitelists (`9` components, only `@SetFirstStep`), size bounds, prompt sanitization, no HTML/URL/markdown injection, and strict numeric grounding against SQLite aggregates.
+- **Allowlisted Nightly Recap Share Card PNG (`src/main/activity/shareCard.ts`)**: One-click **Share PNG** export rendering pet art, Focus Score, active hours, longest streak, meetings, and category distribution locally with zero window titles, URLs, OCR, or goal text.
+- **Call Awareness (`src/capture/callAwareness.ts`)**: Reads Windows `HKCU` `CapabilityAccessManager\ConsentStore\microphone` and `webcam` (cached every `5s` inside the persistent PowerShell helper, plus title fallback) to classify active calls as `meeting`, keep Focus Score neutral (`scoreEligibleMs`), keep the pet calm, suppress drift nudges during calls, and include meeting stats in Nightly Recap (toggleable in Settings).
+- **Day Replay Tab (`src/renderer/replay/DayReplayTab.tsx`)**: Lazy-loaded timeline scrubber with ~20s Play/Pause playback, coalesced color strips, windowed virtual segment list (`46px` rows), and one-click **On-goal / Drift / Meeting** corrections with Undo reusing existing `v1.0.7` rules.
+- **Developer & Demo Mode (`BLIP_DEMO=1`)**: Isolated `:memory:` SQLite demo dataset accessible via `BLIP_DEMO=1` or clicking the Settings version label 5 times (`docs/DEMO_SCRIPT.md`).
+
+### Changed & Fixed
+- **Window-Rect Cropped OCR (`src/capture/windowRect.ts`)**: Crops WinRT screen capture to the active foreground window frame (`DWMWA_EXTENDED_FRAME_BOUNDS`) clamped cleanly across DPI scales (`100%–200%`) and multi-monitor virtual bounds, skipping minimized windows and falling back to full-screen only on error.
+- **Narrow Non-Browser OCR Skip**: Skips OCR cleanly on deterministic `'rule'` / `'user-rule'` desktop apps while always keeping OCR active for browsers so post-OCR privacy/incognito blocklist scrubbing remains enforced.
+- **Battery-Aware Profile (`powerMonitor`)**: Automatically scales capture intervals (`1.5x`) and OCR intervals (`2x`) when running on battery (`on-battery` / `on-ac` events, toggleable in Settings).
+- **Instant Template Drift Nudges**: Removed synchronous up-to-3s LLM rephrase waits on `triggerNudge`, delivering instant `<5ms` template bubbles and deterministic simulated-clock expiration.
+- **Bounded Classification Batches**: Caps LLM unknown-window classification batches at `30` windows per call (`MAX_CLASSIFY_BATCH_SIZE = 30`).
+- **Build-Time OpenUI CDN/Telemetry Strip (`vite.config.ts`)**: Strips bundled CloudFront/PostHog tokens inside `@openuidev/lang-core` during Vite builds so production bundles contain zero external CDN, font, or telemetry URLs.
+- **OpenUI Security & Legacy DB Compatibility**: Added 260-case OpenUI fuzzing, injection, offline, 429/timeout, and pre-`v1.0.8` `daily_summaries` upgrade tests (`openuiSafety.test.ts`, `openui.test.ts`, `phase5Upgrades.test.ts`, `demoAndShare.test.ts`).
+
 ## [1.0.7] - 2026-12-11
 
 ### Added

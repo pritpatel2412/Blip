@@ -49,6 +49,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pauseHotkey: 'Ctrl+Alt+P',
   launchAtLogin: false,
   autoCheckUpdates: true,
+  callAwareness: true,
+  batteryAware: true,
   language: 'en',
   yearInBlips: {
     enabled: true,
@@ -85,6 +87,8 @@ export function getSettings(): AppSettings {
   try {
     const parsed = JSON.parse(row.value);
     const merged: AppSettings = { ...DEFAULT_SETTINGS, ...parsed };
+    merged.callAwareness = parsed?.callAwareness !== false;
+    merged.batteryAware = parsed?.batteryAware !== false;
     merged.yearInBlips = {
       enabled: parsed?.yearInBlips?.enabled !== false,
       streakThresholdMin: Math.max(5, Math.min(240, Math.round(Number(parsed?.yearInBlips?.streakThresholdMin ?? 30)))),

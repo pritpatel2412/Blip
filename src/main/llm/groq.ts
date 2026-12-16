@@ -1,4 +1,4 @@
-import { LLMProvider, ChatOptions, parseJsonResponse } from './provider';
+import { LLMProvider, ChatOptions, StreamTextResult, parseJsonResponse } from './provider';
 import { getApiKey, getSettings } from '../../db/settings';
 import { getDb } from '../../db/database';
 import { payloadTracker } from '../privacy/payloadTracker';
@@ -296,5 +296,186 @@ export class GroqProvider implements LLMProvider {
     }
 
     throw new Error('Groq request failed after retries');
+  }
+
+  /**
+   * Streams OpenUI Lang / text tokens over Groq SSE with a strict overall deadline (headers + body).
+   */
+  async streamText(
+    messages: Array<{ role: string; content: string }>,
+    opts?: ChatOptions,
+    onChunk?: (delta: string, fullText: string) => void
+  ): Promise<StreamTextResult> {
+    const key = this.getKey();
+    if (!key) {
+      throw new Error('Groq API key missing. Please configure your key in settings.');
+    }
+
+    this.checkLocalDailyLimit();
+
+    const timeoutMs = opts?.timeoutMs || 20000;
+    const externalSignal = opts?.signal;
+    const requestedModel = opts?.model || this.summaryModel;
+    const model = isNonChatGroqModel(requestedModel) ? this.summaryModel : requestedModel;
+
+    if (externalSignal?.aborted) {
+      throw new Error('Groq stream aborted before start');
+    }
+
+    const controller = new AbortController();
+    let timedOut = false;
+    const onParentAbort = () => controller.abort();
+    if (externalSignal) {
+      externalSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    if ((timer as any).unref) (timer as any).unref();
+
+    let fullText = '';
+    try {
+      const response = await this.fetchFn('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.2,
+          stream: true,
+          stream_options: { include_usage: true }
+        }),
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => '');
+        const err: any = new Error(
+          `Groq HTTP ${response.status} (${response.status === 429 ? 'Rate Limited' : 'Error'}): ${errBody}`
+        );
+        err.status = response.status;
+        err.isRateLimited = response.status === 429;
+        throw err;
+      }
+
+      const contentType = response.headers.get('content-type') || '';
+      if (!response.body || contentType.includes('application/json')) {
+        const data: any = await response.json();
+        fullText = typeof data?.choices?.[0]?.message?.content === 'string' ? data.choices[0].message.content : '';
+        if (fullText && onChunk) onChunk(fullText, fullText);
+        this.trackUsage(data?.usage?.total_tokens || 0);
+        payloadTracker.record({
+          type: opts?.payloadType || 'summary',
+          provider: 'groq',
+          model,
+          messages,
+          responseSnippet: fullText.slice(0, 300)
+        });
+        return { text: fullText, model };
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let usageTokens = 0;
+
+      const onStreamAbort = () => {
+        void reader.cancel().catch(() => {});
+      };
+      controller.signal.addEventListener('abort', onStreamAbort, { once: true });
+
+      const readNextChunk = () =>
+        new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+          if (controller.signal.aborted) {
+            const err: any = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+            return;
+          }
+          const onRaceAbort = () => {
+            const err: any = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+          };
+          controller.signal.addEventListener('abort', onRaceAbort, { once: true });
+          reader
+            .read()
+            .then((res) => {
+              controller.signal.removeEventListener('abort', onRaceAbort);
+              resolve(res);
+            })
+            .catch((e) => {
+              controller.signal.removeEventListener('abort', onRaceAbort);
+              reject(e);
+            });
+        });
+
+      const handleSseLine = (rawLine: string) => {
+        const line = rawLine.trim();
+        if (!line || line.startsWith(':') || !line.startsWith('data:')) return;
+        const dataStr = line.slice(5).trim();
+        if (dataStr === '[DONE]') return;
+        try {
+          const evt: any = JSON.parse(dataStr);
+          if (typeof evt?.usage?.total_tokens === 'number') {
+            usageTokens = evt.usage.total_tokens;
+          }
+          const delta = evt?.choices?.[0]?.delta?.content;
+          if (typeof delta === 'string' && delta.length > 0) {
+            fullText += delta;
+            if (onChunk) onChunk(delta, fullText);
+          }
+        } catch {
+          // Ignore malformed SSE keepalive frames
+        }
+      };
+
+      while (true) {
+        const { value, done } = await readNextChunk();
+        if (done) {
+          buffer += decoder.decode();
+          break;
+        }
+        buffer += decoder.decode(value, { stream: true });
+
+        let nlIdx = buffer.indexOf('\n');
+        while (nlIdx !== -1) {
+          handleSseLine(buffer.slice(0, nlIdx));
+          buffer = buffer.slice(nlIdx + 1);
+          nlIdx = buffer.indexOf('\n');
+        }
+      }
+
+      if (buffer.trim()) {
+        handleSseLine(buffer);
+      }
+
+      this.trackUsage(usageTokens);
+      payloadTracker.record({
+        type: opts?.payloadType || 'summary',
+        provider: 'groq',
+        model,
+        messages,
+        responseSnippet: fullText.slice(0, 300)
+      });
+      return { text: fullText, model };
+    } catch (err: any) {
+      if (timedOut) {
+        throw new Error(`Groq stream timed out after ${timeoutMs}ms`);
+      }
+      if (externalSignal?.aborted || err?.name === 'AbortError') {
+        throw new Error('Groq stream aborted');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onParentAbort);
+      }
+    }
   }
 }

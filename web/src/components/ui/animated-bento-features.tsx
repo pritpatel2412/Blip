@@ -33,29 +33,29 @@ export interface BentoFeaturesProps extends Omit<React.HTMLAttributes<HTMLElemen
 
 const DEFAULT_COPY: Record<BentoFeatureKey, BentoFeatureCopy> = {
   connect: {
-    title: 'Every app, understood',
+    title: 'Every app & call, understood',
     description:
-      'Code editors, browsers, docs and calls. Blip classifies focus locally with zero cloud tracking.',
+      'Code editors, browsers, docs, and active calls via local HKCU ConsentStore—zero audio or cloud tracking.',
   },
   performance: {
     title: "Focus score that's honest",
     description:
-      'Computed on your machine in SQLite from active flow state, breaks and drift alerts.',
+      'Computed locally in SQLite with alt-tab smoothing, neutral meetings, and scrubbable Day Replay fixes.',
   },
   action: {
-    title: 'Focus sprint in one click',
+    title: 'OpenUI recap & sprints in one click',
     description:
-      'Start 25/50m deep work sessions or compile a private nightly recap in seconds.',
+      'Start 25/50m sprints or generate an AST-validated OpenUI nightly recap with Under the hood DSL inspection.',
   },
   assets: {
     title: '10 buddies, 80 custom poses',
     description:
-      'Pick Pip, Capy, Minty, Boba or Mochi — reactive pixel sprites anchored cleanly on your taskbar.',
+      'Pick Mochi, Yuzu, Pip, Boba, or Minty — crisp pixel sprites anchored cleanly on your Windows 11 taskbar.',
   },
   flow: {
-    title: 'Runs quietly offline',
+    title: 'Runs quietly offline at 1.88% CPU',
     description:
-      'Frames run WinRT or local Tesseract OCR strictly in RAM and vanish immediately. Zero disk screenshots.',
+      'Window-rect WinRT & bundled Tesseract OCR stay strictly in RAM with narrow desktop skip and Battery Saver.',
   },
 };
 
@@ -813,7 +813,7 @@ export function BentoFeatures({
   logo,
   liveLabel = 'Live focus',
   actionLabel = 'Start 25m sprint',
-  flowLabels = ['Win32 Title', 'RAM OCR', 'Focus Score', 'Sprint Timer', 'Nightly Recap'],
+  flowLabels = ['Win32 Title', 'Window OCR', 'Consent Call', 'Day Replay', 'OpenUI Recap'],
   fontFamily = 'var(--font-sans, "Inter", system-ui, sans-serif)',
   className,
   style,

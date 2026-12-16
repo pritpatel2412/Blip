@@ -1,4 +1,6 @@
-import { ipcMain, BrowserWindow, app, shell, Menu } from 'electron';
+import { ipcMain, BrowserWindow, app, shell, Menu, dialog } from 'electron';
+import fs from 'fs';
+import path from 'path';
 import { IPC_CHANNELS } from './channels';
 import { petStateMachine } from '../pet/petStateMachine';
 import { captureManager } from '../capture/captureManager';
@@ -12,6 +14,11 @@ import { wipeAllUserData, getDb, onDataWipe } from '../db/database';
 import { perfEvent } from '../main/perf/perfInstrument';
 import { getAppVersionSafe } from '../main/migration';
 import { updaterManager } from '../main/updater';
+import { demoModeManager } from '../main/demo/demoMode';
+import {
+  buildAllowlistedRecapShareCardInput,
+  renderRecapShareCardPng
+} from '../main/activity/shareCard';
 import {
   correctionService,
   isValidBlipSender,
@@ -32,7 +39,8 @@ import {
   isValidDashboardSender,
   parseYearInBlipsRequest
 } from '../main/activity';
-import { getLocalDateString } from '../shared/date';
+import { getLocalDateString, getNextLocalDateString } from '../shared/date';
+import { sanitizePlainText } from '../shared/learn/normalize';
 import { ActivityCategory, ActivitySegment, AppSettings, PetProfile } from '../shared/types';
 
 export interface HandlerCallbacks {
@@ -127,7 +135,11 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
     const nowMs = Date.now();
     const isFullscreen = captureManager.isLastWindowFullscreen();
-    const isInCall = petStateMachine.isMeetingOrFullscreen(ctx.segment.app, ctx.segment.title, isFullscreen);
+    const isInCall = Boolean(
+      ctx.inCall ||
+        ctx.segment.category === 'meeting' ||
+        petStateMachine.isMeetingOrFullscreen(ctx.segment.app, ctx.segment.title, isFullscreen)
+    );
     const targets = goalManager.getActiveOnGoalTargets();
     goalManager.checkSegmentDrift(ctx.segment, nowMs, {
       idleSeconds: ctx.idleSeconds,
@@ -339,15 +351,97 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
 
   // Summary handlers
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GET_DAILY, (_event, dateStr?: string) => {
-    const targetDate = dateStr || getLocalDateString();
+    const targetDate =
+      typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : getLocalDateString();
     return summaryManager.getDailySummary(targetDate);
   });
 
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GENERATE_DAILY, async (_event, dateStr?: string) => {
-    const targetDate = dateStr || getLocalDateString();
+    const targetDate =
+      typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : getLocalDateString();
     const res = await summaryManager.generateDailySummary(targetDate, false);
     invalidateReadCaches();
     return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SUMMARY_OPENUI_GENERATE, async (event, rawReq?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for OpenUI summary.');
+    }
+    const reqObj = rawReq && typeof rawReq === 'object' ? (rawReq as Record<string, unknown>) : {};
+    const targetDate =
+      typeof reqObj.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reqObj.date)
+        ? reqObj.date
+        : getLocalDateString();
+    const manualRegenerate = Boolean(reqObj.manualRegenerate);
+    const requestId =
+      typeof reqObj.requestId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(reqObj.requestId)
+        ? reqObj.requestId
+        : `openui-${targetDate}-${Date.now()}`;
+
+    const res = await summaryManager.generateOpenUiSummary({
+      dateStr: targetDate,
+      isCatchup: false,
+      manualRegenerate,
+      requestId,
+      onChunk: (chunkEvt) => {
+        sendToWindow(getDashboardWindow(), IPC_CHANNELS.SUMMARY_OPENUI_CHUNK, chunkEvt);
+      }
+    });
+    invalidateReadCaches();
+    return res;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SUMMARY_OPENUI_CANCEL, (event, rawRequestId?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for OpenUI cancel.');
+    }
+    const requestId =
+      typeof rawRequestId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(rawRequestId)
+        ? rawRequestId
+        : undefined;
+    return summaryManager.cancelGeneration(requestId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SUMMARY_SET_TOMORROW_FIRST_STEP, (event, rawReq: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for tomorrow step.');
+    }
+    const reqObj = rawReq && typeof rawReq === 'object' ? (rawReq as Record<string, unknown>) : {};
+    const cleanStep = sanitizePlainText(String(reqObj.stepText || '')).slice(0, 160);
+    if (!cleanStep) {
+      throw new Error('Step text cannot be empty.');
+    }
+    if (/https?:\/\/|javascript:|data:text\/html/i.test(cleanStep)) {
+      throw new Error('Links are not allowed inside goal steps.');
+    }
+    const tomorrow = getNextLocalDateString();
+    const db = getDb();
+    const existing = db
+      .prepare<{ id: number; date: string; text: string; categories_json: string; apps_json: string; done: number }>(
+        'SELECT id, date, text, categories_json, apps_json, done FROM goals WHERE date = ? AND text = ? LIMIT 1'
+      )
+      .get(tomorrow, cleanStep);
+    if (existing) {
+      return {
+        ok: true,
+        alreadyExists: true,
+        date: tomorrow,
+        goal: {
+          id: existing.id,
+          date: existing.date,
+          text: existing.text,
+          categories: JSON.parse(existing.categories_json || '["coding"]'),
+          apps: JSON.parse(existing.apps_json || '[]'),
+          done: Boolean(existing.done)
+        }
+      };
+    }
+    const targets = goalManager.getActiveOnGoalTargets();
+    const cats = targets.categories.length > 0 ? targets.categories : (['coding'] as ActivityCategory[]);
+    const goal = goalManager.addGoal(cleanStep, cats, [], tomorrow);
+    invalidateReadCaches();
+    return { ok: true, alreadyExists: false, date: tomorrow, goal };
   });
 
   ipcMain.handle(IPC_CHANNELS.SUMMARY_GET_WEEKLY, () => {
@@ -398,6 +492,28 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     };
     timelineCache = { date: today, revision, liveKey, goalKey, value };
     return value;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.TIMELINE_GET_REPLAY, (event, dateStr?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for Day Replay.');
+    }
+    const targetDate =
+      typeof dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr : getLocalDateString();
+    const targets = goalManager.getActiveOnGoalTargets();
+    const liveSegment = targetDate === getLocalDateString() ? captureManager.getCurrentSegment() : null;
+    const stats = classifier.computeTodaySummaryFromDb(
+      targetDate,
+      targets.categories,
+      targets.apps,
+      liveSegment,
+      2500
+    );
+    return {
+      date: targetDate,
+      goalCategories: targets.categories,
+      ...stats
+    };
   });
 
   // Settings & Privacy handlers
@@ -606,6 +722,81 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
     petStateMachine.dismissSpeechBubble('teach');
     broadcastLearnSettings();
     return ok;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.SUMMARY_OPENUI_SHARE_CARD, async (event, rawReq?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for OpenUI share card.');
+    }
+    const reqObj = rawReq && typeof rawReq === 'object' ? (rawReq as Record<string, unknown>) : {};
+    const targetDate =
+      typeof reqObj.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reqObj.date)
+        ? reqObj.date
+        : getLocalDateString();
+    const summary = summaryManager.getDailySummary(targetDate);
+    if (!summary) {
+      throw new Error('Generate today’s nightly recap before exporting a share card.');
+    }
+    const profile = petStateMachine.getProfile();
+    const allowlisted = buildAllowlistedRecapShareCardInput(summary, profile);
+    const pngBuffer = renderRecapShareCardPng(allowlisted);
+
+    const parent = getDashboardWindow?.() || undefined;
+    const defaultPath = path.join(app.getPath('pictures'), `blip-recap-${allowlisted.date}.png`);
+    const res = await dialog.showSaveDialog(parent as BrowserWindow, {
+      title: 'Save Nightly Recap Card',
+      defaultPath,
+      filters: [{ name: 'PNG Image', extensions: ['png'] }]
+    });
+
+    if (res.canceled || !res.filePath) {
+      return { saved: false, canceled: true };
+    }
+
+    fs.writeFileSync(res.filePath, pngBuffer);
+    return { saved: true, filePath: res.filePath };
+  });
+
+  ipcMain.handle(IPC_CHANNELS.DEMO_GET_STATUS, (event) => {
+    if (!isValidBlipSender(event, getOverlayWindow, getDashboardWindow)) {
+      throw new Error('Unauthorized sender.');
+    }
+    return demoModeManager.getStatus();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.DEMO_SET_ENABLED, async (event, rawReq: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for Demo Mode.');
+    }
+    let enabled: boolean;
+    if (typeof rawReq === 'boolean') {
+      enabled = rawReq;
+    } else if (rawReq && typeof rawReq === 'object' && typeof (rawReq as any).enabled === 'boolean') {
+      enabled = (rawReq as any).enabled;
+    } else {
+      throw new Error('Invalid Demo Mode payload.');
+    }
+
+    return await demoModeManager.setEnabled(enabled, {
+      pauseCapture: () => captureManager.stop(),
+      resumeCaptureIfAllowed: () => {
+        if (!captureManager.getIsPaused()) {
+          captureManager.start();
+        }
+      },
+      onChanged: (nextStatus) => {
+        invalidateReadCaches();
+        sendToWindow(getOverlayWindow(), IPC_CHANNELS.DEMO_CHANGED, nextStatus);
+        sendToWindow(getDashboardWindow(), IPC_CHANNELS.DEMO_CHANGED, nextStatus);
+        const petPayload = {
+          state: petStateMachine.getState(),
+          profile: petStateMachine.getProfile(),
+          currentActivity: undefined
+        };
+        sendToWindow(getOverlayWindow(), IPC_CHANNELS.PET_STATE_CHANGED, petPayload);
+        sendToWindow(getDashboardWindow(), IPC_CHANNELS.PET_STATE_CHANGED, petPayload);
+      }
+    });
   });
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {

@@ -10,6 +10,7 @@ export interface AttributableSegmentRow {
 export interface HourAttributionBucket {
   hour: number;
   totalMs: number;
+  eligibleMs: number;
   goalMs: number;
   switchCount: number;
   lastApp: string;
@@ -17,6 +18,7 @@ export interface HourAttributionBucket {
 
 export interface DayAttributionResult {
   totalActiveMs: number;
+  scoreEligibleMs: number;
   totalGoalAlignedMs: number;
   focusMinutes: number;
   totalActiveMinutes: number;
@@ -64,6 +66,7 @@ export function accumulateDaySegments(
   const lowerApps = goalApps.map((a) => a.toLowerCase());
 
   let totalActiveMs = 0;
+  let scoreEligibleMs = 0;
   let totalGoalAlignedMs = 0;
   let totalSwitchCount = 0;
   let lastActiveApp = '';
@@ -74,6 +77,7 @@ export function accumulateDaySegments(
     ? Array.from({ length: 24 }, (_, hour) => ({
         hour,
         totalMs: 0,
+        eligibleMs: 0,
         goalMs: 0,
         switchCount: 0,
         lastApp: ''
@@ -91,7 +95,11 @@ export function accumulateDaySegments(
     if (dur === 0) continue;
 
     totalActiveMs += dur;
-    const aligned = isActivityAligned(cat, seg.app, goalCatSet, lowerApps);
+    const isNeutralMeeting = cat === 'meeting';
+    if (!isNeutralMeeting) {
+      scoreEligibleMs += dur;
+    }
+    const aligned = isNeutralMeeting ? false : isActivityAligned(cat, seg.app, goalCatSet, lowerApps);
     const h = new Date(s).getHours();
 
     if (aligned) {
@@ -103,7 +111,7 @@ export function accumulateDaySegments(
 
     if (includeDetails) {
       catMs.set(cat, (catMs.get(cat) || 0) + dur);
-      if (dur >= 10000) {
+      if (dur >= 10000 && !isNeutralMeeting) {
         if (lastActiveApp && lastActiveApp !== seg.app) {
           totalSwitchCount++;
         }
@@ -112,8 +120,9 @@ export function accumulateDaySegments(
       const bucket = hourBuckets[h];
       if (bucket) {
         bucket.totalMs += dur;
+        if (!isNeutralMeeting) bucket.eligibleMs += dur;
         if (aligned) bucket.goalMs += dur;
-        if (dur >= 10000) {
+        if (dur >= 10000 && !isNeutralMeeting) {
           if (bucket.lastApp && bucket.lastApp !== seg.app) {
             bucket.switchCount++;
           }
@@ -125,6 +134,7 @@ export function accumulateDaySegments(
 
   return {
     totalActiveMs,
+    scoreEligibleMs,
     totalGoalAlignedMs,
     focusMinutes: Math.round(totalGoalAlignedMs / 60000),
     totalActiveMinutes: Math.round(totalActiveMs / 60000),

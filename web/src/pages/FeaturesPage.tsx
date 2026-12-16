@@ -1,5 +1,5 @@
 import React from 'react';
-import { Target, Clock, Sparkles, VolumeX, Layers, Download, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Target, Clock, Sparkles, VolumeX, Layers, Download, ArrowRight, ShieldCheck, CalendarDays, History } from 'lucide-react';
 import { APP_VERSION, COMPANIONS, DIRECT_INSTALLER_URL } from '../data/companions';
 import type { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
@@ -46,8 +46,9 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate }) => {
             MeetBlip (Blip Desktop) Features on Your Taskbar.
           </h1>
           <p className="body-text" style={{ maxWidth: 680, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
-            MeetBlip (Blip Desktop) pairs passive local activity understanding with 10 pixel companions, 25/50m focus
-            sprints, and quiet nightly reviews—engineered for personal focus on Windows 11 rather than noisy telemetry.
+            MeetBlip (Blip Desktop) v{APP_VERSION} pairs passive local activity tracking with 10 pixel companions,
+            25/50m sprints, ConsentStore call awareness, scrubbable Day Replay, Year in Blips heatmaps, and generative
+            OpenUI nightly recaps on Windows 11.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">
@@ -75,11 +76,13 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate }) => {
           <article className="framer-card framer-card-hover">
             <VolumeX size={18} color="#22c55e" style={{ marginBottom: 12 }} />
             <h2 className="headline-sm" style={{ marginBottom: 8 }}>
-              Automatic Call &amp; Fullscreen Suppression
+              ConsentStore Call &amp; Fullscreen Suppression
             </h2>
             <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
-              Blip automatically stays silent during active calls (Zoom, Teams, Meet) and fullscreen apps using Win32
-              monitor bounds detection, and pauses tracking whenever Windows locks, suspends, or triggers{' '}
+              Reads cached local Windows <code style={{ color: 'var(--ink)' }}>HKCU</code> mic/camera session flags
+              paired with Zoom, Teams, and Meet title fallbacks to mark calls as neutral{' '}
+              <strong style={{ color: 'var(--ink)' }}>Meetings</strong>, silence drift nudges, and never log audio or
+              transcripts. Also pauses automatically on fullscreen apps, lock/UAC, or{' '}
               <code style={{ color: 'var(--ink)' }}>Ctrl+Alt+P</code>.
             </p>
           </article>
@@ -87,23 +90,48 @@ export const FeaturesPage: React.FC<FeaturesPageProps> = ({ onNavigate }) => {
           <article className="framer-card framer-card-hover">
             <Clock size={18} color="#fb923c" style={{ marginBottom: 12 }} />
             <h2 className="headline-sm" style={{ marginBottom: 8 }}>
-              25m &amp; 50m Focus Sprints
+              25m/50m Sprints &amp; Instant Template Nudges
             </h2>
             <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
-              Start a 25-minute or 50-minute focus sprint from the taskbar companion menu, tray icon, or Dashboard. Live
-              countdown updates sync quietly while on-goal work fuels buddy mood and XP progression.
+              Start a 25-minute or 50-minute focus sprint from the taskbar companion menu, tray icon, or Dashboard. Drift
+              alerts fire instantaneously (&lt;5 ms) using local companion templates with zero blocking LLM calls.
             </p>
           </article>
 
           <article className="framer-card framer-card-hover">
             <Sparkles size={18} color="#a855f7" style={{ marginBottom: 12 }} />
             <h2 className="headline-sm" style={{ marginBottom: 8 }}>
-              Nightly Reflection &amp; Weekly Review
+              Generative OpenUI Nightly Recap &amp; Share PNG
             </h2>
             <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
-              At 22:00 local time (with automatic morning catch-up if your laptop was asleep), Blip compiles your day
-              into wins, attention pulls, hourly focus cadence, and a weekly delta—via offline code templates or your
-              redacted Groq/Gemini key.
+              &ldquo;Blip Draws Your Day&rdquo; renders a lazy-loaded OpenUI component tree validated against host
+              SQLite aggregates (plus an <strong style={{ color: 'var(--ink)' }}>Under the hood</strong> DSL inspector,
+              one-click <code style={{ color: 'var(--ink)' }}>@SetFirstStep</code> tomorrow planning, offline deterministic
+              templates, and an allowlisted Share PNG card).
+            </p>
+          </article>
+
+          <article className="framer-card framer-card-hover">
+            <History size={18} color="#38bdf8" style={{ marginBottom: 12 }} />
+            <h2 className="headline-sm" style={{ marginBottom: 8 }}>
+              Scrubbable Day Replay &amp; 300 Local Rules
+            </h2>
+            <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
+              Play back your workday over ~20 seconds, fix any segment in one click (
+              <strong style={{ color: 'var(--ink)' }}>On-goal / Off-goal / Meeting</strong> with 10s Undo) reusing
+              up to 300 personal rules, and keep sensitive chat/mail/finance apps on the Capture/OCR denylist.
+            </p>
+          </article>
+
+          <article className="framer-card framer-card-hover">
+            <CalendarDays size={18} color="#FF6B4A" style={{ marginBottom: 12 }} />
+            <h2 className="headline-sm" style={{ marginBottom: 8 }}>
+              Year in Blips, Battery Saver &amp; Demo Mode
+            </h2>
+            <p className="body-text" style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
+              Inspect 53 weeks of companion-themed focus heatmaps offline, scale capture (1.5x) &amp; OCR (2x) intervals
+              automatically on battery via <code style={{ color: 'var(--ink)' }}>powerMonitor</code>, or test safely
+              in isolated in-memory Demo Mode (<code style={{ color: 'var(--ink)' }}>BLIP_DEMO=1</code>).
             </p>
           </article>
         </section>

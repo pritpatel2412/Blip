@@ -201,8 +201,13 @@ async function runScenario(name, extraEnv, durationSec, options = {}) {
 
   const events = readCsv(path.join(runDir, 'events.csv'));
   const kindMs = {};
+  const ocrEngines = {};
   for (const e of events) {
     (kindMs[e.kind] = kindMs[e.kind] || []).push(Number(e.durationMs));
+    if (e.kind === 'ocr') {
+      const engineKey = (e.note || 'unknown').trim() || 'unknown';
+      ocrEngines[engineKey] = (ocrEngines[engineKey] || 0) + 1;
+    }
   }
   const overlayReady = events.find((e) => e.kind === 'overlay-ready');
   const p50s = Object.fromEntries(Object.entries(kindMs).map(([k, v]) => [k, Number(p50(v).toFixed(1))]));
@@ -226,6 +231,7 @@ async function runScenario(name, extraEnv, durationSec, options = {}) {
     ramGrowthMbPerHour: linearSlopePerHour(ramSeries),
     samples: cpus.length,
     coldStartOverlayMs: overlayReady ? Number(overlayReady.offsetMs) : null,
+    ocrEngines,
     p50s,
     p95s
   };

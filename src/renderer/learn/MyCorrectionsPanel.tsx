@@ -149,7 +149,14 @@ export const MyCorrectionsPanel: React.FC<MyCorrectionsPanelProps> = ({
                   type="button"
                   disabled={disabled}
                   onClick={() =>
-                    void onUpdateVerdict(rule.id, rule.verdict === 'on-goal' ? 'drift' : 'on-goal')
+                    void onUpdateVerdict(
+                      rule.id,
+                      rule.verdict === 'on-goal'
+                        ? 'drift'
+                        : rule.verdict === 'drift'
+                        ? 'meeting'
+                        : 'on-goal'
+                    )
                   }
                   style={{
                     padding: '4px 12px',
@@ -157,13 +164,25 @@ export const MyCorrectionsPanel: React.FC<MyCorrectionsPanelProps> = ({
                     fontSize: 12,
                     fontWeight: 500,
                     cursor: disabled ? 'default' : 'pointer',
-                    background: rule.verdict === 'on-goal' ? 'rgba(34, 197, 94, 0.14)' : 'var(--surface-2)',
-                    color: rule.verdict === 'on-goal' ? 'var(--semantic-success)' : 'var(--ink-muted)',
+                    background:
+                      rule.verdict === 'on-goal'
+                        ? 'rgba(34, 197, 94, 0.14)'
+                        : rule.verdict === 'meeting'
+                        ? 'rgba(56, 189, 248, 0.14)'
+                        : 'var(--surface-2)',
+                    color:
+                      rule.verdict === 'on-goal'
+                        ? 'var(--semantic-success)'
+                        : rule.verdict === 'meeting'
+                        ? '#38bdf8'
+                        : 'var(--ink-muted)',
                     border: '1px solid var(--hairline-soft)'
                   }}
                 >
                   {rule.verdict === 'on-goal'
                     ? strings.corrections.onGoalLabel
+                    : rule.verdict === 'meeting'
+                    ? 'Meeting'
                     : strings.corrections.driftLabel}
                 </button>
                 <button

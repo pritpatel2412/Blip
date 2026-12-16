@@ -13,7 +13,8 @@ import {
   USER_RULES_VERSION,
   LEARN_SETTINGS_VERSION,
   UserRule,
-  UserRulesStoreState
+  UserRulesStoreState,
+  UserRuleVerdict
 } from '../../shared/learn/types';
 import { UserRuleIndex } from './userRuleIndex';
 
@@ -289,7 +290,7 @@ export class LearnStore {
     return { ok: true, rule: { ...created }, replaced: false };
   }
 
-  public updateRuleVerdict(id: string, verdict: 'on-goal' | 'drift'): UserRule | null {
+  public updateRuleVerdict(id: string, verdict: UserRuleVerdict): UserRule | null {
     const state = this.ensureUserRulesLoaded();
     const rule = state.rules.find((r) => r.id === id);
     if (!rule) return null;

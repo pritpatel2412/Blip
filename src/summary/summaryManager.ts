@@ -1,14 +1,174 @@
 import { getDb } from '../db/database';
 import { getSettings } from '../db/settings';
-import { llmManager } from '../main/llm';
+import { llmManager, type LLMManager } from '../main/llm';
+import { classifier } from '../classify/classifier';
+import { goalManager } from '../goals/goalManager';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
-import { DailySummaryData, WeeklyReviewData } from '../shared/types';
+import {
+  DailySummaryData,
+  Goal,
+  OpenUiHostBindings,
+  OpenUiStreamEvent,
+  WeeklyReviewData
+} from '../shared/types';
 import { getLocalDateString, getPreviousLocalDateString } from '../shared/date';
-import { aggregateDaySegments, buildTemplateDailySummary } from './summaryAggregator';
+import { aggregateDaySegments, buildTemplateDailySummary, type DayAggregates } from './summaryAggregator';
+type OpenUiModule = typeof import('../shared/openui');
+let cachedOpenUi: OpenUiModule | null = null;
+function loadOpenUi(): OpenUiModule {
+  if (!cachedOpenUi) {
+    cachedOpenUi = require('../shared/openui') as OpenUiModule;
+  }
+  return cachedOpenUi;
+}
+
+export interface GenerateOpenUiOptions {
+  dateStr?: string;
+  isCatchup?: boolean;
+  manualRegenerate?: boolean;
+  requestId?: string;
+  signal?: AbortSignal;
+  onChunk?: (event: OpenUiStreamEvent) => void;
+  llm?: Pick<LLMManager, 'streamOpenUiText'>;
+  nowMs?: number;
+}
+
+const REGEN_QUOTA_KEY = 'openui_regen_quota';
 
 export class SummaryManager {
   private schedulerTimer: NodeJS.Timeout | null = null;
+  private activeRequests = new Map<string, AbortController>();
+
+  public cancelGeneration(requestId?: string): boolean {
+    if (requestId && this.activeRequests.has(requestId)) {
+      this.activeRequests.get(requestId)!.abort();
+      this.activeRequests.delete(requestId);
+      return true;
+    }
+    if (!requestId && this.activeRequests.size > 0) {
+      for (const ctrl of this.activeRequests.values()) {
+        ctrl.abort();
+      }
+      this.activeRequests.clear();
+      return true;
+    }
+    return false;
+  }
+
+  public getDailyRegenCount(todayDate: string = getLocalDateString()): number {
+    try {
+      const db = getDb();
+      const row = db
+        .prepare<{ value: string }>('SELECT value FROM settings WHERE key = ?')
+        .get(REGEN_QUOTA_KEY);
+      if (!row?.value) return 0;
+      const parsed = JSON.parse(row.value);
+      return parsed?.date === todayDate ? Math.max(0, Number(parsed.count) || 0) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  private incrementDailyRegenCount(todayDate: string): number {
+    const next = this.getDailyRegenCount(todayDate) + 1;
+    try {
+      const db = getDb();
+      db.prepare(`
+        INSERT INTO settings (key, value)
+        VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+      `).run(REGEN_QUOTA_KEY, JSON.stringify({ date: todayDate, count: next }));
+    } catch (err) {
+      logger.debug('[Summary] Could not persist regen quota:', err);
+    }
+    return next;
+  }
+
+  private getGoalsForDate(dateStr: string): Array<Pick<Goal, 'text' | 'done'>> {
+    try {
+      const db = getDb();
+      const rows = db
+        .prepare<{ text: string; done: number }>('SELECT text, done FROM goals WHERE date = ? ORDER BY id ASC')
+        .all(dateStr);
+      return rows.map((r) => ({ text: r.text, done: Boolean(r.done) }));
+    } catch {
+      return [];
+    }
+  }
+
+  public buildOpenUiBindingsForDate(dateStr: string, existingAggr?: DayAggregates): OpenUiHostBindings {
+    const aggr = existingAggr || aggregateDaySegments(dateStr);
+    const targets = goalManager.getActiveOnGoalTargets();
+    let focusScore = 0;
+    try {
+      focusScore = classifier.computeTodaySummaryFromDb(dateStr, targets.categories, targets.apps, null).focusScore;
+    } catch {
+      const prod =
+        (aggr.category_times.coding || 0) +
+        (aggr.category_times.learning || 0) +
+        (aggr.category_times.writing || 0);
+      focusScore = aggr.total_active_ms > 0 ? Math.round((prod / aggr.total_active_ms) * 100) : 0;
+    }
+    const profile = petStateMachine.getProfile();
+    const goals = this.getGoalsForDate(dateStr);
+    const moodVal = typeof profile.mood === 'number' ? profile.mood : 100;
+    const petMoodLabel = moodVal >= 80 ? 'Thriving' : moodVal >= 50 ? 'Steady' : 'Cozy';
+
+    return loadOpenUi().buildOpenUiHostBindings({
+      aggr,
+      focusScore,
+      goals,
+      petName: profile.name || 'Mochi',
+      petMoodLabel
+    });
+  }
+
+  private ensureOpenUiAttached(summary: DailySummaryData): DailySummaryData {
+    if (summary.openui?.lang && summary.openui?.hostBindings) {
+      return {
+        ...summary,
+        openui: {
+          ...summary.openui,
+          regenCountDate: getLocalDateString(),
+          regenCount: this.getDailyRegenCount(getLocalDateString())
+        }
+      };
+    }
+
+    const aggrFromSummary: DayAggregates = {
+      date: summary.date,
+      total_active_ms: summary.aggregates?.total_active_ms || 0,
+      meeting_count: summary.openui?.hostBindings?.$meetingCount || 0,
+      category_times: (summary.aggregates?.category_times as any) || {},
+      top_apps: summary.aggregates?.top_apps || [],
+      longest_focus_streak_min: summary.aggregates?.longest_focus_streak_min || 0,
+      context_switches: summary.aggregates?.context_switches || 0,
+      goal_progress: summary.aggregates?.goal_progress ?? 100,
+      best_hour: summary.aggregates?.best_hour ?? 10,
+      worst_hour: summary.aggregates?.worst_hour ?? 15,
+      notable_labels: []
+    };
+    const { buildDeterministicOpenUiRecap, computeOpenUiSourceHash } = loadOpenUi();
+    const bindings = this.buildOpenUiBindingsForDate(summary.date, aggrFromSummary);
+    const lang = buildDeterministicOpenUiRecap(bindings, summary);
+    const sourceHash = computeOpenUiSourceHash(bindings);
+    const today = getLocalDateString();
+
+    return {
+      ...summary,
+      openui: {
+        lang,
+        hostBindings: bindings,
+        sourceHash,
+        status: 'fallback',
+        fallbackReason: 'legacy_v107_synthesized',
+        regenCountDate: today,
+        regenCount: this.getDailyRegenCount(today),
+        generatedAtTs: Date.now()
+      }
+    };
+  }
 
   public start() {
     if (this.schedulerTimer) return;
@@ -23,6 +183,7 @@ export class SummaryManager {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
     }
+    this.cancelGeneration();
   }
 
   public async checkCatchupOnLaunch(nowMs: number = Date.now()): Promise<DailySummaryData | null> {
@@ -65,114 +226,215 @@ export class SummaryManager {
 
   public getDailySummary(dateStr: string): DailySummaryData | null {
     const db = getDb();
-    const row = db.prepare('SELECT json FROM daily_summaries WHERE date = ?').get(dateStr);
+    const row = db.prepare<{ json: string }>('SELECT json FROM daily_summaries WHERE date = ?').get(dateStr);
     if (!row) return null;
     try {
-      return JSON.parse(row.json);
+      const parsed = JSON.parse(row.json) as DailySummaryData;
+      return this.ensureOpenUiAttached(parsed);
     } catch {
       return null;
     }
   }
 
   public async generateDailySummary(dateStr: string, isCatchup: boolean = false): Promise<DailySummaryData> {
+    return await this.generateOpenUiSummary({ dateStr, isCatchup, manualRegenerate: false });
+  }
+
+  private extractSummaryFieldsFromOpenUi(lang: string, base: DailySummaryData): DailySummaryData {
+    try {
+      const parsed = loadOpenUi().getHeadlessOpenUiParser().parse(lang);
+      if (!parsed.root) return base;
+      const wins: string[] = [];
+      const time_sinks: string[] = [];
+      let petMsg = base.pet_message;
+      let nextStep = base.one_experiment_for_tomorrow;
+
+      const walk = (node: any) => {
+        if (!node || typeof node !== 'object') return;
+        if (node.type === 'element') {
+          if (node.typeName === 'Callout' && typeof node.props?.text === 'string') {
+            if (node.props.tone === 'win') wins.push(node.props.text);
+            else if (node.props.tone === 'drift') time_sinks.push(node.props.text);
+          } else if (node.typeName === 'PetSays' && typeof node.props?.text === 'string') {
+            petMsg = node.props.text;
+          } else if (node.typeName === 'NextStepCard' && typeof node.props?.text === 'string') {
+            nextStep = node.props.text;
+          }
+          for (const val of Object.values(node.props || {})) {
+            if (Array.isArray(val)) val.forEach(walk);
+            else walk(val);
+          }
+        }
+      };
+      walk(parsed.root);
+
+      return {
+        ...base,
+        wins: wins.length > 0 ? wins.slice(0, 3) : base.wins,
+        time_sinks: time_sinks.length > 0 ? time_sinks.slice(0, 2) : base.time_sinks,
+        one_experiment_for_tomorrow: nextStep,
+        pet_message: petMsg
+      };
+    } catch {
+      return base;
+    }
+  }
+
+  public async generateOpenUiSummary(opts: GenerateOpenUiOptions = {}): Promise<DailySummaryData> {
+    const nowMs = opts.nowMs ?? Date.now();
+    const today = getLocalDateString(nowMs);
+    const dateStr = opts.dateStr || today;
+    const isCatchup = Boolean(opts.isCatchup);
+    const requestId = opts.requestId || `openui-${dateStr}-${nowMs}`;
+    const llm = opts.llm || llmManager;
+
+    const openui = loadOpenUi();
+    if (opts.manualRegenerate) {
+      const used = this.getDailyRegenCount(today);
+      if (used >= openui.OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS) {
+        const existing = this.getDailySummary(dateStr);
+        if (existing) {
+          throw new Error(
+            `Daily regenerate limit (${openui.OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS}/day) reached to protect your Groq quota.`
+          );
+        }
+        throw new Error(
+          `Daily regenerate limit (${openui.OPENUI_CAPS.MAX_DAILY_MANUAL_REGENS}/day) reached.`
+        );
+      }
+    }
+
+    const controller = new AbortController();
+    const onParentAbort = () => controller.abort();
+    if (opts.signal) {
+      if (opts.signal.aborted) controller.abort();
+      else opts.signal.addEventListener('abort', onParentAbort, { once: true });
+    }
+    this.activeRequests.set(requestId, controller);
+
     petStateMachine.setThinking(true);
     try {
       const aggr = aggregateDaySegments(dateStr);
       const templateFallback = buildTemplateDailySummary(aggr, isCatchup);
+      const bindings = this.buildOpenUiBindingsForDate(dateStr, aggr);
+      const sourceHash = openui.computeOpenUiSourceHash(bindings);
+      const deterministicLang = openui.buildDeterministicOpenUiRecap(bindings, templateFallback);
+
+      let finalLang = deterministicLang;
+      let status: 'valid' | 'fallback' = 'fallback';
+      let fallbackReason: string | undefined = 'deterministic_template';
+      let modelUsed: string | undefined;
 
       if (aggr.total_active_ms < 60000) {
-        this.saveDailySummary(dateStr, templateFallback);
-        return templateFallback;
-      }
+        fallbackReason = 'minimal_activity';
+      } else {
+        const settings = getSettings();
+        const messages = [
+          { role: 'system', content: openui.buildOpenUiSystemPrompt() },
+          { role: 'user', content: openui.buildOpenUiUserPrompt(bindings, aggr.notable_labels) }
+        ];
 
-      const settings = getSettings();
-      const promptData = {
-        date: dateStr,
-        total_active_hours: (aggr.total_active_ms / 3600000).toFixed(1),
-        top_apps: aggr.top_apps,
-        longest_focus_streak_min: aggr.longest_focus_streak_min,
-        context_switches: aggr.context_switches,
-        goal_progress_percent: aggr.goal_progress,
-        best_hour: `${aggr.best_hour}:00`,
-        worst_hour: `${aggr.worst_hour}:00`,
-        category_minutes: Object.fromEntries(
-          Object.entries(aggr.category_times).map(([k, ms]) => [k, Math.round(ms / 60000)])
-        ),
-        notable_activity_labels: aggr.notable_labels
-      };
-
-      const prompt = `You are Blip ("Blip. Your tiny workday buddy."), an encouraging privacy-first AI companion.
-Analyze the user's daily activity aggregates and return a constructive summary.
-
-Rules:
-- Respond ONLY with valid JSON matching this schema:
-{
-  "headline": "<punchy title under 8 words>",
-  "wins": ["<win 1>", "<win 2>", "<win 3>"],
-  "time_sinks": ["<sink 1>", "<sink 2>"],
-  "one_experiment_for_tomorrow": "<one actionable behavioral tweak>",
-  "pet_message": "<warm, sweet closing message from the pet under 25 words>"
-}
-
-Aggregates:
-${JSON.stringify(promptData, null, 2)}`;
-
-      const messages = [
-        {
-          role: 'system',
-          content: 'You are Blip, a tiny workday buddy companion. Provide encouraging, analytical daily review in strict JSON format.'
-        },
-        {
-          role: 'user',
-          content: prompt
-        }
-      ];
-
-      let result = templateFallback;
-      for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          const raw = await llmManager.chatJSON(messages, null, {
-            model: settings.summaryModel,
-            timeoutMs: 60000,
-            isSummary: true,
-            payloadType: 'summary'
-          });
+          const streamed = await llm.streamOpenUiText(
+            messages,
+            {
+              model: settings.summaryModel,
+              timeoutMs: openui.OPENUI_CAPS.LLM_TIMEOUT_MS,
+              signal: controller.signal,
+              isSummary: true,
+              payloadType: 'summary'
+            },
+            (delta, fullText) => {
+              opts.onChunk?.({
+                requestId,
+                date: dateStr,
+                delta,
+                lang: openui.stripOpenUiCodeFences(fullText),
+                hostBindings: bindings,
+                done: false
+              });
+            }
+          );
 
-          if (!raw) break; // Offline or NullProvider -> immediately use code template
-
-          if (
-            typeof raw.headline === 'string' &&
-            Array.isArray(raw.wins) &&
-            Array.isArray(raw.time_sinks) &&
-            typeof raw.one_experiment_for_tomorrow === 'string' &&
-            typeof raw.pet_message === 'string'
-          ) {
-            result = {
-              date: dateStr,
-              headline: raw.headline,
-              wins: raw.wins.slice(0, 3),
-              time_sinks: raw.time_sinks.slice(0, 2),
-              one_experiment_for_tomorrow: raw.one_experiment_for_tomorrow,
-              pet_message: raw.pet_message,
-              is_catchup: isCatchup,
-              aggregates: templateFallback.aggregates
-            };
-            break;
+          if (!streamed) {
+            fallbackReason = 'offline_or_no_key';
+          } else {
+            modelUsed = streamed.model;
+            const validation = openui.validateOpenUiProgram(streamed.text, bindings);
+            if (validation.valid) {
+              finalLang = validation.lang;
+              status = 'valid';
+              fallbackReason = undefined;
+            } else {
+              fallbackReason = validation.reason || 'validation_failed';
+              logger.warn(`[Summary] OpenUI rejected LLM output (${fallbackReason}); using deterministic template.`);
+            }
           }
         } catch (err: any) {
-          logger.warn(`[Summary] LLM summary attempt ${attempt} failed:`, err.message);
+          if (controller.signal.aborted) {
+            throw err;
+          }
+          const msg = String(err?.message || 'stream_error');
+          if (err?.isRateLimited || err?.status === 429) {
+            fallbackReason = 'rate_limited_429';
+          } else if (/timed out/i.test(msg)) {
+            fallbackReason = 'timeout_20s';
+          } else {
+            fallbackReason = 'stream_error';
+          }
+          logger.warn(`[Summary] OpenUI stream failed (${fallbackReason}):`, msg);
         }
       }
 
-      this.saveDailySummary(dateStr, result);
+      if (controller.signal.aborted) {
+        throw new Error('OpenUI generation cancelled.');
+      }
+
+      const regenCount = opts.manualRegenerate
+        ? this.incrementDailyRegenCount(today)
+        : this.getDailyRegenCount(today);
+
+      const enrichedBase =
+        status === 'valid' ? this.extractSummaryFieldsFromOpenUi(finalLang, templateFallback) : templateFallback;
+
+      const result: DailySummaryData = {
+        ...enrichedBase,
+        openui: {
+          lang: finalLang,
+          hostBindings: bindings,
+          sourceHash,
+          status,
+          fallbackReason,
+          model: modelUsed,
+          regenCountDate: today,
+          regenCount,
+          generatedAtTs: nowMs
+        }
+      };
+
+      this.saveDailySummary(dateStr, result, nowMs);
       petStateMachine.showSpeechBubble(result.pet_message, 8000);
+      opts.onChunk?.({
+        requestId,
+        date: dateStr,
+        lang: finalLang,
+        hostBindings: bindings,
+        done: true,
+        status,
+        fallbackReason,
+        summary: result
+      });
       return result;
     } finally {
+      this.activeRequests.delete(requestId);
+      if (opts.signal) {
+        opts.signal.removeEventListener('abort', onParentAbort);
+      }
       petStateMachine.setThinking(false);
     }
   }
 
-  private saveDailySummary(dateStr: string, summary: DailySummaryData) {
+  private saveDailySummary(dateStr: string, summary: DailySummaryData, createdTs: number = Date.now()) {
     const db = getDb();
     db.prepare(`
       INSERT INTO daily_summaries (date, json, created_ts)
@@ -180,7 +442,7 @@ ${JSON.stringify(promptData, null, 2)}`;
       ON CONFLICT(date) DO UPDATE SET
         json = excluded.json,
         created_ts = excluded.created_ts
-    `).run(dateStr, JSON.stringify(summary), Date.now());
+    `).run(dateStr, JSON.stringify(summary), createdTs);
   }
 
   public getWeeklyReview(): WeeklyReviewData {

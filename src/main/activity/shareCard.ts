@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
+import type { DailySummaryData } from '../../shared/types';
 import { AllowlistedShareCardInput, ActivityHeatmapResponse, HeatmapLevel } from './types';
 import { getPetHeatmapPalette } from './levels';
 
@@ -201,6 +202,8 @@ const FONT_5X7: Record<string, string[]> = {
   ':': ['00000', '00100', '00100', '00000', '00100', '00100', '00000'],
   '.': ['00000', '00000', '00000', '00000', '00000', '00100', '00100'],
   '-': ['00000', '00000', '00000', '11111', '00000', '00000', '00000'],
+  '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
+  '%': ['11001', '11010', '00010', '00100', '01000', '01011', '10011'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000']
 };
 
@@ -465,4 +468,191 @@ export function renderShareCardPng(input: AllowlistedShareCardInput): Buffer {
   canvas.drawText(legendStartX + 5 * 16 + 8, footerY, 'MORE', 2, palette.muted);
 
   return encodeRgbaToPng(CARD_WIDTH, CARD_HEIGHT, canvas.data);
+}
+
+const ALLOWED_RECAP_MOODS = new Set(['THRIVING', 'STEADY', 'TIRED', 'COZY', 'FOCUSED', 'CALM']);
+const ALLOWED_RECAP_CATEGORIES: Record<string, { label: string; color: string }> = {
+  coding: { label: 'CODING', color: '#A855F7' },
+  learning: { label: 'LEARN', color: '#0099FF' },
+  writing: { label: 'WRITING', color: '#22C55E' },
+  communication: { label: 'COMMS', color: '#E2E8F0' },
+  meeting: { label: 'MEET', color: '#38BDF8' },
+  admin: { label: 'ADMIN', color: '#737373' },
+  entertainment: { label: 'BREAK', color: '#FB923C' },
+  social: { label: 'SOCIAL', color: '#F43F5E' },
+  'browsing-unknown': { label: 'WEB', color: '#64748B' }
+};
+
+/** Strictly allowlisted Nightly Recap share card data — ZERO window titles, URLs, app names, OCR, or goal text. */
+export interface AllowlistedRecapShareCardInput {
+  date: string;
+  petId: string;
+  petName: string;
+  petMood: string;
+  focusScore: number;
+  focusMinutes: number;
+  activeMinutes: number;
+  longestStreakMin: number;
+  goalsDone: number;
+  goalsTotal: number;
+  goalProgress: number;
+  categories: Array<{ key: string; label: string; color: string; pct: number }>;
+}
+
+export function buildAllowlistedRecapShareCardInput(
+  summary: DailySummaryData,
+  petProfile?: { petId?: string; name?: string }
+): AllowlistedRecapShareCardInput {
+  const b = (summary?.openui?.hostBindings || {}) as Record<string, unknown>;
+  const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(String(summary?.date || ''))
+    ? String(summary.date)
+    : /^\d{4}-\d{2}-\d{2}$/.test(String(b.$dateLabel || ''))
+    ? String(b.$dateLabel)
+    : 'TODAY';
+
+  const safePetId = ALLOWED_PET_IDS.has(String(petProfile?.petId || '')) ? String(petProfile?.petId) : 'cat';
+  const safePetName =
+    String(petProfile?.name || b.$petName || 'MOCHI')
+      .replace(/[^a-zA-Z0-9 _.-]/g, '')
+      .trim()
+      .slice(0, 14) || 'MOCHI';
+
+  const rawMood = String(b.$petMood || 'STEADY').toUpperCase().trim();
+  const safeMood = ALLOWED_RECAP_MOODS.has(rawMood) ? rawMood : 'STEADY';
+
+  const clampInt = (val: unknown, max: number) => Math.max(0, Math.min(max, Math.round(Number(val) || 0)));
+  const agg = summary?.aggregates;
+  const aggActiveMin = agg?.total_active_ms ? Math.round(agg.total_active_ms / 60_000) : 0;
+  const focusMinutes = clampInt(b.$focusMinutes ?? aggActiveMin, 1440);
+  const activeMinutes = clampInt(b.$activeMinutes ?? aggActiveMin, 1440);
+  const longestStreakMin = clampInt(b.$longestStreakMin ?? agg?.longest_focus_streak_min, 1440);
+  const goalsDone = clampInt(b.$goalsDone ?? 0, 99);
+  const goalsTotal = clampInt(b.$goalsTotal ?? 0, 99);
+  const goalProgress =
+    b.$goalProgress !== undefined
+      ? clampInt(b.$goalProgress, 100)
+      : goalsTotal > 0
+      ? clampInt((goalsDone / goalsTotal) * 100, 100)
+      : clampInt(agg?.goal_progress ?? 0, 100);
+  const focusScore = clampInt(b.$focusScore ?? goalProgress, 100);
+
+  const rawCats = Array.isArray(b.$categoryItems) ? b.$categoryItems : [];
+  const categories = rawCats
+    .map((item: any) => {
+      const key = String(item?.category || '').toLowerCase().trim();
+      const meta = ALLOWED_RECAP_CATEGORIES[key];
+      if (!meta) return null;
+      return {
+        key,
+        label: meta.label,
+        color: meta.color,
+        pct: clampInt(item?.pct, 100)
+      };
+    })
+    .filter((x): x is { key: string; label: string; color: string; pct: number } => Boolean(x && x.pct > 0))
+    .slice(0, 4);
+
+  return {
+    date: safeDate,
+    petId: safePetId,
+    petName: safePetName,
+    petMood: safeMood,
+    focusScore,
+    focusMinutes,
+    activeMinutes,
+    longestStreakMin,
+    goalsDone,
+    goalsTotal,
+    goalProgress,
+    categories
+  };
+}
+
+function formatDurationShort(mins: number): string {
+  const m = Math.max(0, Math.round(mins));
+  if (m >= 60) {
+    return `${Math.floor(m / 60)}H ${m % 60}M`;
+  }
+  return `${m}M`;
+}
+
+export function renderRecapShareCardPng(input: AllowlistedRecapShareCardInput): Buffer {
+  const width = 880;
+  const height = 360;
+  const palette = getPetHeatmapPalette(input.petId);
+  const canvas = new PixelCanvas(width, height, palette.canvas);
+
+  // Outer card frame matching Framer dark UI
+  canvas.fillRoundedRect(16, 16, width - 32, height - 32, 18, palette.card);
+  canvas.strokeRectSolid(16, 16, width - 32, height - 32, '#FFFFFF', 26);
+
+  // Header
+  canvas.drawText(40, 38, 'NIGHTLY RECAP', 2, palette.text);
+  const dateText = input.date.replace(/[^A-Z0-9 -]/gi, '').slice(0, 14);
+  canvas.drawText(width - 40 - dateText.length * 12, 38, dateText, 2, palette.muted);
+
+  // Pet sprite + identity block
+  canvas.fillRoundedRect(40, 74, 84, 84, 14, '#1A1A22');
+  canvas.strokeRectSolid(40, 74, 84, 84, palette.accent, 90);
+  const spritePath = resolvePetSpritePath(input.petId, 'celebrate') || resolvePetSpritePath(input.petId, 'idle');
+  const petImg = spritePath ? decodePngRgba(spritePath) : null;
+  if (petImg) {
+    canvas.drawScaledImage(petImg, 48, 82, 68, 68);
+  } else {
+    canvas.fillRoundedRect(52, 86, 60, 60, 10, palette.accent);
+  }
+
+  canvas.drawText(142, 86, input.petName, 3, palette.text);
+  canvas.drawText(142, 124, `MOOD: ${input.petMood}`, 2, palette.accent);
+
+  // 4 Allowlisted Stat Tiles
+  const tiles: Array<{ label: string; value: string; accent?: boolean }> = [
+    { label: 'FOCUS SCORE', value: `${input.focusScore}/100`, accent: true },
+    { label: 'FOCUSED TIME', value: formatDurationShort(input.focusMinutes) },
+    { label: 'BEST STREAK', value: formatDurationShort(input.longestStreakMin) },
+    { label: 'GOALS DONE', value: `${input.goalsDone}/${input.goalsTotal}` }
+  ];
+
+  const tileW = 190;
+  const tileH = 74;
+  const tileGap = 14;
+  const rowTop = 180;
+  tiles.forEach((tile, idx) => {
+    const tx = 40 + idx * (tileW + tileGap);
+    canvas.fillRoundedRect(tx, rowTop, tileW, tileH, 12, '#1A1A22');
+    canvas.strokeRectSolid(tx, rowTop, tileW, tileH, tile.accent ? palette.accent : '#FFFFFF', tile.accent ? 75 : 22);
+    canvas.drawText(tx + 14, rowTop + 14, tile.label, 1, palette.muted);
+    canvas.drawText(tx + 14, rowTop + 36, tile.value, 2, tile.accent ? palette.accent : palette.text);
+  });
+
+  // Category Mix Bar + Chips
+  const barX = 40;
+  const barY = 272;
+  const barW = width - 80;
+  canvas.fillRoundedRect(barX, barY, barW, 8, 4, '#1A1A22');
+  if (input.categories.length > 0) {
+    const totalPct = input.categories.reduce((acc, c) => acc + c.pct, 0) || 100;
+    let curX = barX;
+    input.categories.forEach((cat, idx) => {
+      const segW = idx === input.categories.length - 1 ? barX + barW - curX : Math.max(12, Math.floor((cat.pct / totalPct) * barW));
+      canvas.fillRoundedRect(curX, barY, Math.max(4, segW - 2), 8, 4, cat.color);
+      curX += segW;
+    });
+  }
+
+  // Footer + compact category legend
+  const footerY = 302;
+  canvas.drawText(40, footerY, 'BLIP - LOCAL-FIRST FOCUS', 2, palette.muted);
+  let chipX = width - 40;
+  for (let i = input.categories.length - 1; i >= 0; i--) {
+    const cat = input.categories[i];
+    const txt = `${cat.label} ${cat.pct}%`;
+    const txtW = txt.length * 6;
+    chipX -= txtW;
+    if (chipX < 380) break;
+    canvas.drawText(chipX, footerY + 3, txt, 1, cat.color);
+    chipX -= 18;
+  }
+
+  return encodeRgbaToPng(width, height, canvas.data);
 }

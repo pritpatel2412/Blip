@@ -95,13 +95,18 @@ export class GoalManager {
     return goals;
   }
 
-  public addGoal(text: string, categories: ActivityCategory[], apps: string[] = []): Goal {
+  public addGoal(
+    text: string,
+    categories: ActivityCategory[],
+    apps: string[] = [],
+    targetDate?: string
+  ): Goal {
     const cleanText = String(text || '').trim().slice(0, 160);
     if (!cleanText) {
       throw new Error('Goal title cannot be empty.');
     }
     const db = getDb();
-    const today = this.getTodayString();
+    const goalDate = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate) ? targetDate : this.getTodayString();
     const cleanCategories: ActivityCategory[] =
       Array.isArray(categories) && categories.length > 0 ? categories : ['coding'];
     const cleanApps = (Array.isArray(apps) ? apps : []).map((a) => a.trim().toLowerCase()).filter(Boolean);
@@ -110,12 +115,14 @@ export class GoalManager {
         INSERT INTO goals (date, text, categories_json, apps_json, done)
         VALUES (?, ?, ?, ?, 0)
       `)
-      .run(today, cleanText, JSON.stringify(cleanCategories), JSON.stringify(cleanApps));
+      .run(goalDate, cleanText, JSON.stringify(cleanCategories), JSON.stringify(cleanApps));
 
-    this.todayGoalsCache = null;
+    if (goalDate === this.getTodayString()) {
+      this.todayGoalsCache = null;
+    }
     return {
       id: Number(res.lastInsertRowid),
-      date: today,
+      date: goalDate,
       text: cleanText,
       categories: cleanCategories,
       apps: cleanApps,
@@ -271,7 +278,7 @@ export class GoalManager {
       this.latestIdleResult = null;
       this.latestSmoothingState = null;
 
-      if (segment.category === 'idle') {
+      if (segment.category === 'idle' || segment.category === 'meeting' || tickCtx?.inCall) {
         return false;
       }
 
@@ -307,7 +314,8 @@ export class GoalManager {
           ? Math.max(settings.idleThresholdSec || 60, Math.round((now - (segment.start_ts || now)) / 1000))
           : 0;
 
-    let isSuppressed = false;
+    const inCallNow = Boolean(tickCtx?.inCall || segment.category === 'meeting');
+    let isSuppressed = inCallNow;
     let isAway = false;
     if (useIdleGuard) {
       const idleRes = this.idleGuard.step({
@@ -315,11 +323,11 @@ export class GoalManager {
         idleSeconds,
         isLocked: Boolean(tickCtx?.isLocked),
         isFullscreen: Boolean(tickCtx?.isFullscreen),
-        inCall: Boolean(tickCtx?.inCall),
+        inCall: inCallNow,
         idleFreezeThresholdSec: learn.idleThresholdSec
       });
       this.latestIdleResult = idleRes;
-      isSuppressed = idleRes.isSuppressed;
+      isSuppressed = isSuppressed || idleRes.isSuppressed;
       isAway = idleRes.isAway;
       if (idleRes.frozenMsThisStep > 0 && this.continuousOffGoalStart !== null) {
         this.continuousOffGoalStart = Math.min(now, this.continuousOffGoalStart + idleRes.frozenMsThisStep);
@@ -332,7 +340,8 @@ export class GoalManager {
     }
 
     if (useSmoothing) {
-      const isIdle = segment.category === 'idle' || isAway;
+      const isNeutralOrIdle = segment.category === 'idle' || segment.category === 'meeting' || inCallNow || isAway;
+      const isIdle = isNeutralOrIdle;
       const onGoal = !isIdle && this.isSegmentOnGoal(segment);
       const ruleOverride = !isIdle ? learnStore.lookupRule(segment.app, segment.title) : null;
       const isExplicitDrift =
@@ -387,7 +396,7 @@ export class GoalManager {
     }
 
     this.latestSmoothingState = null;
-    if (segment.category === 'idle' || isAway) {
+    if (segment.category === 'idle' || segment.category === 'meeting' || inCallNow || isAway) {
       return false;
     }
 

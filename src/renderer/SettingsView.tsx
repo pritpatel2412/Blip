@@ -46,6 +46,10 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     tagline: 'Blip. Your tiny workday buddy.'
   });
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [devClickCount, setDevClickCount] = useState(0);
+  const [devUnlocked, setDevUnlocked] = useState(false);
+  const [demoActive, setDemoActive] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
 
   const refreshStats = () => {
     window.electronAPI.hasApiKey('groq').then(setHasGroqKey);
@@ -67,9 +71,20 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     const unsubUpdate = window.electronAPI.onUpdateStatusChange?.((s) => {
       setUpdateStatus(s);
     });
+    window.electronAPI.getDemoStatus?.().then((ds) => {
+      if (ds) {
+        setDemoActive(ds.active);
+        if (ds.active) setDevUnlocked(true);
+      }
+    });
+    const unsubDemo = window.electronAPI.onDemoModeChange?.((ds) => {
+      setDemoActive(ds.active);
+      if (ds.active) setDevUnlocked(true);
+    });
     refreshStats();
     return () => {
       if (unsubUpdate) unsubUpdate();
+      if (unsubDemo) unsubDemo();
       if (blocklistTimerRef.current) {
         clearTimeout(blocklistTimerRef.current);
         blocklistTimerRef.current = null;
@@ -775,6 +790,40 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 {ybStrings.settings.whyExplanation}
               </div>
             </div>
+
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--hairline-soft)', display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                  <input
+                    data-testid="toggle-call-awareness"
+                    type="checkbox"
+                    checked={settings.callAwareness !== false}
+                    onChange={(e) => handleSave({ callAwareness: e.target.checked })}
+                    style={{ width: 16, height: 16, accentColor: 'var(--accent-blue)' }}
+                  />
+                  <span style={{ fontSize: 13, fontWeight: 500 }}>Call awareness (pause nudges during calls)</span>
+                </label>
+                <div className="caption-text" style={{ marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
+                  Reads local Windows mic/camera session flags and meeting window titles to label calls as neutral Meetings and suppress drift nudges. Never reads audio, transcripts, or calendar data.
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
+                  <input
+                    data-testid="toggle-battery-aware"
+                    type="checkbox"
+                    checked={settings.batteryAware !== false}
+                    onChange={(e) => handleSave({ batteryAware: e.target.checked })}
+                    style={{ width: 16, height: 16, accentColor: 'var(--accent-blue)' }}
+                  />
+                  <span style={{ fontSize: 13, fontWeight: 500 }}>Battery saver profile</span>
+                </label>
+                <div className="caption-text" style={{ marginTop: 4, marginLeft: 26, lineHeight: 1.45 }}>
+                  Automatically slows background capture (1.5&times;) and OCR intervals (2&times;) when unplugged on battery power.
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* SECTION 4: AUDIT & WIPE */}
@@ -813,19 +862,32 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span
+                <button
+                  type="button"
+                  data-testid="about-version-pill"
                   className="tnum"
+                  onClick={() => {
+                    const next = devClickCount + 1;
+                    if (next >= 5) {
+                      setDevClickCount(0);
+                      setDevUnlocked((v) => !v);
+                    } else {
+                      setDevClickCount(next);
+                    }
+                  }}
+                  title="About Blip version"
                   style={{
                     fontSize: 12,
                     color: 'var(--ink-secondary)',
                     background: 'var(--surface-2)',
                     padding: '4px 10px',
                     borderRadius: 'var(--rounded-pill)',
-                    border: '1px solid var(--hairline-soft)'
+                    border: '1px solid var(--hairline-soft)',
+                    cursor: 'pointer'
                   }}
                 >
                   v{appInfo.version}
-                </span>
+                </button>
                 {updateStatus?.state === 'downloaded' ? (
                   <button
                     type="button"
@@ -871,6 +933,42 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
               </div>
             )}
           </div>
+
+          {(devUnlocked || demoActive) && (
+            <div className="framer-card" data-testid="dev-settings-panel" style={{ padding: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+                <div>
+                  <h3 className="headline-sm" style={{ marginBottom: 4 }}>
+                    Developer &amp; Demo Mode
+                  </h3>
+                  <p className="caption-text" style={{ lineHeight: 1.5, maxWidth: 520 }}>
+                    Load a deterministic synthetic workday (goals, 3 meetings, 2 brief drifts, and an OpenUI Nightly
+                    Recap) into an isolated in-memory database. Your real database stays untouched on disk.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={demoActive}
+                  data-testid="demo-mode-toggle"
+                  disabled={demoBusy}
+                  onClick={async () => {
+                    setDemoBusy(true);
+                    try {
+                      const next = await window.electronAPI.setDemoMode?.(!demoActive);
+                      if (next) setDemoActive(next.active);
+                    } finally {
+                      setDemoBusy(false);
+                    }
+                  }}
+                  className={demoActive ? 'btn-primary' : 'btn-secondary'}
+                  style={{ flexShrink: 0, fontSize: 12, padding: '8px 16px' }}
+                >
+                  {demoBusy ? 'Switching...' : demoActive ? 'Demo data: ON' : 'Enable Demo Mode'}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </main>
 

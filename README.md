@@ -15,13 +15,13 @@
 ## Core Capabilities
 
 - **Living Taskbar Companion:** Ten original pixel-art characters (`256×256` transparent PNGs across 8 behavioral states: `idle`, `focused`, `thinking`, `celebrate`, `distracted`, `alert`, `sleepy`, `sleeping`) with mood (`0–100`), XP, and 3 progression levels, clamped safely within Windows display `workArea` bounds across `100%–150%+` DPI scaling.
-- **Morning Goals & Gentle Drift Nudges:** Pin `1–3` daily goals tagged by category (`coding`, `writing`, `learning`, `communication`, `admin`) and optional app keywords. Continuous off-goal activity triggers bounded nudges (default `10m` threshold, capped at `6/day`) that automatically stay silent during video calls and fullscreen apps.
+- **Morning Goals & Gentle Drift Nudges:** Pin `1–3` daily goals tagged by category (`coding`, `writing`, `learning`, `communication`, `admin`) and optional app keywords. Continuous off-goal activity triggers instant local template nudges (default `10m` threshold, capped at `6/day`) that automatically stay silent during video calls (via local Windows mic/webcam ConsentStore awareness) and fullscreen apps.
 - **Built-in Focus Sprints:** Launch `25m` or `50m` timed focus sprints from the taskbar companion menu, system tray, or Dashboard.
-- **Real-Time Local Timeline:** View today's Focus Score (scaled smoothly by active hours with `<10s` alt-tab bounce filtering), active duration, context switches, category breakdown, hourly focus cadence, and classified activity stream inside the local Dashboard.
-- **Nightly Reflections & Weekly Reviews:** At `22:00` local time (with automatic catch-up on launch if your laptop was asleep or off), Blip compiles daily wins, attention pulls, hourly peaks, and week-over-week comparisons using offline code templates or an optional user-supplied API key.
+- **Real-Time Local Timeline & Day Replay (`v1.0.8`):** View today's Focus Score (scaled smoothly by active hours with `<10s` alt-tab bounce filtering and neutral meeting handling), active duration, context switches, category breakdown, hourly focus cadence, and classified activity stream inside the local Dashboard — plus a scrubbable **Replay** tab to play back your day and fix any segment (`On-goal`, `Drift`, `Meeting`) in one click.
+- **Generative OpenUI Nightly Recap & Weekly Reviews (`v1.0.8`):** At `22:00` local time (with automatic catch-up on launch), Blip renders an adaptive OpenUI daily recap ([docs/OPENUI.md](docs/OPENUI.md)) bound strictly to SQLite aggregates — using offline code templates by default or optional Groq SSE streaming with strict AST/numbers validation, an **Under the hood** DSL inspector + local replay drawer, one-click `@SetFirstStep` tomorrow planning, and an allowlisted **Share PNG** recap card.
 - **Year in Blips Heatmap:** Browse a local 53-week dark pet-themed activity calendar of daily focus minutes and completed goals, inspect hourly breakouts and streaks, and export an allowlisted PNG summary card with zero cloud uploads.
-- **Blip Learns You & OCR Denylist (`v1.0.7`):** Correct any nudge bubble or timeline row (`[On-goal]` / `[Drift]` with optional today-only recalculation and 10s Undo), manage up to `300` local rules under **Settings → My corrections**, skip screen capture/OCR cleanly on sensitive messaging/mail/finance apps while keeping metadata-only logging, and smooth short alt-tabs and idle breaks cleanly offline.
-- **Offline-First Operation & Auto-Updates:** Core window polling, expanded local dev/AI classification rules (`rules.json`), focus sprints, drift nudges, and template-based nightly/weekly summaries run `100%` offline with no account or API key required — and zero external runtime downloads needed after installing. Optional automatic in-app updates via GitHub Releases (`electron-updater`, `.blockmap` deltas) keep Blip current cleanly and can be toggled anytime in Onboarding or Settings.
+- **Blip Learns You, OCR Denylist & Battery Saver:** Correct any nudge bubble or timeline/replay row with optional today-only recalculation and Undo, manage up to `300` local rules under **Settings → My corrections**, skip capture/OCR on sensitive messaging/mail/finance apps, toggle Call Awareness or Demo Mode (`BLIP_DEMO=1`), and slow capture/OCR polling automatically on battery (`powerMonitor`).
+- **Offline-First Operation & Auto-Updates:** Core window polling, expanded local dev/AI classification rules (`rules.json`), focus sprints, drift nudges, Call Awareness, and template-based OpenUI/nightly/weekly summaries run `100%` offline with no account or API key required — and zero external runtime downloads needed after installing. Optional automatic in-app updates via GitHub Releases (`electron-updater`, `.blockmap` deltas) keep Blip current cleanly and can be toggled anytime in Onboarding or Settings.
 
 ---
 
@@ -30,8 +30,8 @@
 ### Screenshot & OCR Handling (RAM-Only)
 
 - **Zero Disk Screenshots:** Blip never writes screenshot files (`PNG`, `JPEG`, etc.) to disk and never transmits images over the network.
-- **Primary Native OCR (`Windows.Media.Ocr`):** On Windows 11, Blip captures the active foreground window into volatile memory (downscaled to `<=960 px` wide) and runs inbox Windows WinRT OCR off-tick so the main capture loop never blocks (`src/capture/activeWin.ts`).
-- **Offline Fallback OCR (`tesseract.js`):** When WinRT OCR is unavailable, Blip falls back to Electron `desktopCapturer` (`<=900 px` in-memory JPEG buffer) processed by an offline bundled `tesseract.js` worker (`assets/tessdata/eng.traineddata.gz`, `30s` default cooldown). The image buffer reference is cleared immediately in `finally`, and the fallback Tesseract WASM worker unloads automatically after **3 minutes** of inactivity to keep RAM bounded.
+- **Primary Native OCR (`Windows.Media.Ocr`):** On Windows 11, Blip captures the active foreground window rectangle in volatile memory (`DWMWA_EXTENDED_FRAME_BOUNDS` cropped and clamped to the virtual multi-monitor desktop, skipping minimized windows and falling back to full-screen only on rect errors, downscaled to `<=960 px` wide) and runs inbox Windows WinRT OCR off-tick so the main capture loop never blocks (`src/capture/activeWin.ts`, `src/capture/windowRect.ts`). Deterministic non-browser desktop apps matched by local/user rules skip OCR automatically to save CPU, while browser windows always retain OCR so post-OCR privacy/incognito scrubbing still runs.
+- **Offline Fallback OCR (`tesseract.js`):** When WinRT OCR is unavailable, Blip falls back to Electron `desktopCapturer` (`<=900 px` in-memory JPEG buffer) processed by an offline bundled `tesseract.js` worker (`assets/tessdata/eng.traineddata.gz`, `30s` default cooldown on AC / `60s` on battery). The image buffer reference is cleared immediately in `finally`, and the fallback Tesseract WASM worker unloads automatically after **3 minutes** of inactivity to keep RAM bounded.
 - **Local Data Retention:** Extracted OCR snippets are truncated to **1,500 characters**, stored locally in `%APPDATA%\blip\blip.db`, and automatically cleared after **7 days** (checked on startup and every 12 hours). No keystrokes or typing cadence are ever logged.
 
 ### Privacy Controls & Blocklist Shield
@@ -61,8 +61,8 @@ Before any optional message reaches an external AI provider, `redactText()` (`sr
 Without an API key, zero bytes leave your machine for AI features. When an API key is configured:
 
 - **Images:** Never transmitted.
-- **Unknown-Window Batch Classification** (every `5 minutes`, solely for windows not matched by local `rules.json` or SQLite cache): app executable name, redacted window title, and up to **300 characters** of redacted OCR text (omitted entirely in **Titles-Only Mode**).
-- **Nightly Summary Generation** (`22:00` local time or next-launch catch-up): compiled daily aggregates only — total active hours, category durations, top 5 app names, longest focus streak, context-switch count, goal completion percentage, best/worst hour, and up to **10 short redacted activity labels**. Raw OCR text is never included.
+- **Unknown-Window Batch Classification** (every `5 minutes`, capped at `30` windows per call, solely for windows not matched by local `rules.json`, user rules, or SQLite cache): app executable name, redacted window title, and up to **300 characters** of redacted OCR text (omitted entirely in **Titles-Only Mode**).
+- **Nightly Summary & OpenUI Generation** (`22:00` local time or next-launch catch-up): compiled daily aggregates only — total active hours, category durations, top 5 app names, longest focus streak, context-switch count, goal completion percentage, meeting time/count, best/worst hour, up to **10 short redacted activity labels**, and sanitized goal titles inside `<untrusted_goals>`. Raw OCR text and external links are never included.
 
 ---
 
@@ -102,9 +102,10 @@ Without an API key, zero bytes leave your machine for AI features. When an API k
 - `src/classify/` — Editable `rules.json`, normalized SQLite cache, 5-minute batching, and single-pass SQLite hourly scoring.
 - `src/goals/` — Daily goals (1–3 with category chips and optional app filters), focus sprints, and bounded drift detection.
 - `src/pet/` — 8-state machine, mood/XP/levels, and gentle nudge templates.
-- `src/summary/` — Daily aggregators, strict-JSON LLM summary parsing with `NullProvider` code templates, wake/launch catch-up, and weekly reviews.
-- `src/db/` — Native `better-sqlite3` WAL adapter (composite indexes + 64-entry statement cache) with `abi.txt` safety guard and automatic `sql.js` WASM fallback, migrations, 7-day OCR expiry, and encrypted settings.
-- `src/renderer/` — Code-split React UI (`PetOverlay` loaded eagerly; `DashboardApp`, `Onboarding`, and `SettingsView` lazy-loaded via `React.lazy`).
+- `src/summary/` — Daily aggregators, strict-validated OpenUI Lang streaming & fallback (`src/shared/openui/*`), classic `NullProvider` code templates, wake/launch catch-up, and weekly reviews.
+- `src/db/` — Native `better-sqlite3` WAL adapter (composite indexes + 64-entry statement cache) with `abi.txt` safety guard and automatic `sql.js` WASM fallback, migrations, 7-day OCR expiry, `:memory:` Demo Mode reset hooks, and encrypted settings.
+- `src/renderer/` — Code-split React UI (`PetOverlay` loaded eagerly; `DashboardApp`, lazy `OpenUiRecapView`, `DayReplayTab`, `YearInBlipsView`, `Onboarding`, and `SettingsView` loaded via `React.lazy`), with build-time stripping of external OpenUI CDN/telemetry constants in `vite.config.ts`.
+- Additional docs: [docs/OPENUI.md](docs/OPENUI.md) (OpenUI recap specification & safety validation), [docs/NETWORK.md](docs/NETWORK.md), and [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 - `web/` — Pre-rendered static React + Vite product website deployed at [meetblip.vercel.app](https://meetblip.vercel.app/).
 
 ---
@@ -158,14 +159,15 @@ npm run dist
 ### Benchmark Hardware & Methodology
 
 - **Test Machine:** Windows 11 on Dell Inspiron 14 5430 · 13th Gen Intel Core i5-1335U · `16 GB` RAM · Intel Iris Xe (integrated GPU, no discrete GPU).
-- **Methodology:** Steady CPU and RAM figures were sampled across idle, active capture, offline, and fullscreen runs using `src/main/perf/perfInstrument.ts` telemetry logs under an isolated `BLIP_USER_DATA_DIR` profile (`--max-old-space-size=192`, hardware acceleration disabled). SQLite and OCR timings reflect isolated microbenchmark runs comparing native `better-sqlite3` WAL vs. the legacy `sql.js` full-DB export path on a 20,000-row seeded database and cold vs. warm runs of bundled `eng.traineddata.gz`. Results will vary slightly across CPUs, disk speed, and open apps.
+- **Methodology:** Steady CPU, RAM, capture tick latency, and OCR engine telemetry were measured across `scripts/perf-v105-baseline.mjs` 3-run `36s` idle/busy medians, a `10-minute` rapid alt-tab stress run, and a `30-minute` (`1800s`, `119` samples) continuous soak with `50` seeded local rules under isolated `BLIP_USER_DATA_DIR` profiles ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)). SQLite microbenchmarks compare native `better-sqlite3` WAL vs. the legacy `sql.js` full-DB export path on a 20,000-row seeded database, and Tesseract numbers measure cold vs. warm fallback runs of bundled `eng.traineddata.gz`. Results vary across CPUs, disk speed, and foreground workloads.
 
-| Metric | Measured Result | Target / Budget |
+| Metric | Measured Result (`v1.0.8`) | Target / Budget |
 |---|---|---|
-| Idle average CPU (all Blip processes) | **2.27%** | `< 3%` target (`< 5%` hard limit) |
-| Steady RAM (idle / busy / offline / fullscreen) | **302.8–332.6 MB** (`391.5 MB` with Dashboard open) | `< 400 MB` across all processes |
-| Capture tick latency (`p95`) | **4–6 ms** | `< 50 ms` |
-| Dashboard first data load (`30d` seeded) | **296 ms** (`56 ms` p95 long-task) | `< 1,000 ms` |
+| Average CPU (`30m` soak / `3-run` idle median) | **1.88%** (`1.84%` p50) / **0.94%** idle | `< 3%` target (`< 5%` hard limit) |
+| Working-set RAM (`30m` soak avg / short busy & idle) | **302.1 MB** (`+2.19 MB/hr`, peak `357.2 MB`) / **313.5–324.6 MB** | `< 400 MB` across all processes |
+| Capture tick latency (`30m` soak `p50` / `p95`) | **2 ms / 4 ms** (`<0.05 ms` p95 across 300 user rules) | `< 5 ms` p95 budget (`< 50 ms` hard) |
+| Overlay animation cadence | **60.7 fps** (`55 ms` max long-task on 720-row Day Replay) | `60 fps` (`< 100 ms` long-task) |
+| Primary cropped WinRT OCR (`43/43` soak samples) | **520 ms p50 / 668 ms p95** (`0` Tesseract fallbacks) | Off-tick async worker |
 | Native `better-sqlite3` WAL (`20k` segments microbenchmark) | **113 ms** inserts, **18 ms** full-day scan, **0.8 ms** timeline query | Avoids `~2.1s` `sql.js` insert / export stall |
 | Bundled `tesseract.js` fallback (`eng.traineddata.gz`) | **469 ms** cold / **71 ms** warm (`0` network calls) | Used only when Windows WinRT OCR is unavailable |
 

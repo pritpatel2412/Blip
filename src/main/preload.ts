@@ -6,17 +6,19 @@ import type {
   AppSettings,
   DailySummaryData,
   DailyUsageStat,
+  DemoModeState,
   FocusSessionInfo,
   Goal,
   KeyTestResult,
   LastPayloadInspection,
+  OpenUiStreamEvent,
   PetProfile,
   PetStatePayload,
   TimelineResponse,
   UpdateStatus,
   WeeklyReviewData
 } from '../shared/types';
-import type { YearInBlipsIpcRequest } from '../main/activity/types';
+import type { ShareCardSaveResult, YearInBlipsIpcRequest } from '../main/activity/types';
 import type {
   ApplyCorrectionRequest,
   ApplyCorrectionResult,
@@ -74,8 +76,36 @@ const api = {
     ipcRenderer.invoke('summary:getDaily', date),
   generateDailySummary: (date?: string): Promise<DailySummaryData> =>
     ipcRenderer.invoke('summary:generateDaily', date),
+  generateOpenUiSummary: (opts?: {
+    date?: string;
+    manualRegenerate?: boolean;
+    requestId?: string;
+  }): Promise<DailySummaryData> => ipcRenderer.invoke('summary:openuiGenerate', opts),
+  cancelOpenUiSummary: (requestId?: string): Promise<boolean> =>
+    ipcRenderer.invoke('summary:openuiCancel', requestId),
+  onOpenUiStreamChunk: (callback: (evt: OpenUiStreamEvent) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, data: OpenUiStreamEvent) => callback(data);
+    ipcRenderer.on('summary:openuiChunk', listener);
+    return () => ipcRenderer.removeListener('summary:openuiChunk', listener);
+  },
+  setTomorrowFirstStep: (
+    stepText: string
+  ): Promise<{ ok: boolean; alreadyExists: boolean; date: string; goal: Goal }> =>
+    ipcRenderer.invoke('summary:setTomorrowFirstStep', { stepText }),
+  exportRecapShareCard: (date?: string): Promise<ShareCardSaveResult> =>
+    ipcRenderer.invoke('summary:openuiShareCard', date ? { date } : {}),
+  getDemoStatus: (): Promise<DemoModeState> => ipcRenderer.invoke('demo:getStatus'),
+  setDemoMode: (enabled: boolean): Promise<DemoModeState> =>
+    ipcRenderer.invoke('demo:setEnabled', { enabled }),
+  onDemoModeChange: (callback: (state: DemoModeState) => void) => {
+    const listener = (_: Electron.IpcRendererEvent, state: DemoModeState) => callback(state);
+    ipcRenderer.on('demo:changed', listener);
+    return () => ipcRenderer.removeListener('demo:changed', listener);
+  },
   getWeeklyReview: (): Promise<WeeklyReviewData> => ipcRenderer.invoke('summary:getWeekly'),
   getTodayTimeline: (): Promise<TimelineResponse> => ipcRenderer.invoke('timeline:getToday'),
+  getTodayReplaySegments: (date?: string): Promise<TimelineResponse & { goalCategories?: ActivityCategory[] }> =>
+    ipcRenderer.invoke('timeline:getReplay', date),
   yearInBlips: (req: YearInBlipsIpcRequest): Promise<any> => ipcRenderer.invoke('activity:yearGraph', req),
 
   // Learn ("Blip learns you")

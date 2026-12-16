@@ -180,7 +180,25 @@ export const RuleCorrectionModal: React.FC<RuleCorrectionModalProps> = ({
               transition: 'background 0.14s ease, color 0.14s ease'
             }}
           >
-            Drift
+            Off-goal
+          </button>
+          <button
+            type="button"
+            onClick={() => setVerdict('meeting')}
+            style={{
+              flex: 1,
+              padding: '8px 14px',
+              borderRadius: 'var(--rounded-pill)',
+              fontSize: 13,
+              fontWeight: 500,
+              cursor: 'pointer',
+              background: verdict === 'meeting' ? 'var(--ink)' : 'transparent',
+              color: verdict === 'meeting' ? 'var(--canvas)' : 'var(--ink-muted)',
+              border: 'none',
+              transition: 'background 0.14s ease, color 0.14s ease'
+            }}
+          >
+            Meeting
           </button>
         </div>
 

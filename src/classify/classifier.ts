@@ -7,6 +7,7 @@ import { llmManager } from '../main/llm';
 import { petStateMachine } from '../pet/petStateMachine';
 import { logger } from '../main/logger';
 import { learnStore, resolveUserRuleOverride, accumulateDaySegments } from '../main/learn';
+import type { UserRuleVerdict } from '../shared/learn/types';
 import {
   ActivityCategory,
   ActivitySegment,
@@ -33,15 +34,18 @@ export interface ClassificationResult {
   label: string;
   confidence: number;
   source: 'user-rule' | 'rule' | 'cache' | 'llm' | 'fallback';
-  userVerdict?: 'on-goal' | 'drift';
+  userVerdict?: UserRuleVerdict;
   userRuleId?: string;
 }
+
+export const MAX_CLASSIFY_BATCH_SIZE = 30;
 
 const VALID_CATEGORIES: Set<ActivityCategory> = new Set([
   'coding',
   'learning',
   'writing',
   'communication',
+  'meeting',
   'entertainment',
   'social',
   'browsing-unknown',
@@ -55,6 +59,7 @@ const LLM_ASSIGNABLE_CATEGORIES: Set<ActivityCategory> = new Set([
   'learning',
   'writing',
   'communication',
+  'meeting',
   'entertainment',
   'social',
   'browsing-unknown',
@@ -405,15 +410,23 @@ export class Classifier {
         }
       }
 
-      const items = Array.from(groups.values()).map(({ rep }) => ({
+      const allItems = Array.from(groups.values()).map(({ rep }) => ({
         id: rep.id,
         app: rep.app,
         title: rep.title,
         ...(settings.titlesOnlyMode ? {} : { ocr_snippet: (rep.ocr_snippet || '').slice(0, 300) })
       }));
 
-      const prompt = `Classify each computer activity segment into exactly one allowed category:
-Allowed categories: coding, learning, writing, communication, entertainment, social, browsing-unknown, admin, idle.
+      const byRepId = new Map<number, { rep: (typeof rows)[0]; ids: number[] }>();
+      for (const group of groups.values()) {
+        byRepId.set(group.rep.id, group);
+      }
+
+      let updatedCount = 0;
+      for (let offset = 0; offset < allItems.length; offset += MAX_CLASSIFY_BATCH_SIZE) {
+        const items = allItems.slice(offset, offset + MAX_CLASSIFY_BATCH_SIZE);
+        const prompt = `Classify each computer activity segment into exactly one allowed category:
+Allowed categories: coding, learning, writing, communication, meeting, entertainment, social, browsing-unknown, admin, idle.
 
 Respond ONLY with a strict JSON object containing an "items" array:
 {
@@ -425,67 +438,66 @@ Respond ONLY with a strict JSON object containing an "items" array:
 Items:
 ${JSON.stringify(items, null, 2)}`;
 
-      const messages = [
-        {
-          role: 'system',
-          content: 'You are an activity classifier. Output a strict JSON object with key "items" only.'
-        },
-        {
-          role: 'user',
-          content: prompt
-        }
-      ];
+        const messages = [
+          {
+            role: 'system',
+            content: 'You are an activity classifier. Output a strict JSON object with key "items" only.'
+          },
+          {
+            role: 'user',
+            content: prompt
+          }
+        ];
 
-      let validatedItems: ReturnType<typeof Classifier.validateBatchResponse> = null;
-      let providerReturnedResponse = false;
+        let validatedItems: ReturnType<typeof Classifier.validateBatchResponse> = null;
+        let providerReturnedResponse = false;
 
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        const raw = await llmManager.chatJSON(messages, null, {
-          model: settings.classifyModel,
-          timeoutMs: 20000,
-          payloadType: 'classify'
-        });
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const raw = await llmManager.chatJSON(messages, null, {
+            model: settings.classifyModel,
+            timeoutMs: 20000,
+            payloadType: 'classify'
+          });
 
-        if (raw === null) {
-          return 0;
-        }
+          if (raw === null) {
+            return updatedCount;
+          }
 
-        providerReturnedResponse = true;
-        validatedItems = Classifier.validateBatchResponse(raw);
-        if (validatedItems) {
-          break;
-        }
-      }
-
-      if (!validatedItems) {
-        if (providerReturnedResponse) {
-          for (const r of stillUnknown) {
-            db.prepare("UPDATE segments SET category = 'unknown' WHERE id = ?").run(r.id);
+          providerReturnedResponse = true;
+          validatedItems = Classifier.validateBatchResponse(raw);
+          if (validatedItems) {
+            break;
           }
         }
-        return 0;
-      }
 
-      let updatedCount = 0;
-      const byRepId = new Map<number, { rep: (typeof rows)[0]; ids: number[] }>();
-      for (const group of groups.values()) {
-        byRepId.set(group.rep.id, group);
-      }
-
-      for (const res of validatedItems) {
-        const group = byRepId.get(res.id);
-        if (!group) continue;
-
-        for (const segId of group.ids) {
-          db.prepare('UPDATE segments SET category = ?, label = ? WHERE id = ?').run(
-            res.category,
-            res.activity_label,
-            segId
-          );
-          updatedCount++;
+        if (!validatedItems) {
+          if (providerReturnedResponse) {
+            for (const chunkItem of items) {
+              const g = byRepId.get(chunkItem.id);
+              if (!g) continue;
+              for (const segId of g.ids) {
+                db.prepare("UPDATE segments SET category = 'unknown' WHERE id = ?").run(segId);
+              }
+            }
+          }
+          continue;
         }
 
-        this.saveToCache(group.rep.app, group.rep.title, res.category, res.activity_label, res.confidence);
+        for (const res of validatedItems) {
+          const group = byRepId.get(res.id);
+          if (!group) continue;
+
+          for (const segId of group.ids) {
+            db.prepare('UPDATE segments SET category = ?, label = ? WHERE id = ?').run(
+              res.category,
+              res.activity_label,
+              segId
+            );
+            updatedCount++;
+          }
+
+          this.saveToCache(group.rep.app, group.rep.title, res.category, res.activity_label, res.confidence);
+        }
       }
 
       return updatedCount;
@@ -516,6 +528,7 @@ ${JSON.stringify(items, null, 2)}`;
     }
 
     let totalActiveMs = 0;
+    let scoreEligibleMs = 0;
     let goalAlignedMs = 0;
     let switchCount = 0;
     let lastApp = '';
@@ -527,12 +540,16 @@ ${JSON.stringify(items, null, 2)}`;
       const dur = Math.max(0, segEnd - segStart);
       totalActiveMs += dur;
 
-      const appMatch = lowerApps.some((a) => (seg.app || '').toLowerCase().includes(a));
-      if (goalCategories.includes(seg.category as ActivityCategory) || appMatch) {
-        goalAlignedMs += dur;
+      const isNeutralMeeting = seg.category === 'meeting';
+      if (!isNeutralMeeting) {
+        scoreEligibleMs += dur;
+        const appMatch = lowerApps.some((a) => (seg.app || '').toLowerCase().includes(a));
+        if (goalCategories.includes(seg.category as ActivityCategory) || appMatch) {
+          goalAlignedMs += dur;
+        }
       }
 
-      if (dur >= 10000) {
+      if (dur >= 10000 && !isNeutralMeeting) {
         if (lastApp && lastApp !== seg.app) {
           switchCount++;
         }
@@ -544,9 +561,9 @@ ${JSON.stringify(items, null, 2)}`;
       return { focusScore: 0, activeMinutes: 0, switchCount: 0 };
     }
 
-    const share = goalAlignedMs / totalActiveMs;
+    const share = scoreEligibleMs > 0 ? goalAlignedMs / scoreEligibleMs : 0;
     const switchPenalty = Math.min(25, switchCount * 2);
-    const rawScore = Math.round(share * 100 - switchPenalty);
+    const rawScore = scoreEligibleMs > 0 ? Math.round(share * 100 - switchPenalty) : 0;
     const focusScore = Math.max(0, Math.min(100, rawScore));
 
     return {
@@ -645,7 +662,8 @@ ${JSON.stringify(items, null, 2)}`;
     dateStr: string,
     goalCategories: ActivityCategory[],
     goalApps: string[] = [],
-    liveSegment?: ActivitySegment | null
+    liveSegment?: ActivitySegment | null,
+    chronologicalMax?: number
   ): {
     segments: ActivitySegment[];
     focusScore: number;
@@ -677,28 +695,29 @@ ${JSON.stringify(items, null, 2)}`;
 
     const {
       totalActiveMs,
+      scoreEligibleMs,
       totalGoalAlignedMs,
       totalSwitchCount,
       hourBuckets,
       catMs
     } = accumulateDaySegments(dateStr, rows, goalCategories, goalApps, true);
 
-    const activeHours = Math.max(1, totalActiveMs / 3600000);
+    const activeHours = Math.max(1, scoreEligibleMs / 3600000);
     const dailySwitchPenalty = Math.min(25, Math.round((totalSwitchCount / activeHours) * 2));
     const focusScore =
-      totalActiveMs > 0
-        ? Math.max(0, Math.min(100, Math.round((totalGoalAlignedMs / totalActiveMs) * 100 - dailySwitchPenalty)))
+      scoreEligibleMs > 0
+        ? Math.max(0, Math.min(100, Math.round((totalGoalAlignedMs / scoreEligibleMs) * 100 - dailySwitchPenalty)))
         : 0;
 
     const hourlyFocus: HourlyFocusPoint[] = [];
     for (let h = 0; h < 24; h++) {
       const b = hourBuckets[h];
       if (b.totalMs > 0) {
-        const share = b.goalMs / b.totalMs;
+        const share = b.eligibleMs > 0 ? b.goalMs / b.eligibleMs : 0;
         const penalty = Math.min(25, b.switchCount * 2);
         hourlyFocus.push({
           hour: b.hour,
-          focusScore: Math.max(0, Math.min(100, Math.round(share * 100 - penalty))),
+          focusScore: b.eligibleMs > 0 ? Math.max(0, Math.min(100, Math.round(share * 100 - penalty))) : 0,
           activeMinutes: Math.max(1, Math.round(b.totalMs / 60000)),
           switchCount: b.switchCount
         });
@@ -713,14 +732,21 @@ ${JSON.stringify(items, null, 2)}`;
       }))
       .sort((a, b) => b.durationMs - a.durationMs);
 
-    const recentSegments: ActivitySegment[] = [];
-    const limitStart = Math.max(0, rows.length - 200);
-    for (let i = rows.length - 1; i >= limitStart; i--) {
-      recentSegments.push(rows[i]);
+    const outSegments: ActivitySegment[] = [];
+    if (typeof chronologicalMax === 'number' && chronologicalMax > 0) {
+      const startIdx = Math.max(0, rows.length - chronologicalMax);
+      for (let i = startIdx; i < rows.length; i++) {
+        outSegments.push(rows[i]);
+      }
+    } else {
+      const limitStart = Math.max(0, rows.length - 200);
+      for (let i = rows.length - 1; i >= limitStart; i--) {
+        outSegments.push(rows[i]);
+      }
     }
 
     return {
-      segments: recentSegments,
+      segments: outSegments,
       focusScore,
       activeMinutes: Math.round(totalActiveMs / 60000),
       switchCount: totalSwitchCount,

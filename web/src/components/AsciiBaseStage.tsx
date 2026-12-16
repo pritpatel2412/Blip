@@ -399,7 +399,7 @@ export function AsciiBaseStage({
         <div className="ascii-taskbar-strip" aria-hidden="true">
           <div className="ascii-taskbar-brand">
             <img
-              src="/assets/brand/blip-logo-32.png"
+              src="/assets/brand/blip-logo-64.webp"
               alt=""
               width={14}
               height={14}
