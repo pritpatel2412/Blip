@@ -27,6 +27,9 @@ describe('Phase 4: Demo mode isolation & Nightly Recap share card PNG', () => {
       .prepare('INSERT INTO goals (date, text, categories_json, apps_json, done) VALUES (?, ?, ?, ?, ?)')
       .run(today, 'REAL_GOAL_UNTOUCHED_CANARY', '["coding"]', '["code"]', 0);
     await getDb().flush();
+    // Checkpoint & flush any native SQLite WAL frames into realDbPath cleanly before taking byte snapshots
+    closeDatabase();
+    await initDatabase(realDbPath);
     demoModeManager.setRealDbPath(realDbPath);
   });
 
@@ -44,6 +47,8 @@ describe('Phase 4: Demo mode isolation & Nightly Recap share card PNG', () => {
 
   it('switches into isolated :memory: demo mode without touching disk blip.db and restores real DB cleanly', async () => {
     const beforeBytes = fs.readFileSync(realDbPath);
+    const walPath = `${realDbPath}-wal`;
+    const beforeWalLen = fs.existsSync(walPath) ? fs.statSync(walPath).size : 0;
     let capturePaused = false;
     let captureResumed = false;
 
@@ -87,7 +92,9 @@ describe('Phase 4: Demo mode isolation & Nightly Recap share card PNG', () => {
     await getDb().flush();
 
     const duringBytes = fs.readFileSync(realDbPath);
+    const duringWalLen = fs.existsSync(walPath) ? fs.statSync(walPath).size : 0;
     assert.equal(Buffer.compare(beforeBytes, duringBytes), 0, 'Demo mode must NEVER modify real disk blip.db');
+    assert.ok(duringWalLen <= beforeWalLen, 'Demo mode must NEVER grow disk blip.db-wal');
 
     const statusOff = await demoModeManager.setEnabled(false, {
       resumeCaptureIfAllowed: () => {
