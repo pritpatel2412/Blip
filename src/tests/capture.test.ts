@@ -198,28 +198,49 @@ describe('CaptureManager & OCR Worker hardening (#3, #4, #6, #11)', () => {
     if (process.platform !== 'win32') return;
     const psScript = `
 $ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @"
-using System;
-using System.Runtime.InteropServices;
-public class User32Desktop {
-  [DllImport("user32.dll")] public static extern IntPtr GetDesktopWindow();
-}
-"@
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -TypeDefinition @"
 ${WIN_BLIP_PRIVACY_CS}
 "@ -ReferencedAssemblies UIAutomationClient, UIAutomationTypes
 
-$desk = [User32Desktop]::GetDesktopWindow()
-$badHwnd = [IntPtr]::new(9999999)
-$res = [PSCustomObject]@{
-  isBrowser = [WinBlipPrivacy]::IsBrowserApp('chrome.exe')
-  timeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 0, 40, $false)
-  nodeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 1500, 1, $false)
-  uiaError = [WinBlipPrivacy]::IsPrivateBrowserWindow($badHwnd, 'chrome', 'Google Docs - Google Chrome', 200, 40, $false)
-  nonBrowser = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'Code', 'main.ts - Visual Studio Code', 0, 40, $false)
-  cachedCooldown = [WinBlipPrivacy]::IsPrivateBrowserWindow($desk, 'chrome', 'Google Docs - Google Chrome', 0, 40, $true)
+$form = New-Object System.Windows.Forms.Form
+$form.Text = 'Google Docs - Google Chrome'
+$form.ShowInTaskbar = $false
+$form.StartPosition = 'Manual'
+$form.Location = New-Object System.Drawing.Point(-32000, -32000)
+$form.Size = New-Object System.Drawing.Size(200, 120)
+1..5 | ForEach-Object {
+  $btn = New-Object System.Windows.Forms.Button
+  $btn.Text = "Control $_"
+  $form.Controls.Add($btn)
 }
-$res | ConvertTo-Json -Compress
+$form.Show()
+[System.Windows.Forms.Application]::DoEvents()
+
+try {
+  $hwnd = $form.Handle
+  $badHwnd = [IntPtr]::new(9999999)
+  $timeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($hwnd, 'chrome', 'Google Docs - Google Chrome', 0, 40, $false)
+  $nodeCap = [WinBlipPrivacy]::IsPrivateBrowserWindow($hwnd, 'chrome', 'Google Docs - Google Chrome', 5000, 2, $false)
+  $nodeCapOutcome = [WinBlipPrivacy]::LastOutcome
+  $uiaError = [WinBlipPrivacy]::IsPrivateBrowserWindow($badHwnd, 'chrome', 'Google Docs - Google Chrome', 200, 40, $false)
+  $nonBrowser = [WinBlipPrivacy]::IsPrivateBrowserWindow($hwnd, 'Code', 'main.ts - Visual Studio Code', 0, 40, $false)
+  $cachedCooldownFirst = [WinBlipPrivacy]::IsPrivateBrowserWindow($hwnd, 'chrome', 'Google Docs - Google Chrome', 0, 40, $true)
+  $cachedCooldown = [WinBlipPrivacy]::IsPrivateBrowserWindow($hwnd, 'chrome', 'Google Docs - Google Chrome', 5000, 40, $true)
+  $res = [PSCustomObject]@{
+    isBrowser = [WinBlipPrivacy]::IsBrowserApp('chrome.exe')
+    timeCap = $timeCap
+    nodeCap = $nodeCap
+    nodeCapOutcome = $nodeCapOutcome
+    uiaError = $uiaError
+    nonBrowser = $nonBrowser
+    cachedCooldown = ($cachedCooldownFirst -and $cachedCooldown)
+  }
+  $res | ConvertTo-Json -Compress
+} finally {
+  $form.Close()
+  $form.Dispose()
+}
 `;
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blip-uia-test-'));
     const psFile = path.join(tmpDir, 'test-uia.ps1');
@@ -240,6 +261,7 @@ $res | ConvertTo-Json -Compress
       isBrowser: boolean;
       timeCap: boolean;
       nodeCap: boolean;
+      nodeCapOutcome: string;
       uiaError: boolean;
       nonBrowser: boolean;
       cachedCooldown: boolean;
@@ -247,6 +269,7 @@ $res | ConvertTo-Json -Compress
     assert.equal(parsed.isBrowser, true);
     assert.equal(parsed.timeCap, true, 'Hitting ms traversal cap must fail closed (treat as private)');
     assert.equal(parsed.nodeCap, true, 'Hitting node traversal cap must fail closed (treat as private)');
+    assert.equal(parsed.nodeCapOutcome, 'fail-closed-node-cap', 'Node cap path must trigger fail-closed-node-cap');
     assert.equal(parsed.uiaError, true, 'Invalid HWND / UIA error must fail closed (treat as private)');
     assert.equal(parsed.nonBrowser, false, 'Non-browser windows should not trigger browser UIA skip');
     assert.equal(parsed.cachedCooldown, true, 'Cached fail-closed cooldown must still treat as private');
