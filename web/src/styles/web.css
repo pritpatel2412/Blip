@@ -398,6 +398,21 @@ body {
   background: rgba(255, 255, 255, 0.24);
 }
 
+.framer-spotlight-magenta .btn-translucent,
+.framer-spotlight-coral .btn-translucent,
+.framer-spotlight-orange .btn-translucent,
+.framer-spotlight-blue .btn-translucent {
+  background: rgba(5, 5, 7, 0.34);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.framer-spotlight-magenta .btn-translucent:hover,
+.framer-spotlight-coral .btn-translucent:hover,
+.framer-spotlight-orange .btn-translucent:hover,
+.framer-spotlight-blue .btn-translucent:hover {
+  background: rgba(5, 5, 7, 0.48);
+}
+
 .framer-link {
   color: var(--accent-blue);
   text-decoration: none;
@@ -631,11 +646,14 @@ body {
 }
 
 @media (max-width: 640px) {
+  .brand-subtitle {
+    display: none;
+  }
   .nav-links-desktop {
     gap: 2px !important;
     overflow-x: auto;
     scrollbar-width: none;
-    max-width: calc(100vw - 110px);
+    max-width: calc(100vw - 148px);
   }
   .nav-links-desktop::-webkit-scrollbar {
     display: none;

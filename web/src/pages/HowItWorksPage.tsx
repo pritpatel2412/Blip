@@ -10,34 +10,34 @@ interface HowItWorksPageProps {
 
 const DATA_BOUNDARIES = [
   {
-    stage: '1. Local Window & RAM Capture',
-    staysOnDevice: '100% in volatile RAM',
+    stage: '1. Local Window Polling & ConsentStore Call Awareness',
+    staysOnDevice: '100% local · ~4 ms p95 tick',
     detail:
-      'Every 5 seconds (4–6 ms p95 tick latency), Blip queries the active foreground window title and executable via Win32 APIs. Screenshots are never taken on idle ticks, never written as PNG/JPEG files, and immediately discarded from memory.'
+      'Every 5 seconds (7.5s when on battery), Blip queries foreground window metadata via Win32 APIs and reads cached HKCU mic/camera ConsentStore session flags (~1.5 ms) inside its persistent helper. Keystrokes, typing cadence, and call audio are never recorded.'
   },
   {
-    stage: '2. Local WinRT & Tesseract OCR',
-    staysOnDevice: 'Extracted text capped at 1,500 chars; auto-deleted after 7 days',
+    stage: '2. Cropped Window-Rect WinRT & Tesseract OCR',
+    staysOnDevice: 'Capped 1,500 chars; auto-deleted after 7 days',
     detail:
-      'When OCR cooldown permits (30s default), Windows 11 runs inbox WinRT Windows.Media.Ocr over an in-memory capture, falling back to offline bundled Tesseract OCR only when needed. Enable Titles-Only Mode to disable OCR completely.'
+      'Captures crop to DWMWA_EXTENDED_FRAME_BOUNDS across DPI/multi-monitor desktops in volatile RAM for inbox Windows WinRT OCR, with offline bundled Tesseract fallback (3m idle unload). Deterministic non-browser desktop apps skip OCR cleanly, while browsers retain OCR for post-OCR incognito/blocklist scrubbing.'
   },
   {
-    stage: '3. redactText() Sanitization Boundary',
+    stage: '3. redactText() & Fail-Closed UIA Privacy Shield',
     staysOnDevice: 'Runs locally before any optional API request leaves your PC',
     detail:
-      'Before optional batch classification or nightly summaries run, local regex patterns replace emails ([EMAIL]), phone numbers ([PHONE]), URLs with query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers/OTPs ([NUMBER]).'
+      'Private/Incognito browsers fail closed under a 200 ms / 40-node UIA cap, alongside password managers, banks, and your Capture/OCR denylist. Optional cloud calls mask emails ([EMAIL]), phones ([PHONE]), query URLs ([URL_REDACTED]), keys/JWTs, and 6+ digit numbers ([NUMBER]).'
   },
   {
-    stage: '4. Optional Cloud AI vs. 100% Offline Mode',
-    staysOnDevice: 'Zero network calls without a key; optional calls go direct to Groq or Gemini',
+    stage: '4. Validated OpenUI Nightly Recap & 100% Offline Fallback',
+    staysOnDevice: '0 external CDN requests · AST & grounded-numbers guard',
     detail:
-      'Without an API key, Blip runs 100% offline via deterministic rules and local summary templates. When a free Groq or Gemini key is supplied, keys are encrypted via Windows DPAPI (safeStorage), batch requests send redacted snippets for unknown windows every 5m, and nightly reviews send numeric daily aggregates only.'
+      'Without an API key, deterministic OpenUI & NullProvider templates run 100% offline. Optional Groq SSE streaming passes an 8k char / 80-node AST validator locking metrics strictly to SQLite aggregates, blocking HTML/URLs/@OpenUrl, and stripping bundled OpenUI telemetry at build time.'
   },
   {
-    stage: '5. Local SQLite Storage (%APPDATA%\\blip)',
+    stage: '5. Local SQLite Storage (%APPDATA%\\blip) & Demo Mode',
     staysOnDevice: '100% local SQLite database; 1-click full wipe',
     detail:
-      'Activity segments, goals, summaries, and classification cache live in %APPDATA%\\blip\\blip.db via native better-sqlite3 WAL with composite indexes and statement caching (113 ms for 20k segment inserts, 0.8 ms timeline queries, and automatic sql.js WASM fallback). Settings exposes Last Payload Inspection and Delete all my data.'
+      'Segments, 300 user rules (Day Replay + Timeline), goals, and recaps live in %APPDATA%\\blip\\blip.db via native better-sqlite3 WAL (sql.js WASM fallback). Settings exposes Last Payload Inspection, BLIP_DEMO=1 isolated :memory: Demo Mode, and Delete all my data.'
   }
 ];
 

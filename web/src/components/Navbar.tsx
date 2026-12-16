@@ -97,8 +97,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentRoute, onNavigate }) => {
             height={30}
             style={{ width: 30, height: 30, borderRadius: 8 }}
           />
-          <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: '-0.025em' }}>
-            MeetBlip <span style={{ fontWeight: 500, fontSize: 12, color: 'var(--ink-muted)' }}>(Blip Desktop)</span>
+          <span style={{ fontWeight: 700, fontSize: 15, letterSpacing: '-0.025em', whiteSpace: 'nowrap' }}>
+            MeetBlip <span className="brand-subtitle" style={{ fontWeight: 500, fontSize: 12, color: 'var(--ink-muted)' }}>(Blip Desktop)</span>
           </span>
         </a>
 

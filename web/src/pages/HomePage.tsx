@@ -21,6 +21,7 @@ import { ScrollReveal } from '../components/Motion';
 import { ChangelogSection } from '../components/ChangelogSection';
 import { AsciiBaseStage } from '../components/AsciiBaseStage';
 import { BentoFeatures } from '../components/ui/animated-bento-features';
+import { LiveV108Showcase } from '../components/LiveV108Showcase';
 
 interface HomePageProps {
   onNavigate: (route: WebRoute) => void;
@@ -67,8 +68,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                 className="body-text hero-stagger-3"
                 style={{ maxWidth: 540, fontSize: 16, color: 'rgba(255,255,255,0.8)', marginBottom: 24 }}
               >
-                An open-source, local-first AI focus companion for Windows 11. RAM-only OCR with zero disk
-                screenshots, 25/50m focus sprints, and private nightly reviews.
+                An open-source, local-first AI focus companion for Windows 11. Cropped RAM-only OCR with zero disk
+                screenshots, 25/50m sprints, Day Replay, local call awareness, and validated OpenUI nightly recaps.
               </p>
 
               {/* Primary Download & Secondary CTAs */}
@@ -118,7 +119,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                           alt=""
                           width={26}
                           height={26}
-                          style={{ width: 26, height: 26, objectFit: 'contain' }}
+                          style={{ width: 26, height: 26, objectFit: 'contain', imageRendering: 'pixelated' }}
                         />
                       </button>
                     );
@@ -140,6 +141,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
       {/* ANIMATED BENTO PRODUCT ARCHITECTURE */}
       <BentoFeatures accent="#0099ff" />
+
+      {/* INTERACTIVE v1.0.8 OPENUI & DAY REPLAY PREVIEW */}
+      <LiveV108Showcase companion={activeCompanion} onNavigate={onNavigate} />
 
       {/* COMPARISON MATRIX (AEO & GEO ENTITY TABLE) */}
       <section aria-labelledby="compare-heading" style={{ padding: '24px 0 48px' }}>
@@ -309,16 +313,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <Cpu size={18} color="var(--accent-blue)" style={{ marginBottom: 10 }} />
                     <div className="tnum" style={{ fontSize: 22, fontWeight: 600 }}>
-                      2.27% CPU
+                      1.88% CPU
                     </div>
-                    <div className="caption-text">Measured idle avg · 4–6 ms capture tick</div>
+                    <div className="caption-text">30m soak avg · 0.94% idle · 4 ms tick</div>
                   </div>
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <HardDrive size={18} color="#a855f7" style={{ marginBottom: 10 }} />
                     <div className="tnum" style={{ fontSize: 22, fontWeight: 600 }}>
-                      ~315 MB RAM
+                      302.1 MB RAM
                     </div>
-                    <div className="caption-text">&lt; 400 MB budget · WinRT OCR + 3m unload</div>
+                    <div className="caption-text">&lt; 400 MB cap · +2.19 MB/hr · 43/43 WinRT</div>
                   </div>
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <ShieldCheck size={18} color="var(--semantic-success)" style={{ marginBottom: 10 }} />

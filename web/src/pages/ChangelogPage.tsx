@@ -56,9 +56,9 @@ export const ChangelogPage: React.FC<ChangelogPageProps> = ({ onNavigate }) => {
             MeetBlip (Blip Desktop) Changelog &amp; Future Tracks.
           </h1>
           <p className="body-text" style={{ maxWidth: 700, color: 'var(--ink-muted)', marginBottom: 22 }}>
-            Transparent version-by-version release notes for every shipped Windows 11 desktop build—covering native
-            WinRT OCR, SQLite performance gains, Incognito UIA privacy shields, and Year in Blips—followed by locked
-            slots for unannounced future tracks.
+            Transparent version-by-version release notes for every shipped Windows 11 desktop build—covering generative
+            OpenUI Nightly Recaps, Day Replay, ConsentStore Call Awareness, cropped WinRT OCR, UIA privacy shields,
+            and Year in Blips—followed by locked slots for future tracks.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">

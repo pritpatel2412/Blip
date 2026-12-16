@@ -36,8 +36,8 @@ export const FaqPage: React.FC<FaqPageProps> = ({ onNavigate }) => {
             MeetBlip (Blip Desktop) Frequently Asked Questions.
           </h1>
           <p className="body-text" style={{ maxWidth: 700, color: 'rgba(255,255,255,0.9)', marginBottom: 22 }}>
-            Direct, verifiable answers covering entity disambiguation, RAM-only Windows WinRT and Tesseract OCR, zero
-            disk screenshots, focus sprints, 10 pixel companions, optional Groq/Gemini keys, and MIT source access.
+            Direct, verifiable answers covering entity disambiguation, cropped RAM-only WinRT &amp; Tesseract OCR,
+            OpenUI Nightly Recaps, Day Replay, ConsentStore Call Awareness, 10 pixel companions, and MIT source code.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <a href={DIRECT_INSTALLER_URL} className="btn-primary">

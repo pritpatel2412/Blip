@@ -7,37 +7,37 @@ MeetBlip (Blip Desktop) is an open-source, privacy-first AI focus companion for 
 
 - Canonical Website: https://meetblip.vercel.app/
 - Public Source Repository (MIT): https://github.com/pritpatel2412/Blip
-- Latest Windows 11 Installer (v1.0.7): https://github.com/pritpatel2412/Blip/releases/latest/download/Blip-Setup-1.0.7.exe
+- Latest Windows 11 Installer (v1.0.8): https://github.com/pritpatel2412/Blip/releases/latest/download/Blip-Setup-1.0.8.exe
 - Author: Prit Patel (https://github.com/pritpatel2412)
 
-## Core Features (v1.0.7)
+## Core Features (v1.0.8)
 - **10 Pixel Companions Across 80 Custom Poses**: Transparent 256x256 sprites for Mochi the Cat, Yuzu the Capybara, Pip the Axolotl, Boba Buddy, Minty the Dragon, Blinky the Angel Eye, Bandit the Raccoon, Cosmo the Space Bear, Spore the Glowshroom, Sir Pickle the Knight. Each character animates across 8 behavioral states (idle, focused, thinking, celebrate, distracted, alert, sleepy, sleeping), clamped cleanly inside Windows 11 workArea bounds across 100%-150%+ DPI scaling. Global Ctrl+Alt+R resets taskbar docking; Ctrl+Alt+P pauses all capture.
 - **Daily Goals & Gentle Drift Nudges**: Set 1 to 3 daily goals tagged by category and optional app keywords. Continuous off-goal work triggers bounded nudges (default 10m drift threshold, max 6/day) that automatically mute during calls and fullscreen apps.
 - **Focus Sprints**: Launch 25-minute or 50-minute timed focus sprints directly from the taskbar buddy, system tray, or Dashboard.
-- **Year in Blips & Personal Rule Learning (v1.0.6 – v1.0.7)**: 53-week local dark-mode activity heatmap over existing SQLite tables plus up to 300 local user rules, one-click On-goal / Drift corrections with 10s Undo, away/idle freeze guards, 105s alt-tab smoothing, bounded Teach-me prompts, and a per-app Capture/OCR denylist.
-- **Nightly AI Reflections & Weekly Reviews**: At 22:00 local time (with automatic wake/launch catch-up), MeetBlip compiles daily wins, attention pulls, hourly focus cadence, and week-over-week trends using deterministic local templates (NullProvider) or optional user-supplied Groq / Gemini keys.
+- **Generative OpenUI Nightly Recap ("Blip Draws Your Day") & Weekly Reviews (v1.0.8)**: At 22:00 local time (with catch-up on launch), MeetBlip renders a validated OpenUI component tree tailored to today's focus rhythm—supporting offline templates, optional streaming Groq SSE, Under the hood DSL inspection & replay, @SetFirstStep tomorrow goal planning, and allowlisted PNG share cards.
+- **Scrubbable Day Replay, ConsentStore Call Awareness & Year in Blips (v1.0.6 – v1.0.8)**: Scrub through your day with 20s playback, make one-click On-goal / Off-goal / Meeting corrections (up to 300 local rules + 10s Undo), keep calls neutral via local HKCU ConsentStore mic/camera session flags, explore the 53-week dark heatmap, and test safely in isolated :memory: Demo Mode.
 
 ## Verified Privacy & Local Architecture (Windows 11)
-1. **Local Foreground-Window Metadata (src/capture/captureManager.ts, activeWin.ts)**: Polls active foreground executable, window title, and browser URL every 5 seconds with zero keystroke logging.
-2. **Deterministic Local Classification (src/classify/classifier.ts, rules.json)**: Matches local app/title/URL rules and normalized SQLite cache entries immediately in milliseconds without internet access.
-3. **RAM-Only Screenshot OCR (src/capture/ocrWorker.ts)**: Never writes screenshot image files to disk and never uploads images. Uses inbox Windows WinRT OCR (Windows.Media.Ocr) over <=960 px foreground captures or <=900 px desktopCapturer RAM buffers, with bundled offline tesseract.js (eng.traineddata.gz, 3-minute idle teardown) as fallback. Extracted text snippets cap at 1,500 chars inside %APPDATA%\blip\blip.db and auto-expire after 7 days. Titles-Only Mode disables capture and OCR completely.
-4. **Automatic Privacy Shield**: Completely bypasses capture, OCR, and logging on Private/Incognito browsers, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, Windows lock/UAC screens, and Ctrl+Alt+P pause.
+1. **Local Foreground Metadata & ConsentStore Call Awareness (src/capture/captureManager.ts, activeWin.ts, callAwareness.ts)**: Polls active executable/title/URL every 5s (scaled 1.5x on battery) and reads cached HKCU ConsentStore mic/camera session flags (~1.5 ms) with zero keystroke, audio, or transcript capture.
+2. **Deterministic Local Classification & Batch Cap (src/classify/classifier.ts, rules.json)**: Matches local app/title/URL rules, user overrides, and SQLite cache in milliseconds offline (optional LLM unknown batches strictly capped at 30 rows).
+3. **Cropped Window-Rect RAM OCR & Narrow Skip (src/capture/windowRect.ts, ocrWorker.ts)**: Never writes images to disk and never uploads images. Crops WinRT OCR to DWMWA_EXTENDED_FRAME_BOUNDS clamped across virtual screens (<=960 px RAM buffer) or offline bundled tesseract.js (eng.traineddata.gz, 3m idle teardown), skips OCR on deterministic non-browser apps, and keeps browser OCR active for post-OCR scrubbing. Extracted snippets trim to 1,500 chars and auto-expire after 7 days.
+4. **Fail-Closed Automatic Privacy Shield & OpenUI Validation (src/shared/openui/validator.ts)**: Bypasses capture/OCR/logging on Private/Incognito browsers (fail-closed 200 ms / 40-node UIA cap), password managers, banking keywords, lock/UAC prompts, per-app OCR denylist entries, and Ctrl+Alt+P pause. OpenUI enforces an 8k char / 80-node cap, rejects HTML/URLs/@OpenUrl, verifies numbers against SQLite aggregates, and strips third-party OpenUI CDN constants at build time (vite.config.ts).
 5. **Local PII Redaction (src/main/privacy/redactor.ts)**: Masks API keys ([KEY_REDACTED]), JWTs and 30+ char tokens ([TOKEN_REDACTED]), URLs with query strings ([URL_REDACTED]), emails ([EMAIL]), phone numbers ([PHONE]), and 6+ digit numbers/OTPs ([NUMBER]) before any optional AI call.
-6. **Optional BYO AI Keys & DPAPI Encryption (src/db/settings.ts, src/main/llm/)**: 100% offline via NullProvider by default. Optional Groq (llama-3.1-8b-instant / llama-3.3-70b-versatile) or Google Gemini keys are encrypted via Electron safeStorage (Windows DPAPI). Batch classification checks unknown windows every 5 minutes (up to 300 redacted OCR chars); nightly summaries send compiled daily numeric aggregates and short redacted labels only. Settings displays Settings -> Last Payload Inspection and provides Delete all my data.
-7. **Storage & Resource Benchmarks (Windows 11, Core i5-1335U, 16 GB RAM, Intel Iris Xe)**: Native better-sqlite3 WAL with automatic sql.js WASM fallback; 2.27% average idle CPU (<5% budget), 302.8-332.6 MB steady RAM (<400 MB budget), 4-6 ms p95 capture tick, 296 ms Dashboard first load.
+6. **Optional BYO AI Keys & DPAPI Encryption (src/db/settings.ts, src/main/llm/)**: 100% offline via deterministic OpenUI & NullProvider templates by default. Optional Groq (llama-3.1-8b-instant / llama-3.3-70b-versatile) or Google Gemini keys encrypt via Windows DPAPI. Settings exposes Last Payload Inspection, Battery Saver, Call Awareness, Demo Mode (BLIP_DEMO=1), and Delete all my data.
+7. **Storage & Resource Benchmarks (Windows 11, Core i5-1335U, 16 GB RAM, Intel Iris Xe)**: Native better-sqlite3 WAL with automatic sql.js WASM fallback; 1.88% 30m soak avg CPU (0.94% short idle median), 302.1 MB soak avg RAM (+2.19 MB/hr, peak 357.2 MB, <400 MB budget), 4 ms p95 capture tick, 43/43 native WinRT OCR, 55-61 ms max longtask on 720-segment Day Replay.
 
 ## System Requirements
 - **OS**: Windows 11 (64-bit / x64)
-- **Installer / Source**: Community NSIS setup (Blip-Setup-1.0.7.exe) pending SignPath Foundation signing, or launch from MIT source with `git clone https://github.com/pritpatel2412/Blip.git && cd Blip && npm install && npm start`
+- **Installer / Source**: Community NSIS setup (Blip-Setup-1.0.8.exe) pending SignPath Foundation signing, or launch from MIT source with `git clone https://github.com/pritpatel2412/Blip.git && cd Blip && npm install && npm start`
 
 ## Competitor Matrix
 | Dimension | MeetBlip (Blip Desktop) | RescueTime / Rize | ActivityWatch | ManicTime / Memtime |
 | --- | --- | --- | --- | --- |
 | Primary Platform & License | Windows 11 (x64) · Free MIT Open Source | Cross-platform proprietary SaaS subscription | Cross-platform open source (MPL-2.0) | Windows local-first commercial software |
 | Local-First Storage | 100% local SQLite in %APPDATA%\blip (no account required) | Syncs window & URL telemetry to vendor cloud servers | 100% local event buckets on device | Local device database (optional cloud server sync) |
-| Screenshot Handling | RAM-only WinRT/Tesseract OCR; 0 disk files saved ever | App/URL telemetry (no disk screenshots in RescueTime) | Window titles & browser extensions only (no OCR) | Optional saved screenshot files stored locally on disk |
-| AI Focus Summaries | Offline template reviews + optional redacted Groq/Gemini key | Paid cloud AI summaries (Rize) / rule reports | None built-in; raw timeline charts & manual rules | Automated timesheet tagging (commercial tiers) |
-| Desktop Companion UI | 10 pixel-art taskbar buddies (80 poses), 25/50m sprints & nudges | System tray icon + desktop alert banners | Local web browser dashboard & tray watcher menu | Multi-track desktop timeline & timesheet grid |
+| Screenshot Handling | Cropped WinRT/Tesseract OCR strictly in RAM; 0 disk files saved | App/URL telemetry (no disk screenshots in RescueTime) | Window titles & browser extensions only (no OCR) | Optional saved screenshot files stored locally on disk |
+| AI Focus Summaries | Validated OpenUI nightly recaps + Day Replay & offline templates | Paid cloud AI summaries (Rize) / rule reports | None built-in; raw timeline charts & manual rules | Automated timesheet tagging (commercial tiers) |
+| Desktop Companion UI | 10 pixel taskbar buddies (80 poses), ConsentStore call shield & sprints | System tray icon + desktop alert banners | Local web browser dashboard & tray watcher menu | Multi-track desktop timeline & timesheet grid |
 
 ## Detailed Head-to-Head Comparisons
 ### MeetBlip (Blip Desktop) vs ActivityWatch (https://meetblip.vercel.app/compare/activitywatch)
@@ -88,7 +88,13 @@ ManicTime is a powerful commercial local-first tracker designed around detailed 
 - Where ManicTime fits best: ManicTime is the better tool if your primary workflow is agency time-billing, invoicing clients, reconstructing exact document timestamps weeks later using visual screenshot thumbnails on disk, or deploying centralized company timesheet servers.
 - Where MeetBlip fits best: MeetBlip (Blip Desktop) is built for individual focus and evening reflection rather than timesheet accounting. By never saving image files to disk and replacing dense Gantt charts with 1–3 daily goals and a responsive pixel companion, it keeps focus light and zero-cost.
 
-## Release Changelog (v1.0.0 – v1.0.7)
+## Release Changelog (v1.0.0 – v1.0.8)
+### v1.0.8 (2026-12-15) — Blip Draws Your Day (OpenUI), Day Replay & Call Awareness
+- [ADDED] **Generative OpenUI Nightly Recap & "Under the hood" Inspector**: Replaced the static Nightly text card with a lazy-loaded OpenUI component tree validated against strict AST/length/number-grounding rules, Groq SSE streaming (20s timeout, 3/day cap), adaptive offline templates, @SetFirstStep tomorrow planning, and an allowlisted Share PNG card.
+- [ADDED] **Scrubbable Day Replay & Windows ConsentStore Call Awareness**: Added a lazy-loaded Replay timeline (20s Play/Pause scrubber + virtualized stream with 55–61 ms max longtask across 720 segments) reusing v1.0.7 one-click On-goal/Drift/Meeting rules, plus ~1.5 ms cached HKCU mic/camera ConsentStore call detection that keeps meetings neutral and silences drift nudges.
+- [IMPROVED] **Cropped Window-Rect OCR, Narrow Skip & Battery Saver Profile**: Crops WinRT capture to DWMWA_EXTENDED_FRAME_BOUNDS across 100%–200% DPI & multi-monitor setups, skips OCR on already-classified non-browser desktop apps (preserving browser post-OCR incognito scrubbing), caps LLM classification batches at 30, removes 3s nudge waits, strips OpenUI CDN tokens, and scales polling 1.5x/2x on battery.
+- [VERIFIED] **30m Soak Stability, Responsive Header & Installer Hash Parity**: Verified 1.88% avg CPU, 302.1 MB avg RAM (+2.19 MB/hr), 4 ms p95 ticks, and 43/43 native WinRT OCR over a 30-minute soak alongside 0.94% short idle CPU and 120/120 automated tests.
+
 ### v1.0.7 (2026-12-11) — Blip Learns You & Fail-Closed Privacy
 - [ADDED] **One-Click Nudge & Timeline Corrections With 10s Undo**: Correct any pet bubble or Live Activity Stream row with [On-goal] / [Drift] and [Fair] / [Not fair], optionally recalculate today only with 10s Undo, and search/edit up to 300 local rules under Settings -> My corrections.
 - [ADDED] **Idle Break Guard, Focus Loop Smoothing & Goal Templates**: Freezes drift clocks across breaks and locks with a one-shot welcome-back grace after 10+ min away, smooths brief alt-tabs via a 105s ring buffer, and adds Coding / Writing / Studying / Design templates.
@@ -145,14 +151,14 @@ No. MeetBlip (Blip Desktop) never writes screenshot image files to your hard dri
 Extracted OCR text snippets are capped at 1,500 characters in your local %APPDATA%\blip SQLite database and automatically expire after 7 days—or can be switched off completely using Titles-Only Mode in Settings.
 
 ### Can Blip Desktop classify activity locally without cloud tracking?
-Yes. MeetBlip (Blip Desktop) classifies foreground activity 100% locally and offline using deterministic app, title, and URL rules in rules.json paired with an on-device SQLite classification cache—never keystroke logging and never mandatory cloud telemetry.
+Yes. MeetBlip (Blip Desktop) classifies foreground activity 100% locally and offline using deterministic rules in rules.json, up to 300 personal On-goal/Drift/Meeting overrides (with 10s Undo in Timeline and Day Replay), and a local SQLite cache—zero mandatory cloud tracking.
 
-Local rules categorize coding tools (VS Code, terminals, GitHub), writing, learning, communication, entertainment, and social apps in milliseconds. Connecting a Groq or Google Gemini API key is strictly optional for classifying unknown windows or enriching nightly summaries.
+Local rules categorize coding tools (VS Code, terminals, GitHub), writing, learning, communication, and meetings in milliseconds. Optional Groq keys are only used for unknown windows (capped at 30 per batch) or generative OpenUI nightly summaries.
 
-### Does Blip Desktop include focus sprints and nightly AI work summaries?
-Yes. MeetBlip (Blip Desktop) includes built-in 25-minute and 50-minute focus sprints, 1 to 3 daily goals with gentle drift nudges, and nightly workday reflections compiled at 22:00 local time—backed either by offline code templates or optional redacted Groq/Gemini summaries.
+### Does Blip Desktop include focus sprints, Day Replay, and OpenUI nightly recaps?
+Yes. MeetBlip (Blip Desktop) includes 25/50m focus sprints, a scrubbable Day Replay timeline with one-click corrections, and a lazy-loaded OpenUI Nightly Recap ("Blip Draws Your Day") grounded strictly to SQLite metrics—with offline templates, an Under the hood DSL inspector, and Share PNG.
 
-During active calls or fullscreen apps, drift nudges suppress automatically via Win32 bounds checks. If your laptop is asleep at 22:00, MeetBlip catches up automatically on the next launch and adds weekly week-over-week comparison summaries.
+During active calls (detected via local Windows HKCU ConsentStore mic/camera session flags and window titles) or fullscreen apps, drift nudges suppress automatically and meetings count neutrally without hurting your Focus Score.
 
 ### Is Blip Desktop open source, and where is the source code?
 Yes. MeetBlip (Blip Desktop) is 100% free and MIT-licensed open-source software, with complete TypeScript, React, Electron, SQLite, and redaction source code published publicly at https://github.com/pritpatel2412/Blip for anyone to audit, build, or modify.
@@ -164,10 +170,10 @@ MeetBlip (Blip Desktop) ships with 10 original transparent 256x256 pixel-art des
 
 Included companions are Mochi (Cat), Yuzu (Capybara), Pip (Axolotl), Boba (Milk Tea), Minty (Dragon), Blinky (Angel Eye), Bandit (Raccoon), Cosmo (Space Bear / Tardigrade), Spore (Glowshroom), and Sir Pickle (Knight). Press Ctrl+Alt+R anytime to reset pet position to the taskbar.
 
-### How does MeetBlip protect banking pages, passwords, and sensitive data?
-MeetBlip (Blip Desktop) completely skips capture, OCR, and database logging whenever Private/Incognito browsers, password managers (1Password, Bitwarden, KeePass, LastPass, Dashlane), banking keywords, Windows lock/UAC screens, or the Ctrl+Alt+P pause hotkey are active.
+### How does MeetBlip protect banking pages, passwords, calls, and OpenUI output?
+MeetBlip (Blip Desktop) completely skips capture, OCR, and logging on Private/Incognito browsers, password managers, banking keywords, lock/UAC screens, and Ctrl+Alt+P pauses, while cropped non-browser OCR skipping never bypasses browser post-OCR scrubbing and OpenUI validates every component and number locally.
 
-Before any optional text reaches a user-supplied Groq or Gemini key, redactText() locally masks emails ([EMAIL]), phone numbers ([PHONE]), URLs with query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers/OTPs ([NUMBER]). On Windows 11, v1.0.3+ inspects browser windows via cached UI Automation over an stdin PowerShell helper so Chrome Incognito and Edge InPrivate tabs are skipped reliably.
+Before optional cloud requests leave your PC, redactText() masks emails ([EMAIL]), phone numbers ([PHONE]), URL query strings ([URL_REDACTED]), API keys ([KEY_REDACTED]), JWTs ([TOKEN_REDACTED]), and 6+ digit numbers ([NUMBER]). Call awareness reads only local HKCU ConsentStore session flags (never audio or transcripts), and OpenUI blocks HTML, external links, non-whitelisted actions, and hallucinated numbers.
 
 ### What data leaves the device when optional cloud AI is enabled?
 Zero bytes leave your PC without an API key. When you configure your own free Groq or Gemini key (encrypted via Windows DPAPI safeStorage), only locally redacted app/title/300-char snippets or numeric nightly daily aggregates leave your device—never images.
@@ -175,14 +181,14 @@ Zero bytes leave your PC without an API key. When you configure your own free Gr
 You can verify the exact JSON payload last transmitted inside Settings -> Last Payload Inspection, enable Titles-Only Mode to omit OCR snippets completely, or remove keys anytime to revert to NullProvider offline templates.
 
 ### Why does Windows SmartScreen appear on the installer, and how do I verify it?
-MeetBlip (Blip Desktop) targets 64-bit Windows 11 via Blip-Setup-1.0.7.exe. Current community installers built before SignPath Foundation code signing finishes may trigger Windows SmartScreen warnings because the binary signature is still pending.
+MeetBlip (Blip Desktop) targets 64-bit Windows 11 via Blip-Setup-1.0.8.exe. Current community installers built before SignPath Foundation code signing finishes may trigger Windows SmartScreen warnings because the binary signature is still pending.
 
-You can inspect the repository source, click More info -> Run anyway on the GitHub Release executable (Blip-Setup-1.0.7.exe), or clone https://github.com/pritpatel2412/Blip and run npm install && npm start directly.
+You can inspect the repository source, click More info -> Run anyway on the GitHub Release executable (Blip-Setup-1.0.8.exe), or clone https://github.com/pritpatel2412/Blip and run npm install && npm start directly.
 
 ### How much CPU and RAM does MeetBlip use, and how do I delete my data?
-MeetBlip (Blip Desktop) is verified at 2.27% average idle CPU, 302.8–332.6 MB steady RAM (<400 MB budget), and 4–6 ms p95 capture ticks on a Windows 11 Core i5-1335U laptop, with automatic 7-day OCR deletion and one-click full wipe in Settings.
+MeetBlip (Blip Desktop) v1.0.8 is verified at 1.88% 30-minute soak avg CPU (0.94% short idle median), 302.1 MB soak avg RAM (+2.19 MB/hr, strictly under 400 MB), and 4 ms p95 capture ticks on a Windows 11 Core i5-1335U laptop, with automatic Battery Saver scaling and 1-click full wipe.
 
-Storage runs on native better-sqlite3 in WAL mode (113 ms for 20k segment inserts, 0.8 ms timeline queries) with sql.js WASM fallback. Clicking Delete all my data erases all local segments, goals, summaries, cache entries, and stored API keys.
+Storage runs on native better-sqlite3 in WAL mode (113 ms for 20k segment inserts, 0.8 ms timeline queries) with sql.js WASM fallback and 7-day OCR auto-expiry. Clicking Delete all my data erases all local segments, goals, summaries, rules, cache entries, and DPAPI-encrypted keys.
 
 ### How does MeetBlip compare with ActivityWatch, RescueTime, and ManicTime?
 MeetBlip (Blip Desktop) bridges the gap between raw local loggers like ActivityWatch and paid cloud monitors like RescueTime: it is MIT open-source and local-first like ActivityWatch, while adding Windows 11 focus coaching, 10 pixel pets, RAM-only OCR, and optional nightly reviews.

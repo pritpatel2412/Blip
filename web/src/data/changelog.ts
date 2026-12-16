@@ -25,14 +25,48 @@ export interface LockedFutureTrack {
 }
 
 /**
- * Shipped public v1 release history derived strictly from CHANGELOG.md (v1.0.0 - v1.0.6).
+ * Shipped public v1 release history derived strictly from CHANGELOG.md (v1.0.0 - v1.0.8).
  */
 export const SHIPPED_RELEASES: ReleaseTrackItem[] = [
+  {
+    version: '1.0.8',
+    date: '2026-12-15',
+    codename: 'Blip Draws Your Day (OpenUI), Day Replay & Call Awareness',
+    badge: 'Latest Release',
+    highlightMetric: '1.88% soak CPU · 302.1 MB RAM · OpenUI + Replay',
+    accentHex: '#0099ff',
+    items: [
+      {
+        kind: 'added',
+        title: 'Generative OpenUI Nightly Recap & "Under the hood" Inspector',
+        detail:
+          'Replaced the static Nightly text card with a lazy-loaded OpenUI component tree validated against strict AST/length/number-grounding rules, Groq SSE streaming (20s timeout, 3/day cap), adaptive offline templates, @SetFirstStep tomorrow planning, and an allowlisted Share PNG card.'
+      },
+      {
+        kind: 'added',
+        title: 'Scrubbable Day Replay & Windows ConsentStore Call Awareness',
+        detail:
+          'Added a lazy-loaded Replay timeline (20s Play/Pause scrubber + virtualized stream with 55–61 ms max longtask across 720 segments) reusing v1.0.7 one-click On-goal/Drift/Meeting rules, plus ~1.5 ms cached HKCU mic/camera ConsentStore call detection that keeps meetings neutral and silences drift nudges.'
+      },
+      {
+        kind: 'improved',
+        title: 'Cropped Window-Rect OCR, Narrow Skip & Battery Saver Profile',
+        detail:
+          'Crops WinRT capture to DWMWA_EXTENDED_FRAME_BOUNDS across 100%–200% DPI & multi-monitor setups, skips OCR on already-classified non-browser desktop apps (preserving browser post-OCR incognito scrubbing), caps LLM classification batches at 30, removes 3s nudge waits, strips OpenUI CDN tokens, and scales polling 1.5x/2x on battery.'
+      },
+      {
+        kind: 'verified',
+        title: '30m Soak Stability, Responsive Header & Installer Hash Parity',
+        detail:
+          'Verified 1.88% avg CPU, 302.1 MB avg RAM (+2.19 MB/hr), 4 ms p95 ticks, and 43/43 native WinRT OCR over a 30-minute soak alongside 0.94% short idle CPU and 120/120 automated tests.'
+      }
+    ]
+  },
   {
     version: '1.0.7',
     date: '2026-12-11',
     codename: 'Blip Learns You & Fail-Closed Privacy',
-    badge: 'Latest Release',
+    badge: 'Rule Learning',
     highlightMetric: '300 local rules · 10s undo · <0.05 ms',
     accentHex: '#0099ff',
     items: [

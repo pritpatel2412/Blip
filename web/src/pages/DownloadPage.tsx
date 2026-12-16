@@ -61,7 +61,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             </a>
           </div>
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', borderTop: '1px solid rgba(255,255,255,0.18)', paddingTop: 12 }}>
-            <strong>New in v{APP_VERSION}:</strong> One-click nudge &amp; timeline rule corrections (up to 300 local rules + 10s Undo) · Idle break guard &amp; focus loop smoothing · Per-app Capture/OCR denylist · Fail-closed UIA privacy &amp; WinRT OCR JSON hardening
+            <strong>New in v{APP_VERSION}:</strong> Generative OpenUI Nightly Recap (&ldquo;Blip Draws Your Day&rdquo; + Under the hood DSL inspector + Share PNG) · Scrubbable Day Replay timeline &amp; ConsentStore Call Awareness · Cropped window-rect WinRT OCR &amp; Battery Saver profile
           </div>
         </div>
 
@@ -73,9 +73,9 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
             </h2>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: 'var(--ink-muted)' }}>
               <li>• <strong style={{ color: 'var(--ink)' }}>OS:</strong> Windows 11 (64-bit)</li>
-              <li>• <strong style={{ color: 'var(--ink)' }}>Memory:</strong> 303–333 MB idle/busy measured (&lt; 400 MB budget)</li>
-              <li>• <strong style={{ color: 'var(--ink)' }}>CPU:</strong> 2.27% measured idle avg (&lt; 5% budget, 4–6 ms tick)</li>
-              <li>• <strong style={{ color: 'var(--ink)' }}>AI Key:</strong> Optional free Groq or Gemini key (offline rules included)</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>Memory:</strong> 302.1 MB 30m soak avg / 302–325 MB steady (&lt; 400 MB budget)</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>CPU:</strong> 1.88% soak avg / 0.94% short idle median (4 ms p95 tick)</li>
+              <li>• <strong style={{ color: 'var(--ink)' }}>AI Key:</strong> Optional free Groq or Gemini key (offline rules &amp; OpenUI templates included)</li>
             </ul>
           </div>
 
