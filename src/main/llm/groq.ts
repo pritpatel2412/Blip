@@ -203,7 +203,6 @@ export class GroqProvider implements LLMProvider {
         externalSignal.addEventListener('abort', onParentAbort, { once: true });
       }
       const timer = setTimeout(() => controller.abort(), timeoutMs);
-      if ((timer as any).unref) (timer as any).unref();
 
       try {
         const response = await this.fetchFn('https://api.groq.com/openai/v1/chat/completions', {
@@ -332,7 +331,6 @@ export class GroqProvider implements LLMProvider {
       timedOut = true;
       controller.abort();
     }, timeoutMs);
-    if ((timer as any).unref) (timer as any).unref();
 
     let fullText = '';
     try {
