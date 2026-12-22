@@ -15,6 +15,8 @@ import { perfEvent } from '../main/perf/perfInstrument';
 import { getAppVersionSafe } from '../main/migration';
 import { updaterManager } from '../main/updater';
 import { demoModeManager } from '../main/demo/demoMode';
+import { logger } from '../main/logger';
+import { buildBugReportMailto, buildDiagnosticReport } from '../main/diagnostics';
 import {
   buildAllowlistedRecapShareCardInput,
   renderRecapShareCardPng
@@ -797,6 +799,41 @@ export function registerIpcHandlers(callbacks: HandlerCallbacks) {
         sendToWindow(getDashboardWindow(), IPC_CHANNELS.PET_STATE_CHANGED, petPayload);
       }
     });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_GET_DIAGNOSTICS, (event) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for diagnostics.');
+    }
+    return buildDiagnosticReport({
+      logPath: logger.getLogPath(),
+      appVersion: getAppVersionSafe(app.getVersion(), app.getAppPath())
+    });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_OPEN_LOGS_FOLDER, async (event) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for logs folder.');
+    }
+    const logPath = logger.getLogPath();
+    if (!logPath) return false;
+    await shell.openPath(path.dirname(logPath));
+    return true;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.APP_REPORT_BUG_EMAIL, async (event, rawSummary?: unknown) => {
+    if (!isValidDashboardOnlySender(event, getDashboardWindow)) {
+      throw new Error('Unauthorized sender for bug report.');
+    }
+    const summary = typeof rawSummary === 'string' ? rawSummary.slice(0, 500) : '';
+    const report = buildDiagnosticReport({
+      logPath: logger.getLogPath(),
+      appVersion: getAppVersionSafe(app.getVersion(), app.getAppPath())
+    });
+    const mailtoUrl = buildBugReportMailto(report, summary);
+    await shell.openExternal(mailtoUrl);
+    logger.info('[Diagnostics] Opened bug report email composer for owner.');
+    return { ok: true, ownerEmail: report.ownerEmail };
   });
 
   ipcMain.on(IPC_CHANNELS.WINDOW_SET_IGNORE_MOUSE, (event, ignore: boolean, forward: boolean = true) => {

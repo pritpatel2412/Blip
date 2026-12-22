@@ -15,7 +15,7 @@ const getRouteFromHash = () => {
   const hash = window.location.hash.replace('#', '');
   if (hash === 'overlay') return 'overlay';
   if (hash === 'onboarding') return 'onboarding';
-  if (hash === 'settings') return 'settings';
+  if (hash === 'settings' || hash === 'settings:diagnostics') return hash;
   return 'dashboard';
 };
 
@@ -60,10 +60,13 @@ const WindowApp: React.FC<{ initialRoute: string }> = ({ initialRoute }) => {
     );
   }
 
-  if (route === 'settings') {
+  if (route === 'settings' || route === 'settings:diagnostics') {
     return (
       <Suspense fallback={ShellFallback}>
-        <SettingsView onClose={() => setRoute('dashboard')} />
+        <SettingsView
+          onClose={() => setRoute('dashboard')}
+          initialOpenDiagnostics={route === 'settings:diagnostics'}
+        />
       </Suspense>
     );
   }

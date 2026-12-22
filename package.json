@@ -1,6 +1,6 @@
 {
   "name": "blip",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Blip. Your tiny workday buddy.",
   "author": "Prit Patel",
   "license": "MIT",
@@ -50,9 +50,18 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "signExecutable": false
+    },
+    "portable": {
+      "artifactName": "Blip-Portable-${version}.${ext}"
     },
     "nsis": {
       "artifactName": "Blip-Setup-${version}.${ext}",

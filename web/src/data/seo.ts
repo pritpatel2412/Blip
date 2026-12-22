@@ -10,7 +10,7 @@ import {
 } from './companions';
 
 export const DEFAULT_SITE_URL = 'https://meetblip.vercel.app';
-export const BUILD_DATE = '2026-12-15';
+export const BUILD_DATE = '2026-12-22';
 export const ENTITY_NAME = 'MeetBlip (Blip Desktop)';
 export const AUTHOR_NAME = 'Prit Patel';
 export const AUTHOR_GITHUB_URL = 'https://github.com/pritpatel2412';
@@ -54,7 +54,7 @@ export const ROUTE_SEO: Record<WebRoute, RouteSeoMeta> = {
     label: 'Features',
     title: 'Features — OpenUI Nightly Recap, Day Replay & 10 Pixel Pets | MeetBlip (Blip Desktop)',
     description:
-      'Explore MeetBlip (Blip Desktop) v1.0.8 features: generative OpenUI nightly recaps, scrubbable Day Replay, ConsentStore call awareness, focus sprints, and 10 pets.',
+      'Explore MeetBlip (Blip Desktop) v1.0.9 features: portable Windows build, redacted bug-report diagnostics, taskbar progress, keyboard shortcuts, OpenUI nightly recaps, and Day Replay.',
     ogType: 'website',
     changefreq: 'weekly',
     priority: '0.9'
@@ -268,7 +268,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'cpu-ram-retention',
     question: 'How much CPU and RAM does MeetBlip use, and how do I delete my data?',
     directAnswer:
-      'MeetBlip (Blip Desktop) v1.0.8 is verified at 1.88% 30-minute soak avg CPU (0.94% short idle median), 302.1 MB soak avg RAM (+2.19 MB/hr, strictly under 400 MB), and 4 ms p95 capture ticks on a Windows 11 Core i5-1335U laptop, with automatic Battery Saver scaling and 1-click full wipe.',
+      'MeetBlip (Blip Desktop) v1.0.9 is verified at 1.88% 30-minute soak avg CPU (0.94% short idle median), 302.1 MB soak avg RAM (+2.19 MB/hr, strictly under 400 MB), 4 ms p95 capture ticks, and 123/123 passing tests on Windows 11 Core i5-1335U, with automatic Battery Saver scaling, portable packaging, and 1-click full wipe.',
     details:
       'Storage runs on native better-sqlite3 in WAL mode (113 ms for 20k segment inserts, 0.8 ms timeline queries) with sql.js WASM fallback and 7-day OCR auto-expiry. Clicking Delete all my data erases all local segments, goals, summaries, rules, cache entries, and DPAPI-encrypted keys.'
   },
@@ -926,6 +926,7 @@ ${DISAMBIGUATION_STATEMENT}
 - **10 Pixel Companions Across 80 Custom Poses**: Transparent 256x256 sprites for ${COMPANIONS.map((c) => c.title).join(', ')}. Each character animates across 8 behavioral states (idle, focused, thinking, celebrate, distracted, alert, sleepy, sleeping), clamped cleanly inside Windows 11 workArea bounds across 100%-150%+ DPI scaling. Global Ctrl+Alt+R resets taskbar docking; Ctrl+Alt+P pauses all capture.
 - **Daily Goals & Gentle Drift Nudges**: Set 1 to 3 daily goals tagged by category and optional app keywords. Continuous off-goal work triggers bounded nudges (default 10m drift threshold, max 6/day) that automatically mute during calls and fullscreen apps.
 - **Focus Sprints**: Launch 25-minute or 50-minute timed focus sprints directly from the taskbar buddy, system tray, or Dashboard.
+- **Portable Build, Redacted Diagnostics & Keyboard-First UX (v1.0.9)**: Ships both an NSIS installer and standalone portable .exe, live taskbar & header progress bars for downloads and focus sprints, Ctrl+1-6 / Ctrl+, / ? keyboard shortcuts, themed confirmation modals, and on-device redacted bug-report diagnostics.
 - **Generative OpenUI Nightly Recap ("Blip Draws Your Day") & Weekly Reviews (v1.0.8)**: At 22:00 local time (with catch-up on launch), MeetBlip renders a validated OpenUI component tree tailored to today's focus rhythm—supporting offline templates, optional streaming Groq SSE, Under the hood DSL inspection & replay, @SetFirstStep tomorrow goal planning, and allowlisted PNG share cards.
 - **Scrubbable Day Replay, ConsentStore Call Awareness & Year in Blips (v1.0.6 – v1.0.8)**: Scrub through your day with 20s playback, make one-click On-goal / Off-goal / Meeting corrections (up to 300 local rules + 10s Undo), keep calls neutral via local HKCU ConsentStore mic/camera session flags, explore the 53-week dark heatmap, and test safely in isolated :memory: Demo Mode.
 

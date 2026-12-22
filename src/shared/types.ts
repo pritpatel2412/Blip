@@ -298,3 +298,17 @@ export interface DemoModeState {
   active: boolean;
   reason?: string;
 }
+
+export interface DiagnosticReport {
+  generatedAt: string;
+  ownerEmail: string;
+  appVersion: string;
+  platform: string;
+  arch: string;
+  electronVersion: string;
+  nodeVersion: string;
+  uptimeSec: number;
+  logPath: string;
+  redactionCount: number;
+  redactedLogTail: string;
+}

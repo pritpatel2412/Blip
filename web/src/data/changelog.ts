@@ -25,14 +25,48 @@ export interface LockedFutureTrack {
 }
 
 /**
- * Shipped public v1 release history derived strictly from CHANGELOG.md (v1.0.0 - v1.0.8).
+ * Shipped public v1 release history derived strictly from CHANGELOG.md (v1.0.0 - v1.0.9).
  */
 export const SHIPPED_RELEASES: ReleaseTrackItem[] = [
+  {
+    version: '1.0.9',
+    date: '2026-12-22',
+    codename: 'Portable Build, Redacted Diagnostics & Keyboard-First UX',
+    badge: 'Latest Release',
+    highlightMetric: 'Portable EXE · 123/123 tests · Taskbar Progress',
+    accentHex: '#0099ff',
+    items: [
+      {
+        kind: 'added',
+        title: 'Standalone Portable Windows Build',
+        detail:
+          'Ships Blip-Portable-1.0.9.exe alongside the standard NSIS installer so Blip can run directly on 64-bit Windows 11 without installation.'
+      },
+      {
+        kind: 'added',
+        title: 'On-Device Diagnostics & Redacted Bug Reporting',
+        detail:
+          'Added crash logging hooks, Tray -> Report a Bug, and a Settings diagnostics modal that redacts API keys, JWTs, emails, phone numbers, URLs, and 6+ digit numbers on-device before opening an email draft, copying, or viewing the log folder.'
+      },
+      {
+        kind: 'added',
+        title: 'Live Taskbar & Header Progress Indicators + Keyboard Shortcuts',
+        detail:
+          'Displays Windows taskbar and 3px header/Settings progress bars for update downloads and active focus sprints, plus Ctrl+1-6 tab switching, Ctrl+, Settings, tray accelerators, and an in-app ? shortcuts guide.'
+      },
+      {
+        kind: 'improved',
+        title: 'Themed Confirmation Dialogs, Status Toasts, Tooltips & User Manual',
+        detail:
+          'Replaced native browser confirm/alert prompts with dark in-app confirmation modals and status toasts, added shortcut-aware tooltips across controls, and published docs/USER_MANUAL.md.'
+      }
+    ]
+  },
   {
     version: '1.0.8',
     date: '2026-12-15',
     codename: 'Blip Draws Your Day (OpenUI), Day Replay & Call Awareness',
-    badge: 'Latest Release',
+    badge: 'OpenUI & Replay',
     highlightMetric: '1.88% soak CPU · 302.1 MB RAM · OpenUI + Replay',
     accentHex: '#0099ff',
     items: [
