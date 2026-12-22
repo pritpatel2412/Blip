@@ -70,6 +70,10 @@ class SafeLogger {
     }
   }
 
+  getLogPath(): string {
+    return this.logPath;
+  }
+
   debug(msg: string, meta?: any) {
     this.log('DEBUG', msg, meta);
   }

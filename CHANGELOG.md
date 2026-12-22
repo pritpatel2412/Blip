@@ -2,6 +2,20 @@
 
 All notable changes to Blip are documented in this file.
 
+## [1.0.9] - 2026-12-22
+
+### Added
+- **Portable Windows Build (`Blip-Portable-1.0.9.exe`)**: Added a standalone x64 portable executable target alongside the NSIS installer so Blip can run directly without installation.
+- **On-Device Diagnostics & Redacted Bug Reporting (`src/main/diagnostics.ts`)**: Added crash logging hooks (`uncaughtException` / `unhandledRejection`), a **Tray → Report a Bug** entry, and a **Settings → Report Bug / Send Logs** modal displaying system diagnostics and an automatically redacted tail of `blip-app.log` (API keys, JWTs, emails, phone numbers, URLs with queries, and 6+ digit numbers masked locally). Includes one-click **Email to Developer**, **Copy Report**, and **Open Log Folder** actions.
+- **Live Taskbar & In-App Progress Indicators**: Wired Windows taskbar progress (`BrowserWindow.setProgressBar`) and a 3px animated header/Settings progress hairline to auto-update downloads and active focus sprints.
+- **Keyboard Shortcuts Guide & Tray Accelerators**: Added `Ctrl+1`–`Ctrl+6` tab switching, `Ctrl+,` Settings, `Esc` modal closing, tray menu accelerator labels, and a **`?` Keyboard Shortcuts** modal in the Dashboard header.
+- **User Manual (`docs/USER_MANUAL.md`)**: Added a concise end-user guide covering installation, portable mode, controls, privacy shield, shortcuts, and bug reporting.
+
+### Changed & Fixed
+- **Themed In-App Confirmation Modal & Status Toasts**: Replaced native browser `window.confirm`/`alert` dialogs when wiping local data with a native-style dark confirmation modal and pill status toast notifications.
+- **Actionable Tooltips**: Added clear hover tooltips with keyboard shortcut hints across Dashboard tabs, Pause/Resume, Shortcuts, Settings, and Diagnostics controls.
+- **Diagnostics Unit Tests (`src/tests/diagnostics.test.ts`)**: Verified missing-log fallback, sensitive token redaction counts, and length-bounded `mailto:` URI generation (`123/123` passing tests).
+
 ## [1.0.8] - 2026-12-15
 
 ### Added

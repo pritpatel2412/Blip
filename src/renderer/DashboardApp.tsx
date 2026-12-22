@@ -11,7 +11,8 @@ import {
   Clock,
   Target,
   TrendingUp,
-  Download
+  Download,
+  Keyboard
 } from 'lucide-react';
 import {
   ActivitySegment,
@@ -258,12 +259,46 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
     verdict: UserRuleVerdict;
   } | null>(null);
   const [undoToast, setUndoToast] = useState<{ token: string; text: string } | null>(null);
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const mountAtRef = useRef(performance.now());
   const firstDataLoadLogged = useRef(false);
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
+
+  useEffect(() => {
+    const visibleTabs = DASHBOARD_TABS.filter((tab) => tab.id !== 'year' || showYearTab);
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        setShowShortcutsModal(false);
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+        e.preventDefault();
+        onOpenSettings();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (visibleTabs[idx]) {
+          e.preventDefault();
+          setActiveTab(visibleTabs[idx].id);
+        }
+        return;
+      }
+      if (!inEditable && e.key === '?') {
+        e.preventDefault();
+        setShowShortcutsModal((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onOpenSettings, showYearTab]);
   const sigRef = useRef({ timeline: '', goals: '', focus: '', summary: '', weekly: '', paused: '' });
 
   const loadData = async (forceTabData: boolean = false) => {
@@ -601,12 +636,13 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
 
         {/* Center: Framer Pill Tab Switcher (Surface lift = selected) */}
         <nav className="framer-dashboard-nav">
-          {DASHBOARD_TABS.filter((tab) => tab.id !== 'year' || showYearTab).map((tab) => {
+          {DASHBOARD_TABS.filter((tab) => tab.id !== 'year' || showYearTab).map((tab, idx) => {
             const selected = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
+                title={`${tab.label} (Ctrl+${idx + 1})`}
                 style={{
                   background: selected ? 'var(--surface-2)' : 'transparent',
                   color: selected ? 'var(--ink)' : 'var(--ink-muted)',
@@ -632,6 +668,7 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
           <button
             onClick={togglePause}
             className="btn-secondary"
+            title={isPaused ? 'Resume activity tracking (Ctrl+Alt+P)' : 'Pause activity tracking (Ctrl+Alt+P)'}
             style={{
               padding: '8px 14px',
               borderColor: isPaused ? 'rgba(244, 63, 94, 0.5)' : 'var(--hairline-soft)',
@@ -642,11 +679,48 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
             {isPaused ? 'Resume' : 'Pause'}
           </button>
 
-          <button onClick={onOpenSettings} className="btn-icon-circle" title="Settings">
+          <button
+            onClick={() => setShowShortcutsModal(true)}
+            className="btn-icon-circle"
+            title="Keyboard Shortcuts (?)"
+            aria-label="Keyboard Shortcuts"
+          >
+            <Keyboard size={15} />
+          </button>
+
+          <button onClick={onOpenSettings} className="btn-icon-circle" title="Settings & Privacy (Ctrl+,)">
             <Settings size={15} />
           </button>
         </div>
       </header>
+
+      {/* Live Progress Status Hairline (Update download or active focus sprint) */}
+      {(() => {
+        const isDownloading = updateStatus?.state === 'downloading';
+        const isFocusing = Boolean(focusSession?.isActive && focusSession?.durationMinutes > 0);
+        if (!isDownloading && !isFocusing) return null;
+        const pct = isDownloading
+          ? Math.max(3, Math.min(100, updateStatus?.progressPercent ?? 0))
+          : Math.max(
+              3,
+              Math.min(100, ((Date.now() - focusSession.startTime) / (focusSession.durationMinutes * 60_000)) * 100)
+            );
+        return (
+          <div
+            title={isDownloading ? `Downloading update: ${Math.round(pct)}%` : `Focus sprint progress: ${Math.round(pct)}%`}
+            style={{ height: 3, width: '100%', background: 'var(--surface-1)', flexShrink: 0, overflow: 'hidden' }}
+          >
+            <div
+              style={{
+                height: '100%',
+                width: `${pct}%`,
+                background: isDownloading ? 'var(--accent-blue)' : 'var(--semantic-success)',
+                transition: 'width 0.4s ease'
+              }}
+            />
+          </div>
+        );
+      })()}
 
       {/* Main Scrollable Artboard */}
       <main style={{ flex: 1, overflowY: 'auto', padding: '28px 30px' }}>
@@ -1432,6 +1506,79 @@ export const DashboardApp: React.FC<DashboardProps> = ({ onOpenSettings }) => {
           </button>
         </footer>
       ) : null}
+
+      {/* Keyboard Shortcuts Cheat-Sheet Modal */}
+      {showShortcutsModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(5, 5, 7, 0.82)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            zIndex: 120
+          }}
+        >
+          <div className="framer-card-featured" style={{ width: '100%', maxWidth: 440, padding: 22 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h4 className="headline-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Keyboard size={16} color="var(--accent-blue)" /> Keyboard Shortcuts
+              </h4>
+              <button
+                type="button"
+                onClick={() => setShowShortcutsModal(false)}
+                className="btn-icon-circle"
+                title="Close (Esc)"
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {[
+                ['Ctrl + 1 … 6', 'Switch dashboard tabs'],
+                ['Ctrl + ,', 'Open Settings & Privacy'],
+                ['Ctrl + Alt + P', 'Pause / Resume tracking (global)'],
+                ['Ctrl + Alt + R', 'Reset pet to taskbar (global)'],
+                ['?', 'Toggle this shortcuts guide'],
+                ['Esc', 'Close open dialog / modal']
+              ].map(([keys, desc]) => (
+                <div
+                  key={keys}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '7px 10px',
+                    borderRadius: 'var(--rounded-md)',
+                    background: 'var(--surface-1)',
+                    border: '1px solid var(--hairline-soft)',
+                    fontSize: 12
+                  }}
+                >
+                  <span style={{ color: 'var(--ink-muted)' }}>{desc}</span>
+                  <kbd
+                    className="tnum"
+                    style={{
+                      fontFamily: 'monospace',
+                      fontSize: 11,
+                      padding: '2px 7px',
+                      borderRadius: 6,
+                      background: 'var(--surface-2)',
+                      color: 'var(--ink)',
+                      border: '1px solid var(--hairline)'
+                    }}
+                  >
+                    {keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -7,6 +7,7 @@ import type {
   DailySummaryData,
   DailyUsageStat,
   DemoModeState,
+  DiagnosticReport,
   FocusSessionInfo,
   Goal,
   KeyTestResult,
@@ -157,6 +158,10 @@ const api = {
     return () => ipcRenderer.removeListener('route:navigate', listener);
   },
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke('app:getInfo'),
+  getDiagnostics: (): Promise<DiagnosticReport> => ipcRenderer.invoke('app:getDiagnostics'),
+  openLogsFolder: (): Promise<boolean> => ipcRenderer.invoke('app:openLogsFolder'),
+  openBugReportEmail: (summary?: string): Promise<{ ok: boolean; ownerEmail: string }> =>
+    ipcRenderer.invoke('app:reportBugEmail', summary),
   getUpdateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:getStatus'),
   checkForUpdates: (): Promise<UpdateStatus> => ipcRenderer.invoke('updater:check'),
   installUpdate: (): Promise<boolean> => ipcRenderer.invoke('updater:install'),

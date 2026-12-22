@@ -49,6 +49,25 @@ let overlayWindow: BrowserWindow | null = null;
 let dashboardWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let hopAnimationTimer: NodeJS.Timeout | null = null;
+let taskbarProgressTimer: NodeJS.Timeout | null = null;
+
+function syncTaskbarProgress() {
+  if (!dashboardWindow || dashboardWindow.isDestroyed()) return;
+  const upd = updaterManager.getStatus();
+  if (upd.state === 'downloading' && typeof upd.progressPercent === 'number') {
+    dashboardWindow.setProgressBar(Math.max(0.02, Math.min(1, upd.progressPercent / 100)), { mode: 'normal' });
+    return;
+  }
+  const session = goalManager.getActiveSession();
+  if (session?.isActive && session.durationMinutes > 0) {
+    const totalMs = session.durationMinutes * 60_000;
+    const elapsedMs = Math.max(0, Date.now() - session.startTime);
+    const ratio = Math.max(0.02, Math.min(1, elapsedMs / totalMs));
+    dashboardWindow.setProgressBar(ratio, { mode: 'normal' });
+    return;
+  }
+  dashboardWindow.setProgressBar(-1);
+}
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL);
 
@@ -286,6 +305,7 @@ function createDashboardWindow(targetRoute: string = 'dashboard') {
 
   dashboardWindow.once('ready-to-show', () => {
     dashboardWindow?.show();
+    syncTaskbarProgress();
   });
 
   dashboardWindow.on('closed', () => {
@@ -323,6 +343,7 @@ function updateTrayMenu() {
     ...updateReadyItem,
     {
       label: isPaused ? '▶ Resume Tracking' : '⏸ Pause Tracking',
+      accelerator: 'CommandOrControl+Alt+P',
       click: () => captureManager.setPaused(!isPaused)
     },
     {
@@ -330,13 +351,15 @@ function updateTrayMenu() {
       click: () => hopOverlayToNextSpot()
     },
     {
-      label: '📌 Reset Pet Position (Ctrl+Alt+R)',
+      label: '📌 Reset Pet Position',
+      accelerator: 'CommandOrControl+Alt+R',
       click: () => resetOverlayPosition()
     },
     {
       label: '⏱ Start 25m Focus Session',
       click: () => {
         goalManager.startFocusSession(25, 'Focus Session');
+        syncTaskbarProgress();
         petStateMachine.showSpeechBubble('25m focus sprint started!', 4000);
       }
     },
@@ -347,7 +370,12 @@ function updateTrayMenu() {
     },
     {
       label: '⚙ Settings',
+      accelerator: 'CommandOrControl+,',
       click: () => createDashboardWindow('settings')
+    },
+    {
+      label: '🐞 Report a Bug',
+      click: () => createDashboardWindow('settings:diagnostics')
     },
     {
       label: '🔄 Check for Updates',
@@ -394,7 +422,14 @@ function createTray() {
 
   captureManager.onPauseChange(() => updateTrayMenu());
   petStateMachine.subscribe(() => updateTrayMenu());
-  updaterManager.subscribe(() => updateTrayMenu());
+  updaterManager.subscribe(() => {
+    updateTrayMenu();
+    syncTaskbarProgress();
+  });
+  if (!taskbarProgressTimer) {
+    taskbarProgressTimer = setInterval(syncTaskbarProgress, 5000);
+    if (taskbarProgressTimer.unref) taskbarProgressTimer.unref();
+  }
 }
 
 function registerGlobalShortcuts(pauseHotkey?: string) {
@@ -461,6 +496,12 @@ async function bootstrap() {
   const userDataDir = app.getPath('userData');
   const migration = earlyMigrationResult || migrateLegacyUserData(userDataDir);
   logger.init(path.join(userDataDir, 'logs'));
+  process.on('uncaughtException', (err) => {
+    logger.error('[Crash] Uncaught exception:', err);
+  });
+  process.on('unhandledRejection', (reason) => {
+    logger.error('[Crash] Unhandled promise rejection:', reason);
+  });
   initOcr(userDataDir);
   logger.info('Starting Blip application...');
   if (migration.status === 'migrated') {
@@ -604,6 +645,7 @@ if (!gotTheLock) {
 
   app.on('will-quit', () => {
     if (hopAnimationTimer) clearInterval(hopAnimationTimer);
+    if (taskbarProgressTimer) clearInterval(taskbarProgressTimer);
     globalShortcut.unregisterAll();
     captureManager.stop();
     classifier.stop();

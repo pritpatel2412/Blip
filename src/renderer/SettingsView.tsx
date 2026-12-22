@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw, Download } from 'lucide-react';
-import { AppInfo, AppSettings, DailyUsageStat, LastPayloadInspection, LLMProviderName, UpdateStatus } from '../shared/types';
+import { ArrowLeft, Shield, Cpu, Clock, Eye, Trash2, Check, FileText, RefreshCw, Download, Bug, Copy, FolderOpen, Mail } from 'lucide-react';
+import { AppInfo, AppSettings, DailyUsageStat, DiagnosticReport, LastPayloadInspection, LLMProviderName, UpdateStatus } from '../shared/types';
 import { PET_CATALOG } from '../shared/pets';
 import { parseBlocklistText } from '../shared/blocklist';
 import ybStrings from '../strings/year-in-blips.en.json';
@@ -11,6 +11,7 @@ const BlipLearnsSettingsCard = lazy(() =>
 
 interface SettingsProps {
   onClose: () => void;
+  initialOpenDiagnostics?: boolean;
 }
 
 const PROVIDER_PRESETS: Array<{ label: string; order: LLMProviderName[] }> = [
@@ -20,7 +21,7 @@ const PROVIDER_PRESETS: Array<{ label: string; order: LLMProviderName[] }> = [
   { label: 'Offline Rules & Templates Only (No Cloud)', order: ['null'] }
 ];
 
-export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
+export const SettingsView: React.FC<SettingsProps> = ({ onClose, initialOpenDiagnostics = false }) => {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [groqKeyInput, setGroqKeyInput] = useState('');
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
@@ -35,6 +36,12 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
   const [dailyUsage, setDailyUsage] = useState<DailyUsageStat[]>([]);
   const [lastPayload, setLastPayload] = useState<LastPayloadInspection | null>(null);
   const [showPayloadModal, setShowPayloadModal] = useState(false);
+  const [showWipeModal, setShowWipeModal] = useState(false);
+  const [isWiping, setIsWiping] = useState(false);
+  const [showBugModal, setShowBugModal] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticReport | null>(null);
+  const [bugSummary, setBugSummary] = useState('');
+  const [statusToast, setStatusToast] = useState<{ text: string; tone?: 'success' | 'info' | 'error' } | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [rulesNotice, setRulesNotice] = useState('');
   const [blocklistText, setBlocklistText] = useState<string | null>(null);
@@ -149,15 +156,73 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
     setTimeout(() => setRulesNotice(''), 3000);
   };
 
-  const handleWipeData = async () => {
-    if (
-      window.confirm(
-        'Are you sure you want to permanently delete ALL activity segments, goals, summaries, cache, usage stats, and saved keys?'
-      )
-    ) {
+  const showToast = (text: string, tone: 'success' | 'info' | 'error' = 'success') => {
+    setStatusToast({ text, tone });
+    setTimeout(() => setStatusToast(null), 3200);
+  };
+
+  const handleOpenBugReport = async () => {
+    const report = await window.electronAPI.getDiagnostics?.();
+    if (report) setDiagnostics(report);
+    setShowBugModal(true);
+  };
+
+  const handleCopyDiagnostics = async () => {
+    if (!diagnostics) return;
+    const text = [
+      `Blip v${diagnostics.appVersion} Bug Report`,
+      bugSummary.trim() ? `Summary: ${bugSummary.trim()}` : '',
+      `OS: ${diagnostics.platform} (${diagnostics.arch})`,
+      `Electron: ${diagnostics.electronVersion} | Node: ${diagnostics.nodeVersion}`,
+      `Uptime: ${diagnostics.uptimeSec}s | Redactions: ${diagnostics.redactionCount}`,
+      '',
+      '--- Recent Redacted Log ---',
+      diagnostics.redactedLogTail
+    ].filter(Boolean).join('\n');
+    await navigator.clipboard.writeText(text);
+    showToast('Redacted diagnostic report copied to clipboard.', 'success');
+  };
+
+  const handleSendBugEmail = async () => {
+    const res = await window.electronAPI.openBugReportEmail?.(bugSummary);
+    if (res?.ok) {
+      showToast(`Email draft opened for ${res.ownerEmail}`, 'success');
+    } else {
+      showToast('Could not open email client. Try Copy Report instead.', 'error');
+    }
+  };
+
+  useEffect(() => {
+    if (initialOpenDiagnostics) {
+      void handleOpenBugReport();
+    }
+  }, [initialOpenDiagnostics]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowPayloadModal(false);
+        setShowWipeModal(false);
+        setShowBugModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleWipeData = () => {
+    setShowWipeModal(true);
+  };
+
+  const confirmWipeData = async () => {
+    setIsWiping(true);
+    try {
       await window.electronAPI.wipeAllData();
       refreshStats();
-      alert('All local user data has been permanently wiped.');
+      setShowWipeModal(false);
+      showToast('All local user data has been permanently wiped.', 'success');
+    } finally {
+      setIsWiping(false);
     }
   };
 
@@ -196,20 +261,46 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
           <span style={{ fontWeight: 600, fontSize: 14, letterSpacing: '-0.02em' }}>Settings & Privacy</span>
         </div>
 
-        {savedNotice && (
-          <span
-            style={{
-              fontSize: 12,
-              fontWeight: 500,
-              color: 'var(--semantic-success)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5
-            }}
-          >
-            <Check size={14} /> Saved
-          </span>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {statusToast && (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                padding: '5px 12px',
+                borderRadius: 'var(--rounded-pill)',
+                background:
+                  statusToast.tone === 'error'
+                    ? 'rgba(244, 63, 94, 0.14)'
+                    : 'rgba(34, 197, 94, 0.14)',
+                border:
+                  statusToast.tone === 'error'
+                    ? '1px solid rgba(244, 63, 94, 0.35)'
+                    : '1px solid rgba(34, 197, 94, 0.35)',
+                color: statusToast.tone === 'error' ? '#fb7185' : 'var(--semantic-success)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5
+              }}
+            >
+              <Check size={13} /> {statusToast.text}
+            </span>
+          )}
+          {savedNotice && !statusToast && (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: 'var(--semantic-success)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5
+              }}
+            >
+              <Check size={14} /> Saved
+            </span>
+          )}
+        </div>
       </header>
 
       <main style={{ flex: 1, overflowY: 'auto', padding: '28px 30px' }}>
@@ -831,13 +922,25 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
             <h3 className="headline-sm" style={{ marginBottom: 14 }}>
               Audit & Data Maintenance
             </h3>
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button onClick={handleViewLastPayload} className="btn-secondary">
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <button
+                onClick={handleViewLastPayload}
+                className="btn-secondary"
+                title="Inspect the exact redacted payload sent to your AI provider"
+              >
                 <Eye size={14} /> View last payload sent to LLM
+              </button>
+              <button
+                onClick={() => void handleOpenBugReport()}
+                className="btn-secondary"
+                title="Preview redacted logs and email a bug report to the developer"
+              >
+                <Bug size={14} /> Report Bug / Send Logs
               </button>
               <button
                 onClick={handleWipeData}
                 className="btn-secondary"
+                title="Permanently delete all local segments, goals, summaries, and keys"
                 style={{ color: '#fb7185', borderColor: 'rgba(244, 63, 94, 0.35)' }}
               >
                 <Trash2 size={14} /> Delete all my data
@@ -915,6 +1018,26 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
                 )}
               </div>
             </div>
+            {updateStatus?.state === 'downloading' && (
+              <div
+                style={{
+                  marginTop: 12,
+                  height: 4,
+                  borderRadius: 999,
+                  background: 'var(--surface-2)',
+                  overflow: 'hidden'
+                }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.max(4, Math.min(100, updateStatus.progressPercent ?? 0))}%`,
+                    background: 'var(--accent-blue)',
+                    transition: 'width 0.25s ease'
+                  }}
+                />
+              </div>
+            )}
             {updateStatus?.message && (
               <div
                 className="caption-text"
@@ -971,6 +1094,208 @@ export const SettingsView: React.FC<SettingsProps> = ({ onClose }) => {
           )}
         </div>
       </main>
+
+      {/* Confirm Wipe Modal (themed replacement for window.confirm) */}
+      {showWipeModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(5, 5, 7, 0.85)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            zIndex: 110
+          }}
+        >
+          <div className="framer-card-featured" style={{ width: '100%', maxWidth: 460, padding: 24 }}>
+            <h4 className="headline-sm" style={{ color: '#fb7185', marginBottom: 8 }}>
+              Delete all local data?
+            </h4>
+            <p className="caption-text" style={{ lineHeight: 1.5, marginBottom: 20 }}>
+              This permanently removes all activity segments, goals, nightly summaries, learned rules, usage stats,
+              and saved API keys from this device. This action cannot be undone.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setShowWipeModal(false)}
+                disabled={isWiping}
+                className="btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmWipeData()}
+                disabled={isWiping}
+                className="btn-primary"
+                style={{ background: '#e11d48', color: '#fff' }}
+              >
+                <Trash2 size={14} /> {isWiping ? 'Deleting...' : 'Yes, delete everything'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Diagnostics & Bug Report Modal */}
+      {showBugModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(5, 5, 7, 0.85)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            zIndex: 110
+          }}
+        >
+          <div
+            className="framer-card-featured"
+            style={{
+              width: '100%',
+              maxWidth: 720,
+              maxHeight: '88vh',
+              display: 'flex',
+              flexDirection: 'column',
+              padding: 0,
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                padding: '16px 22px',
+                borderBottom: '1px solid var(--hairline-soft)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <div>
+                <h4 className="headline-sm" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Bug size={16} color="var(--accent-blue)" /> Report a Bug &amp; Diagnostics
+                </h4>
+                <div className="caption-text" style={{ marginTop: 2 }}>
+                  Logs are automatically redacted on-device before leaving your PC.
+                </div>
+              </div>
+              <button onClick={() => setShowBugModal(false)} className="btn-icon-circle" title="Close (Esc)">
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: 22, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {diagnostics && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {[
+                    `v${diagnostics.appVersion}`,
+                    `${diagnostics.platform} (${diagnostics.arch})`,
+                    `Electron ${diagnostics.electronVersion}`,
+                    `Uptime ${diagnostics.uptimeSec}s`,
+                    `${diagnostics.redactionCount} redactions`
+                  ].map((pill) => (
+                    <span
+                      key={pill}
+                      className="tnum"
+                      style={{
+                        fontSize: 11,
+                        padding: '4px 10px',
+                        borderRadius: 'var(--rounded-pill)',
+                        background: 'var(--surface-1)',
+                        border: '1px solid var(--hairline-soft)',
+                        color: 'var(--ink-muted)'
+                      }}
+                    >
+                      {pill}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <label className="caption-text" htmlFor="bug-summary-input" style={{ display: 'block', marginBottom: 6 }}>
+                  What went wrong? (optional)
+                </label>
+                <textarea
+                  id="bug-summary-input"
+                  rows={2}
+                  className="framer-input"
+                  placeholder="Briefly describe the bug or steps to reproduce..."
+                  value={bugSummary}
+                  onChange={(e) => setBugSummary(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <div className="caption-text" style={{ marginBottom: 6 }}>
+                  Redacted Log Tail Preview (<code>blip-app.log</code>)
+                </div>
+                <pre
+                  style={{
+                    background: 'var(--canvas)',
+                    border: '1px solid var(--hairline-soft)',
+                    padding: 12,
+                    borderRadius: 'var(--rounded-md)',
+                    fontSize: 11,
+                    lineHeight: 1.45,
+                    maxHeight: 220,
+                    overflow: 'auto',
+                    whiteSpace: 'pre-wrap',
+                    color: 'var(--ink-muted)'
+                  }}
+                >
+                  {diagnostics?.redactedLogTail || 'Loading diagnostics...'}
+                </pre>
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: '14px 22px',
+                borderTop: '1px solid var(--hairline-soft)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
+                flexWrap: 'wrap'
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => void window.electronAPI.openLogsFolder?.()}
+                className="btn-secondary"
+                title="Open the local logs directory in File Explorer"
+              >
+                <FolderOpen size={14} /> Open Log Folder
+              </button>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyDiagnostics()}
+                  className="btn-secondary"
+                  title="Copy the redacted report to your clipboard"
+                >
+                  <Copy size={14} /> Copy Report
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSendBugEmail()}
+                  className="btn-primary"
+                  title={`Open your email app addressed to ${diagnostics?.ownerEmail || 'developer'}`}
+                >
+                  <Mail size={14} /> Email to Developer
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Payload Modal */}
       {showPayloadModal && (

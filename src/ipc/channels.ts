@@ -54,6 +54,9 @@ export const IPC_CHANNELS = {
   WINDOW_SET_IGNORE_MOUSE: 'window:setIgnoreMouse',
   WINDOW_QUIT: 'window:quit',
   APP_GET_INFO: 'app:getInfo',
+  APP_GET_DIAGNOSTICS: 'app:getDiagnostics',
+  APP_OPEN_LOGS_FOLDER: 'app:openLogsFolder',
+  APP_REPORT_BUG_EMAIL: 'app:reportBugEmail',
 
   UPDATER_GET_STATUS: 'updater:getStatus',
   UPDATER_CHECK: 'updater:check',

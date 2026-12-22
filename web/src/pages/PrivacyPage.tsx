@@ -43,7 +43,7 @@ export const PrivacyPage: React.FC<PrivacyPageProps> = ({ onNavigate }) => {
             below maps directly to auditable MIT open-source code.
           </p>
           <p className="caption-text" style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>
-            Updated December 15, 2026 (v1.0.8) · Applies to MeetBlip (Blip Desktop) &amp; meetblip.vercel.app
+            Updated December 22, 2026 (v1.0.9) · Applies to MeetBlip (Blip Desktop) &amp; meetblip.vercel.app
           </p>
         </header>
 
