@@ -6,19 +6,25 @@ import {
   Cpu,
   HardDrive,
   ArrowRight,
-  ExternalLink
+  ExternalLink,
+  Bug,
+  Keyboard,
+  Package,
+  Activity,
+  ChevronDown
 } from 'lucide-react';
 import {
   APP_VERSION,
   COMPANIONS,
   DIRECT_INSTALLER_URL,
+  DIRECT_PORTABLE_URL,
   RELEASES_LATEST_URL,
   GITHUB_REPO_URL
 } from '../data/companions';
-import { COMPARISON_ROWS, DISAMBIGUATION_STATEMENT, FAQ_ITEMS, HOME_FAQ_COUNT } from '../data/seo';
+import { DISAMBIGUATION_STATEMENT, FAQ_ITEMS } from '../data/seo';
+import { SHIPPED_RELEASES } from '../data/changelog';
 import { WebRoute } from '../components/Navbar';
 import { ScrollReveal } from '../components/Motion';
-import { ChangelogSection } from '../components/ChangelogSection';
 import { AsciiBaseStage } from '../components/AsciiBaseStage';
 import { BentoFeatures } from '../components/ui/animated-bento-features';
 import { LiveV108Showcase } from '../components/LiveV108Showcase';
@@ -27,11 +33,49 @@ interface HomePageProps {
   onNavigate: (route: WebRoute) => void;
 }
 
+const V109_HIGHLIGHTS = [
+  {
+    icon: Package,
+    color: '#0099ff',
+    title: 'Portable EXE',
+    stat: 'No install needed',
+    caption: 'NSIS installer + standalone x64 build'
+  },
+  {
+    icon: Bug,
+    color: '#22c55e',
+    title: 'Redacted Diagnostics',
+    stat: 'On-device privacy',
+    caption: 'Preview & email masked app logs'
+  },
+  {
+    icon: Activity,
+    color: '#a855f7',
+    title: 'Live Progress Bars',
+    stat: 'Taskbar + Header',
+    caption: 'Sprint timers & update downloads'
+  },
+  {
+    icon: Keyboard,
+    color: '#fb923c',
+    title: 'Keyboard-First UX',
+    stat: 'Ctrl+1–6 · ?',
+    caption: 'Fast navigation & tray accelerators'
+  }
+];
+
+const COMPARE_POINTS = [
+  { label: 'Screenshots on disk', blip: '0 (RAM-only OCR)' },
+  { label: 'Offline storage', blip: 'Local SQLite (no cloud required)' },
+  { label: 'Verified tests & size', blip: '123/123 passing · < 400 MB RAM' }
+];
+
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const [activeCompanionId, setActiveCompanionId] = useState<string>('axolotl');
   const [activePose, setActivePose] = useState<string>('idle');
 
   const activeCompanion = COMPANIONS.find((c) => c.id === activeCompanionId) || COMPANIONS[0];
+  const latestRelease = SHIPPED_RELEASES[0];
 
   return (
     <main>
@@ -66,24 +110,20 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
               <p
                 className="body-text hero-stagger-3"
-                style={{ maxWidth: 540, fontSize: 16, color: 'rgba(255,255,255,0.8)', marginBottom: 24 }}
+                style={{ maxWidth: 520, fontSize: 16, color: 'rgba(255,255,255,0.8)', marginBottom: 24 }}
               >
-                An open-source, local-first AI focus companion for Windows 11. Cropped RAM-only OCR with zero disk
-                screenshots, 25/50m sprints, Day Replay, local call awareness, and validated OpenUI nightly recaps.
+                Local-first AI focus companion for Windows 11. RAM-only OCR, 25/50m sprints, Day Replay, and OpenUI
+                nightly recaps.
               </p>
 
-              {/* Primary Download & Secondary CTAs */}
+              {/* Single-row Primary & Portable CTAs */}
               <div className="hero-stagger-4" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                 <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-                  <Download size={16} /> Download for Windows 11
+                  <Download size={16} /> Download v{APP_VERSION}
                 </a>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/download')}
-                  className="btn-secondary"
-                >
-                  Installer & Source <ArrowRight size={15} />
-                </button>
+                <a href={DIRECT_PORTABLE_URL} className="btn-secondary">
+                  Portable .exe
+                </a>
                 <a
                   href={RELEASES_LATEST_URL}
                   target="_blank"
@@ -91,7 +131,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   className="btn-secondary"
                   style={{ background: 'transparent' }}
                 >
-                  <ExternalLink size={15} /> Releases
+                  <ExternalLink size={14} /> Releases
                 </a>
               </div>
 
@@ -142,151 +182,219 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
       {/* ANIMATED BENTO PRODUCT ARCHITECTURE */}
       <BentoFeatures accent="#0099ff" />
 
-      {/* INTERACTIVE v1.0.8 OPENUI & DAY REPLAY PREVIEW */}
+      {/* INTERACTIVE OPENUI & DAY REPLAY PREVIEW */}
       <LiveV108Showcase companion={activeCompanion} onNavigate={onNavigate} />
 
-      {/* COMPARISON MATRIX (AEO & GEO ENTITY TABLE) */}
-      <section aria-labelledby="compare-heading" style={{ padding: '24px 0 48px' }}>
+      {/* VISUAL "WHAT'S NEW IN v1.0.9" STRIP (links to /changelog) */}
+      <section aria-labelledby="whats-new-heading" style={{ padding: '24px 0 36px' }}>
         <div className="web-container">
           <ScrollReveal>
-            <div style={{ marginBottom: 22 }}>
-              <h2 id="compare-heading" className="display-xl" style={{ marginBottom: 8 }}>
-                MeetBlip (Blip Desktop) vs. Cloud Time Trackers.
-              </h2>
-              <p className="caption-text" style={{ fontSize: 14 }}>
-                Why Windows 11 developers, writers, and students pick open-source RAM-only focus tracking over subscription SaaS monitors.
-              </p>
-            </div>
-            <div className="comparison-table-wrap">
-              <table className="comparison-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Capability</th>
-                    <th scope="col" style={{ color: 'var(--ink)' }}>
-                      MeetBlip (Blip Desktop · Windows 11)
-                    </th>
-                    <th scope="col">Typical Cloud Trackers</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {COMPARISON_ROWS.map((row) => (
-                    <tr key={row.feature}>
-                      <th scope="row">{row.feature}</th>
-                      <td style={{ color: 'rgba(255,255,255,0.92)' }}>{row.blip}</td>
-                      <td style={{ color: 'var(--ink-muted)' }}>{row.cloudTrackers}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 18 }}>
-              <a
-                href="/compare/activitywatch"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/compare/activitywatch');
-                }}
-                className="framer-link"
-                style={{ fontSize: 13 }}
-              >
-                vs ActivityWatch →
-              </a>
-              <a
-                href="/compare/rescuetime"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/compare/rescuetime');
-                }}
-                className="framer-link"
-                style={{ fontSize: 13 }}
-              >
-                vs RescueTime →
-              </a>
-              <a
-                href="/compare/manictime"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/compare/manictime');
-                }}
-                className="framer-link"
-                style={{ fontSize: 13 }}
-              >
-                vs ManicTime →
-              </a>
-              <a
-                href="/architecture"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/architecture');
-                }}
-                className="framer-link"
-                style={{ fontSize: 13 }}
-              >
-                Inspect Open-Source Architecture →
-              </a>
-              <a
-                href="/privacy"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/privacy');
-                }}
-                className="framer-link"
-                style={{ fontSize: 13 }}
-              >
-                Read Privacy Guarantee →
-              </a>
-            </div>
-          </ScrollReveal>
-        </div>
-      </section>
-
-      {/* DIRECT ANSWERS / FAQ PREVIEW */}
-      <section aria-labelledby="faq-heading" style={{ padding: '24px 0 48px' }}>
-        <div className="web-container">
-          <ScrollReveal>
-            <div style={{ marginBottom: 22, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'flex-end',
+                gap: 14,
+                marginBottom: 18
+              }}
+            >
               <div>
-                <h2 id="faq-heading" className="display-xl" style={{ marginBottom: 8 }}>
-                  Frequently asked questions.
+                <div
+                  className="caption-text tnum"
+                  style={{ color: 'var(--accent-blue)', fontWeight: 600, fontSize: 12, marginBottom: 6 }}
+                >
+                  NEW IN v{latestRelease?.version || APP_VERSION} · {latestRelease?.date || '2026-12-22'}
+                </div>
+                <h2 id="whats-new-heading" className="display-xl" style={{ fontSize: 'clamp(28px, 3.6vw, 40px)' }}>
+                  Sharper, portable, keyboard-first.
                 </h2>
-                <p className="caption-text" style={{ fontSize: 14 }}>
-                  Clear answers about local OCR, privacy guarantees, AI keys, and Windows 11 system overhead.
-                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('/faq')}
-                className="btn-secondary"
-              >
-                View all {FAQ_ITEMS.length} FAQs <ArrowRight size={14} />
+              <button type="button" onClick={() => onNavigate('/changelog')} className="btn-secondary">
+                Full Changelog <ArrowRight size={14} />
               </button>
             </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 14
+              }}
+            >
+              {V109_HIGHLIGHTS.map(({ icon: Icon, color, title, stat, caption }) => (
+                <div
+                  key={title}
+                  className="framer-card framer-card-hover telemetry-card"
+                  style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}
+                >
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      background: `${color}1a`,
+                      border: `1px solid ${color}33`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    <Icon size={17} color={color} />
+                  </div>
+                  <div>
+                    <div className="headline-sm" style={{ marginBottom: 2 }}>
+                      {title}
+                    </div>
+                    <div className="tnum" style={{ fontSize: 13, color, fontWeight: 600, marginBottom: 4 }}>
+                      {stat}
+                    </div>
+                    <div className="caption-text" style={{ fontSize: 12 }}>
+                      {caption}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </ScrollReveal>
-          <div className="two-col-grid">
-            {FAQ_ITEMS.slice(0, HOME_FAQ_COUNT).map((item, idx) => (
-              <ScrollReveal key={item.id} delayMs={(idx % 2) * 55}>
-                <article className="framer-card framer-card-hover" style={{ height: '100%' }}>
-                  <h3 className="headline-sm" style={{ marginBottom: 8 }}>
-                    {item.question}
-                  </h3>
-                  <p className="body-text" style={{ fontSize: 14, color: 'rgba(255,255,255,0.82)' }}>
-                    {item.directAnswer}
-                  </p>
-                </article>
-              </ScrollReveal>
-            ))}
-          </div>
-          <p className="caption-text" style={{ marginTop: 18, fontSize: 13, lineHeight: 1.55 }}>
-            {DISAMBIGUATION_STATEMENT}
-          </p>
         </div>
       </section>
 
-      {/* RELEASE CHANGELOG & SEALED FUTURE TRACKS */}
-      <ChangelogSection mode="preview" onNavigate={onNavigate} />
+      {/* COMPACT VISUAL SPLIT: COMPARE & COLLAPSIBLE FAQ (links to /compare & /faq) */}
+      <section style={{ padding: '16px 0 36px' }}>
+        <div className="web-container">
+          <div className="two-col-grid" style={{ gap: 16, alignItems: 'stretch' }}>
+            {/* Left: Compact Compare Card */}
+            <ScrollReveal>
+              <div
+                className="framer-card"
+                style={{ height: '100%', padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}
+              >
+                <div>
+                  <div className="caption-text" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+                    Why MeetBlip
+                  </div>
+                  <h2 className="headline-sm" style={{ fontSize: 22, marginBottom: 16 }}>
+                    Local-first vs. cloud trackers.
+                  </h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {COMPARE_POINTS.map((pt) => (
+                      <div
+                        key={pt.label}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          background: 'var(--canvas)',
+                          border: '1px solid var(--hairline-soft)',
+                          fontSize: 13
+                        }}
+                      >
+                        <span style={{ color: 'var(--ink-muted)' }}>{pt.label}</span>
+                        <span className="tnum" style={{ color: 'var(--ink)', fontWeight: 500, textAlign: 'right' }}>
+                          {pt.blip}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {[
+                    { label: 'vs ActivityWatch', route: '/compare/activitywatch' as WebRoute },
+                    { label: 'vs RescueTime', route: '/compare/rescuetime' as WebRoute },
+                    { label: 'vs ManicTime', route: '/compare/manictime' as WebRoute },
+                    { label: 'Privacy →', route: '/privacy' as WebRoute }
+                  ].map((item) => (
+                    <button
+                      key={item.route}
+                      type="button"
+                      onClick={() => onNavigate(item.route)}
+                      className="btn-secondary"
+                      style={{ fontSize: 12, padding: '6px 12px' }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Right: Minimal Collapsible FAQ Card */}
+            <ScrollReveal delayMs={60}>
+              <div
+                className="framer-card"
+                style={{ height: '100%', padding: 24, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                    <div>
+                      <div className="caption-text" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+                        Quick Answers
+                      </div>
+                      <h2 className="headline-sm" style={{ fontSize: 22 }}>
+                        FAQ
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('/faq')}
+                      className="btn-secondary"
+                      style={{ fontSize: 12, padding: '6px 12px' }}
+                    >
+                      All {FAQ_ITEMS.length} <ArrowRight size={13} />
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {FAQ_ITEMS.slice(0, 3).map((item) => (
+                      <details
+                        key={item.id}
+                        style={{
+                          borderRadius: 10,
+                          background: 'var(--canvas)',
+                          border: '1px solid var(--hairline-soft)',
+                          padding: '10px 14px'
+                        }}
+                      >
+                        <summary
+                          style={{
+                            cursor: 'pointer',
+                            fontSize: 13,
+                            fontWeight: 500,
+                            color: 'var(--ink)',
+                            listStyle: 'none',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 10
+                          }}
+                        >
+                          <span>{item.question}</span>
+                          <ChevronDown size={14} color="var(--ink-muted)" style={{ flexShrink: 0 }} />
+                        </summary>
+                        <p className="caption-text" style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5, color: 'rgba(255,255,255,0.78)' }}>
+                          {item.directAnswer}
+                        </p>
+                      </details>
+                    ))}
+                  </div>
+                </div>
+
+                <p className="caption-text" style={{ fontSize: 11, lineHeight: 1.45, opacity: 0.78 }}>
+                  {DISAMBIGUATION_STATEMENT}
+                </p>
+              </div>
+            </ScrollReveal>
+          </div>
+        </div>
+      </section>
 
       {/* RESOURCE BUDGET & FINAL DOWNLOAD CTA */}
-      <section style={{ padding: '24px 0 32px' }}>
+      <section style={{ padding: '16px 0 36px' }}>
         <div className="web-container">
           <ScrollReveal>
             <div className="framer-card" style={{ padding: 32, borderRadius: 'var(--rounded-xxl)' }}>
@@ -296,15 +404,17 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                     Light on your laptop. Serious about privacy.
                   </h2>
                   <p className="body-text" style={{ color: 'var(--ink-muted)', marginBottom: 24 }}>
-                    Built with Electron, local SQLite (native WAL / WASM fallback), and PII redaction for Windows 11.
-                    Inspect every redacted payload before it leaves your machine, or wipe all local data in one click.
+                    Local SQLite, zero disk screenshots, one-click data wipe, and redacted bug reports.
                   </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                     <a href={DIRECT_INSTALLER_URL} className="btn-primary">
-                      <Download size={16} /> Download Blip v{APP_VERSION} (.exe)
+                      <Download size={16} /> Installer v{APP_VERSION} (.exe)
                     </a>
-                    <button type="button" onClick={() => onNavigate('/features')} className="btn-secondary">
-                      Explore Features <ArrowRight size={14} />
+                    <a href={DIRECT_PORTABLE_URL} className="btn-secondary">
+                      Portable (.exe)
+                    </a>
+                    <button type="button" onClick={() => onNavigate('/features')} className="btn-secondary" style={{ background: 'transparent' }}>
+                      Features <ArrowRight size={14} />
                     </button>
                   </div>
                 </div>
@@ -315,23 +425,23 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                     <div className="tnum" style={{ fontSize: 22, fontWeight: 600 }}>
                       1.88% CPU
                     </div>
-                    <div className="caption-text">30m soak avg · 0.94% idle · 4 ms tick</div>
+                    <div className="caption-text">30m soak avg · 0.94% idle</div>
                   </div>
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <HardDrive size={18} color="#a855f7" style={{ marginBottom: 10 }} />
                     <div className="tnum" style={{ fontSize: 22, fontWeight: 600 }}>
                       302.1 MB RAM
                     </div>
-                    <div className="caption-text">&lt; 400 MB cap · +2.19 MB/hr · 43/43 WinRT</div>
+                    <div className="caption-text">&lt; 400 MB cap · 43/43 WinRT</div>
                   </div>
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <ShieldCheck size={18} color="var(--semantic-success)" style={{ marginBottom: 10 }} />
                     <div style={{ fontSize: 22, fontWeight: 600 }}>0 Disk Images</div>
-                    <div className="caption-text">Screenshots stay strictly in RAM</div>
+                    <div className="caption-text">Screenshots stay in RAM</div>
                   </div>
                   <div className="framer-card framer-card-hover telemetry-card" style={{ background: 'var(--canvas)', padding: 18 }}>
                     <Clock size={18} color="#fb923c" style={{ marginBottom: 10 }} />
-                    <div style={{ fontSize: 22, fontWeight: 600 }}>₹0 / Free</div>
+                    <div style={{ fontSize: 22, fontWeight: 600 }}>Free · MIT</div>
                     <div className="caption-text">
                       <a
                         href={GITHUB_REPO_URL}
